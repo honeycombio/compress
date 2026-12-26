@@ -1,7 +1,7 @@
 import fencgo.lemmasw
 import fencgo.lemmasg
 import fencgo.lemmash
-import Bridge.WrittenSpec
+import TCB.Written
 /-! What fse's `Compress` hands from one step to the next: from the histogram to the header. -/
 open Go2Lean Bridge Zstd.Written Zstd.Fse
 namespace fencgo

@@ -44,6 +44,12 @@ def Complete (L : Nat) (lens : List Nat) : Prop := 2 ≤ lens.length ∧ lens.le
 /-- The length that a reader takes a weight for, in a table of `2^L` entries. -/
 def length (L w : Nat) : Nat := if w = 0 then 0 else L + 1 - w
 
+/-- What a reader makes of a header, which `readBack` proves: whatever comes behind the header, there is one list of weights that a reader can take from it, and one table log for them. With these
+it has the lengths that the block is written with, and it goes on at the right byte. -/
+def ReadBack : Prop := ∀ (dst new lens rest : List Nat) (L : Nat), Complete L lens → Appended dst new lens L → ∃ hdr ws, new = dst ++ hdr ∧
+  Taken (hdr ++ rest) ws rest ∧ Whole L ws ∧ ws.map (length L) = lens ∧
+  (∀ ws' rest', Taken (hdr ++ rest) ws' rest' → ws' = ws ∧ rest' = rest) ∧ ∀ L', Whole L' ws → L' = L
+
 /-- The bytes of a number, the lowest first. -/
 def bytes (c : Nat) : Nat → List Nat
   | 0 => []

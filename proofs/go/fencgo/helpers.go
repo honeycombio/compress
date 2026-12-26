@@ -1,6 +1,6 @@
 // Package fencgo is fse's Compress, which writes the weights of a Huffman table.
 //
-//lean:import Bridge.WrittenSpec
+//lean:import TCB.Written
 //lean:import Bridge.WrittenState
 //lean:import Bridge.WrittenCount
 //lean:import Bridge.WrittenShare

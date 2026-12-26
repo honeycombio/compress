@@ -1,4 +1,4 @@
-import Bridge.WrittenSpec
+import TCB.Written
 import Bridge.StreamFacts
 /-! The stream that two encoder states write is one that two decoder states read back: `Written.Exact`. -/
 namespace Zstd.Input

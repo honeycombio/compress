@@ -43,4 +43,7 @@ def Scratch.compressor.IsCallOf (g : Option Scratch → Slice UInt8 → Bool →
 /-- The call of the function that `compress` gets is one. -/
 def Scratch.compressor.IsCall : Prop := IsCallOf Scratch.compressor
 
+/-- They ask for nothing impossible: some functions are such calls. `calls_possible` proves it. -/
+def CallsPossible : Prop := (∃ g, Scratch.buildCTableLog.IsCallOf g) ∧ (∃ g, Scratch.write.IsCallOf g) ∧ ∃ g, Scratch.compressor.IsCallOf g
+
 end packgo

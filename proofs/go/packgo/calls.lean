@@ -9,8 +9,8 @@ import TCB.Call.Pack
 open Go2Lean Std.WP Zstd.Written
 namespace packgo
 /-! `run` is what a call does, and `IsCallOf g` says that `g` does that. -/
-/-- They ask for nothing impossible: some functions are such calls. -/
-theorem calls_possible : (∃ g, Scratch.buildCTableLog.IsCallOf g) ∧ (∃ g, Scratch.write.IsCallOf g) ∧ ∃ g, Scratch.compressor.IsCallOf g := by
+theorem calls_possible : CallsPossible := by
+  unfold CallsPossible
   let z : Slice UInt8 := ⟨Array.replicate 256 0, by rw [Array.size_replicate]; decide⟩
   refine ⟨⟨fun s x => Scratch.buildCTableLog.run default (s.getD default), fun s x => ⟨default, rfl⟩⟩, ⟨fun s x => Scratch.write.run z {} (s.getD default), fun s x => ⟨z, {}, Array.size_replicate, ?_, ?_, rfl⟩⟩,
     ⟨fun s x four => Scratch.compressor.run (s.getD default) x four, fun s x four => rfl⟩⟩

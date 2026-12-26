@@ -51,6 +51,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms huffgo.loop4_amd64
 #print axioms huffgo.loop4_arm64
 #print axioms huffgo.ReadTable.correct
+#print axioms huffgo.Scratch.fseWeights.possible
 #print axioms huffgo.Scratch.fseWeights.contract
 #print axioms fsego.Decompress.correct
 #print axioms decgo.sequenceDecs.initialize.correct

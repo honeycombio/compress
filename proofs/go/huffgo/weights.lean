@@ -4,8 +4,9 @@ import TCB.Call.Weights
 /-! The contract of `fseWeights`, which stands for `ReadTable`'s call of `fse.Decompress`, from what is proved of `fse.Decompress`. -/
 open Go2Lean Std.WP
 namespace huffgo
-/-- That asks for nothing impossible: some function is one, which puts zeros behind the output. -/
-theorem Scratch.fseWeights.possible : ∃ g, IsCallOf g := by
+/-- One that puts zeros behind the output. -/
+theorem Scratch.fseWeights.possible : Possible := by
+  unfold Scratch.fseWeights.Possible
   let pad (l : List UInt8) := (l ++ List.replicate 256 0).take 256
   have len (l) : (pad l).length = 256 := by show (List.take 256 (l ++ List.replicate 256 0)).length = 256; rw [List.length_take, List.length_append, List.length_replicate]; omega
   let f0 : fsego.Scratch := { DecompressLimit := 255 }

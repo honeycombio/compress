@@ -1,5 +1,5 @@
 import Bridge.WeightInput
-import Bridge.WrittenSpec
+import TCB.Written
 import Bridge.WeightRead
 /-! What the encoder may write is read back as the numbers that it was made from, and as no others. -/
 namespace Zstd.Input

@@ -9,4 +9,6 @@ def Scratch.fseWeights.IsCallOf (g : Option Scratch → Slice UInt8 → GoM (Int
     (out.data.size ≤ 255 → s'.huffWeight.data.toList.take out.data.size = out.data.toList)
 /-- `ReadTable`'s call is one. -/
 def Scratch.fseWeights.IsCall : Prop := IsCallOf Scratch.fseWeights
+/-- That asks for nothing impossible: some function is one. `Scratch.fseWeights.possible` proves it. -/
+def Scratch.fseWeights.Possible : Prop := ∃ g, IsCallOf g
 end huffgo

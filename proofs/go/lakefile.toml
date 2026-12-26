@@ -87,7 +87,6 @@ roots = [
   "Bridge.WrittenCount",
   "Bridge.WrittenFacts",
   "Bridge.WrittenShare",
-  "Bridge.WrittenSpec",
   "Bridge.WrittenState",
   "Bridge.WrittenStream",
   "Bridge.WrittenTable",

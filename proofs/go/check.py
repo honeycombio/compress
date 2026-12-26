@@ -24,13 +24,14 @@ AXIOMS={**{a+'.contract':STD for a in ASM},**{'zstdgo.'+n:STD for n in ('fillDta
  'zstdgo.fseDecoder.readAndBuild.correct':of('zstdgo','fillDtable'),'huffgo.Decoder.Decompress1X.correct':of('huffgo','load','decompress1'),'huffgo.Decoder.Decompress4X.correct':of('huffgo','load','decompress4'),
  'decgo.sequenceDecs.decode.correct':of('decgo','decodeAsm'),'decgo.sequenceDecs.executeSimple.correct':of('decgo','execute'),
  'decgo.sequenceDecs.decodeSyncSimple.correct':of('decgo','decodeSync'),'encgo.encodeSeqs.correct':of('encgo','encode'),'encgo.fseEncoder.buildCTable.correct':STD,'Zstd.Enc.fits_of':STD[:2],
- 'zstdgo.meanings.correct':STD,'zstdgo.fseDecoder.rle.correct':STD,'zstdgo.predefined.correct':of('zstdgo','fillDtable'),'huffgo.ReadTable.correct':of('huffgo','fseWeights'),'huffgo.Scratch.fseWeights.contract':of('fsego','load64'),'fsego.Decompress.correct':of('fsego','load64'),'decgo.sequenceDecs.initialize.correct':of('decgo','load32'),'decgo.bitReader.init.correct':of('decgo','load'),
+ 'zstdgo.meanings.correct':STD,'zstdgo.fseDecoder.rle.correct':STD,'zstdgo.predefined.correct':of('zstdgo','fillDtable'),'huffgo.ReadTable.correct':of('huffgo','fseWeights'),'huffgo.Scratch.fseWeights.contract':of('fsego','load64'),'huffgo.Scratch.fseWeights.possible':STD,'fsego.Decompress.correct':of('fsego','load64'),'decgo.sequenceDecs.initialize.correct':of('decgo','load32'),'decgo.bitReader.init.correct':of('decgo','load'),
  'fencgo.Compress.correct':STD,"fencgo.huffTable.appendHeader'.correct":STD,'Zstd.Written.readBack':STD,'treego.Scratch.buildCTableLog.correct':STD,'streamgo.Scratch.compress1xDo.correct':of('streamgo','store'),'streamgo.Scratch.compress4X.correct':of('streamgo','store'),
  'packgo.Compress1X.correct':of('packgo',''),'packgo.Compress4X.correct':of('packgo',''),'packgo.Scratch.RestorePrevTable.correct':STD,'packgo.Scratch.TransferCTable.correct':STD,'packgo.calls_possible':STD,
  'packgo.Scratch.buildCTableLog.contract':STD,'packgo.Scratch.write.contract':STD,'packgo.Scratch.compressor.contract':of('streamgo','store'),'Zstd.Written.packedBack':STD,'Zstd.Written.chain':['propext','Classical.choice']}
 MODULES=sorted({f[:-len('.lean')].replace(os.sep,'.') for p in ('Bridge','TCB','TCB/Call',*PACKAGES) for f in glob.glob(p+'/*.lean')}|{f'{p}.{p}_gen' for p in PACKAGES}|{'All'})
 # What the theorems state that are not about one function.
-STATES={'decgo.executes':'decgo.Executes','Zstd.Enc.fits_of':'Zstd.Enc.FitsOf','Zstd.Written.packedBack':'Zstd.Written.PackedBack','Zstd.Written.chain':'Zstd.Written.Chain'}
+STATES={'decgo.executes':'decgo.Executes','Zstd.Enc.fits_of':'Zstd.Enc.FitsOf','Zstd.Written.packedBack':'Zstd.Written.PackedBack','Zstd.Written.chain':'Zstd.Written.Chain',
+ 'packgo.calls_possible':'packgo.CallsPossible','huffgo.Scratch.fseWeights.possible':'huffgo.Scratch.fseWeights.Possible','Zstd.Written.readBack':'Zstd.Written.ReadBack'}
 # What the README claims. The proofs of the packages that are not here only serve these.
 CLAIMED=[n for n in AXIOMS if n.endswith('.correct') and n.split('.')[0] not in ('fsego','fencgo','treego','streamgo')]+[*STATES]+[f'Zstd.{a}.{x}' for a in ('AMD64','ARM64') for x in ('sum64_vg','writeBlocks_vg')]
 # What is trusted for that in the place of a proof: that a call is a run of a function that is proved, and the contracts of the others.
