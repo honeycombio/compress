@@ -61,9 +61,11 @@ macro "nw" : tactic => `(tactic| try simp (disch := omega) only [sub_nw, dec_nw,
 /-! ### Running the code -/
 /-- Shows the code of a block. -/
 macro "uc" : tactic => `(tactic| conv => arg 4; whnf)
-/-- One instruction, whose bounds omega proves from the context, or `simp` and omega from the hypotheses that `Run` was given. -/
+/-- One instruction, whose bounds omega proves from the context, or `simp` and omega from the hypotheses that `Run` was given. `Run.i ?_ ?_` comes first, so that at a jump, where
+`xs` ends, this fails before it tries to prove anything. -/
 macro "x1" : tactic => `(tactic|
-  (refine Run.i (by first | exact trivial | exact rfl | (dsimp only [ok, Rd, St.set, St.get, St.src, St.fl, St.fls, St.idx, St.mem, Sc.mul, St.ea]; nw; first | omega | (refine And.intro ?_ ?_ <;> first | assumption | omega))) ?_
+  (refine Run.i ?_ ?_
+   · first | exact trivial | exact rfl | (dsimp only [ok, Rd, St.set, St.get, St.src, St.fl, St.fls, St.idx, St.mem, Sc.mul, St.ea]; nw; first | omega | (refine And.intro ?_ ?_ <;> first | assumption | omega))
    dsimp only [next, St.set, St.get, St.src, St.fl, St.fls, St.idx, St.mem, St.setm, Sc.mul, St.ea]
    nw))
 /-- All instructions up to a jump. -/

@@ -52,7 +52,8 @@ macro_rules
 syntax "y1" "[" term,* "]" : tactic
 macro_rules
   | `(tactic| y1 [$ts,*]) => `(tactic|
-      (refine Run.i (by first | exact trivial | (dsimp only [ok, Rd, St.src, St.idx, Sc.mul, St.ea]; rd [$ts,*]; first | omega | (refine And.intro ?_ ?_ <;> first | assumption | omega))) ?_
+      (refine Run.i ?_ ?_
+       · first | exact trivial | (dsimp only [ok, Rd, St.src, St.idx, Sc.mul, St.ea]; rd [$ts,*]; first | omega | (refine And.intro ?_ ?_ <;> first | assumption | omega))
        dsimp only [next, St.src, St.idx, Sc.mul, St.ea]
        rd [$ts,*]))
 /-- Proves a `But`, given how to see that a register is in its list. -/
