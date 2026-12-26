@@ -279,6 +279,7 @@ func (d *Decoder) decompress4x_main_loop_asm(br []bitReaderShifted, dst []byte, 
 //lean:ensures s != nil && len(s.huffWeight) == 256 && result0 >= 0
 //lean:ensures result1 == nil && result0 <= 255 ==> weighs(in, s.huffWeight, result0)
 //lean:ensures result1 != nil || result0 > 255 ==> weightless(in)
+//lean:ensures eq(in, old(in))
 func (s *Scratch) fseWeights(in []byte) (int, error) { s.huffWeight[0] = 0; return 0, nil }
 
 // low6 says that the 4 bits that in begins with, which are the log minus 5, are at most 1.
@@ -370,7 +371,7 @@ func unfit(src []byte) bool { return true }
 //
 //lean:requires 0 <= n && n <= len(b)
 //lean:ensures len(result) == len(b)-n && behind(b, n, result)
-func after(b []byte, n int) []byte { return slices.Clone(b[n:]) }
+func after(b []byte, n int) []byte { return b[n:] }
 
 // behind says that r is b[n:].
 //
@@ -381,7 +382,7 @@ func behind(b []byte, n int, r []byte) bool { return true }
 //
 //lean:requires 0 <= n && n <= len(b)
 //lean:ensures len(result) == n && front(b, n, result)
-func before(b []byte, n int) []byte { return slices.Clone(b[:n]) }
+func before(b []byte, n int) []byte { return b[:n] }
 
 // front says that r is b[:n].
 //

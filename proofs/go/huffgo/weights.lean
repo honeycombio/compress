@@ -29,10 +29,10 @@ theorem Scratch.fseWeights.contract (h : IsCall) : spec := by
     have low : Zstd.Huff.stream (x.data.toList.map (·.toNat)) % 16 ≤ 1 := low
     show Zstd.Huff.stream (x.data.toList.map (·.toNat)) / 2 ^ (8 * (0 : Int64).toInt.toNat) % 16 ≤ 1
     rw [show (0 : Int64).toInt.toNat = 0 from rfl]; simpa using low
-  obtain ⟨⟨out, err, f'⟩, e, good, bad⟩ := GoM.ok_of_triple (fsego.Decompress.correct x (some f)) ⟨⟨⟨⟨Option.some_ne_none _, Int.ofNat_inj.2 f1⟩, f2⟩, hx⟩, low⟩
+  obtain ⟨⟨out, err, f'⟩, e, good, bad, -⟩ := GoM.ok_of_triple (fsego.Decompress.correct x (some f)) ⟨⟨⟨⟨Option.some_ne_none _, Int.ofNat_inj.2 f1⟩, f2⟩, hx⟩, low⟩
   obtain ⟨n, s', e', n1, n2, n3⟩ := call out err f' e
   have n1' : n.toInt = (out.size : Int) := n1
-  refine ⟨_, e', ⟨⟨Option.some_ne_none _, Int.ofNat_inj.2 n2⟩, by show 0 ≤ n.toInt; omega⟩, fun q => ?_, fun q => bad (q.imp id fun q => by show 255 < (out.size : Int); have : 255 < n.toInt := q; omega)⟩
+  refine ⟨_, e', ⟨⟨Option.some_ne_none _, Int.ofNat_inj.2 n2⟩, by show 0 ≤ n.toInt; omega⟩, fun q => ?_, fun q => bad (q.imp id fun q => by show 255 < (out.size : Int); have : 255 < n.toInt := q; omega), rfl⟩
   have q2 : n.toInt ≤ 255 := q.2
   have w : Zstd.Input.Sole x.data.size (x.data.toList.map (·.toNat)) (out.data.toList.map (·.toNat)) := good ⟨q.1, by show (out.size : Int) ≤ 255; omega⟩
   show Zstd.Input.Sole x.data.size (x.data.toList.map (·.toNat)) ((s'.huffWeight.data.toList.map (·.toNat)).take n.toInt.toNat)

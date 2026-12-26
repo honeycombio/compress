@@ -57,6 +57,7 @@ theorem Decoder.Decompress1X.correct : Decoder.Decompress1X.spec := by
     | with_reducible exact ret_err (by with_reducible assumption) (by with_reducible assumption)
     | with_reducible exact close_ok (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption)
     | with_reducible exact slice_all
+    | with_reducible exact eq_rfl
     | exact going_step (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (push_ok (by with_reducible assumption) (by with_reducible assumption)).2 (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption)
     | exact going_loop (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption)
     | exact going_start (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (by with_reducible assumption) (slice_empty (by with_reducible assumption))

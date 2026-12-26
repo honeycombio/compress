@@ -53,6 +53,7 @@ theorem ReadTable.correct : ReadTable.spec := by
       | with_reducible exact rest_ne a! a! a!
       | with_reducible exact fits_in a!
       | with_reducible exact ne_zero a!
+      | exact (show eq _ _ from rfl)
       | with_reducible exact down a! a!
       | with_reducible exact fours_next a! a! a! a! a! a!
       | with_reducible exact room_le a! a! a! a! a!

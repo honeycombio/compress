@@ -76,6 +76,10 @@ RFC, or for offsets its text, give it:
 - the predefined ones, which have the probabilities of the RFC
 - those of one symbol (`RLE_Mode`), where zstd returns an error for a symbol that is none of the codes it supports
 
+**The input.** These decoders, `ReadTable`, `readNCount` and fse's `Decompress` leave the caller's input as
+it was, on success and on error. That is also so while the assembly runs, and for the literals, which can be a
+part of the input. Nothing is claimed for Go code that the proofs don't cover, such as `decompress4X8bit`.
+
 **Writing sequences.** Given tables that have a code for each sequence, fewer than 2^40 sequences and
 an output below 2^45 bytes, the loop in `encode` writes all sequences, from the last to the first,
 with the bits that the format gives each. What was in the output stays there. That decoding these bits
@@ -176,7 +180,7 @@ and adds contracts and loop invariants as comments.
   address of the first element, arrays of the length that Go's have, and sizes that fit in memory together.
 - `annotate.py` has a hash of each of these: the functions that fill in a context or choose a function, the
   contexts, the loads of the next item, and the functions that the changes to `ReadTable` and fse's `Decompress` leave out
-  (both `prepare`, `cleanup`, `allocDtable`, `init` and `unread`; those to fse's `Compress` leave out two of them), and the loads and the store of `internal/le`, with the `//go:build` line of its file. It stops when one changes, so that somebody reads it again.
+  (both `prepare`, `cleanup`, `allocDtable` and `unread`; those to fse's `Compress` leave out two of them), and the loads and the store of `internal/le`, with the `//go:build` line of its file. It stops when one changes, so that somebody reads it again.
 - That `Load32` and `Load64` of `internal/le`, which use `unsafe`, and `Uint64` of `encoding/binary` in fse load what
   is at the index, and that `Store64` of `internal/le` writes its 8 bytes there, the lowest first, and nothing else. That the index is inside the slice is proved.
 - That `ReadTable`'s call of `fse.Decompress` is a run of the function that is proved in `fsego/`: `IsCall` in
@@ -197,8 +201,9 @@ and adds contracts and loop invariants as comments.
   A contract speaks only of the start and the end, so a change that is undone in between would get past it. That is why `annotate.py` also has, for each function that uses
   shared memory where the model has a copy, the names of that memory and a hash of the lines that say them (`SHARED`). It stops when one of these lines changes or a new one
   comes, so that somebody reads them again. It also stops when a function that is not in `SHARED` would get such a copy. That such a change is right is not proved.
-- That the decoders leave their input as it was. The bit readers have a copy of it in the model, and the contracts do not speak of the caller's. It is true of the code today, and
-  `annotate.py` stops when a line of a bit reader's file that says `in` changes, or a new one comes.
+- For the decoders it rests on go2lean alone, with no copy. A reader keeps the caller's memory, and its field has `//lean:reads`: go2lean refuses a write through that
+  field, and one by another name while the reader can still be read. It takes a later write as a change of the parameter, and then the contract is false.
+  For the calls of the assembly, the item on `Bridge/Trusted.lean` above is the proof.
 - That the output of fse, and the `dst` of `appendHeader`, share no memory with the arrays in huff0's `Scratch`, and that its `cTable` and `nodes` share none with each other,
   and `nodes` has room for 513, as `prepare` gives it.
 - That `cTable`, `prevTable` and `oldTable` share no memory with each other. `compress` can go back to `prevTable` after `buildCTableLog` has written `cTable`. In the model they are copies, so
@@ -228,14 +233,13 @@ where it puts the decoding tables, with their `preDefined`.
 In `Decompress1X`:
 
 - The output is new memory, and its capacity is the parameter `room`. In huff0, both are those of `dst`.
-- The bit reader has a copy of the stream, not the stream itself.
 - The code that fills in the context for the assembly is taken out, and the calls get slices.
 - The `sync.Pool` of a `Decoder`, which this function does not use, is left out.
 - One call of `close` whose result is not used is taken out, and the last `return` is two statements.
 
 In `Decompress4X`:
 
-- The four readers are in a slice, not an array, and each has a copy of its stream.
+- The four readers are in a slice, not an array.
 - The length of `dst` stands for its capacity, and the result is a copy of `dst`.
 - The rest of the output after the assembly is `dst` from an offset on, where huff0 has a second slice.
 - The code that fills in the context is taken out here too.
@@ -246,12 +250,12 @@ In `ReadTable`:
   it returns, which is the one that it gets.
 - The loops over the weights, and the two that write an entry, are functions of their own.
 - The call of `fse.Decompress` is `fseWeights`, a function of its own.
-- `*rank` is written out as `rankStats[w]`, and the part of the input that is left is a copy.
+- `*rank` is written out as `rankStats[w]`, and parts of the input are the results of two functions, `after` and `before`.
 
 In fse's `Decompress`:
 
 - `prepare` and `cleanup` are left out. They set what the size of the output and encoding need, and drop pointers.
-- The byte reader and the bit reader are variables, not fields of the `Scratch`, and have copies of the input.
+- The byte reader and the bit reader are variables, not fields of the `Scratch`. The second gets its part of the parameter, which is the memory of the first.
 - The table and the scratch memory are new, where fse can use old memory.
 - The two decoders get the bit reader and the table as parameters, not as fields.
 - The end of the last loop returns what stands behind the loop, where fse has a `break`.
@@ -334,11 +338,11 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 ## Mistakes
 
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
-four around the call in `buildDtable`, seven in `Decompress1X` and its bit reader, eight in
+four around the call in `buildDtable`, eight in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
 loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants twenty-three in the code of zstd, huff0 and fse itself, in a copy, where the translation does not see
-them: `annotate.py` must stop at each.
-`--all-mistakes` adds nine in `readNCount`, which take much longer.
+It also plants thirty-five in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-two. The other thirteen write to the input of a decoder, and go2lean must refuse to translate them.
+`--all-mistakes` adds nine in `readNCount` and one in fse's `Decompress`, which take much longer.

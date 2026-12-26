@@ -45,6 +45,7 @@ theorem Decoder.Decompress4X.correct : Decoder.Decompress4X.spec := by
       | with_reducible exact and_r a! a! a!
       | with_reducible exact and_f a! a! a!
       | with_reducible exact not_small a! a!
+      | with_reducible exact eq_rfl
       -- the jump table
       | with_reducible exact not_long a!
       | with_reducible exact split_start a! a!

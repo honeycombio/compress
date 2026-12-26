@@ -107,6 +107,7 @@ MISTAKES={
  'Decompress1X takes the loop for 4 bits when codes have 5':('huffgo/decompress.go','		if d.actualTableLog <= 4','		if d.actualTableLog <= 5','huffgo.dec',r'actualTableLog\.toNat ≤ 4$'),
  'Decompress1X writes one byte more than there is room for':('huffgo/decompress.go','len(dst) >= maxD','len(dst) > maxD','huffgo.dec',r'^bad src ∨ nothing d src room$'),
  'Decompress1X reads the same bits again':('huffgo/decompress.go','		br.advance(nBits)\n','','huffgo.dec',r'^going d src '),
+ 'Decompress1X wipes its input when nothing reads it any more':('huffgo/decompress.go','	err = br.close()\n	return dst, err\n','	err = br.close()\n	src[0] = 0\n	return dst, err\n','huffgo.dec',r'^eq '),
  'Decompress4X does not prepare the readers for the assembly':('huffgo/decompress.go','			br[i].prepareForAsm()\n','			_ = i\n','huffgo.dec4',r'^prepared4 '),
  'Decompress4X does not look whether the last stream is long enough for the assembly':('huffgo/decompress.go',' && br[3].canUseAsm()','','huffgo.dec4',r'^prepared4 '),
  'Decompress4X lets the assembly write past the end of a stream\'s output':('huffgo/decompress.go','limit := dstEvery - nSyms - 2','limit := dstEvery','huffgo.dec4',r'^asked4 '),
@@ -114,6 +115,7 @@ MISTAKES={
  'Decompress4X goes on in the wrong place after the assembly':('huffgo/decompress.go','base = decoded / 4','base = decoded / 2','huffgo.dec4',r'^mid4 '),
  'Decompress4X writes one byte more than there is room for':('huffgo/decompress.go','offset >= endsAt','offset > endsAt','huffgo.dec4',r'\.data\.size$'),
  'Decompress4X takes a last stream of no bytes':('huffgo/decompress.go','start+length >= len(src)','start+length > len(src)','huffgo.dec4',r'^split4 '),
+ 'Decompress4X wipes its input when nothing reads it any more':('huffgo/decompress.go','	return slices.Clone(dst), nil\n','	src[0] = 0\n	return slices.Clone(dst), nil\n','huffgo.dec4',r'^eq '),
  'restoreFromAsm counts too few bits for the bytes below the stream':('huffgo/bitreader.go','uint(-off) * 8','uint(-off) * 4','huffgo.main4',r'-conv b\.off\) \* 4\)\.toNat'),
  'fill puts bytes where there is no space yet':('huffgo/bitreader.go','b.bitsRead < 32','b.bitsRead < 40','huffgo.main',r'^c ≥ 40 .*c := ↑b\.bitsRead\.toNat$'),
  'the stream starts one bit too high':('huffgo/bitreader.go','8 - uint8(highBit32','7 - uint8(highBit32','huffgo.main',r'^started '),
@@ -230,6 +232,7 @@ MISTAKES={
  'buildCTableLog begins the codes of a length too high':('treego/tree.go','			min >>= 1\n','','treego.tree',r'^starting '),
 }
 SLOW={
+ 'fse wipes its input when nothing reads it any more':('fsego/fse.go','\n	return s.Out, nil\n}','\n	b[0] = 0\n	return s.Out, nil\n}','fsego.main',r'^eq '),
  'readNCount lets the table for offsets have a log of 9':('zstdgo/fse.go','nbBits > tablelogAbsoluteMax || t == tableOffsets && nbBits > 8','nbBits > tablelogAbsoluteMax','zstdgo.main',r'^allowed '),
  'the copy of a short input has 3 bytes, so the calls never end':('zstdgo/fse.go','var buf [4]byte','var buf [3]byte','zstdgo.main',r'^False$'),
  'readNCount reads 4 bytes where 3 are left':('zstdgo/fse.go','r-int(bitCount>>3) >= 4 {\n				b.adv','r-int(bitCount>>3) >= 3 {\n				b.adv','zstdgo.main',r'4 ≤ .*b\.data\.size - .*off\.toInt$'),
@@ -262,12 +265,28 @@ SOURCE={
  'fse.Compress changes its output through the bit writer':('fse/compress.go','\ts.Out = s.bw.out\n','\ts.Out = s.bw.out\n\ts.bw.out[0]++\n'),
  'fse.Compress changes its input while it writes the stream, and changes it back':('fse/compress.go','\terr = s.compress(in)\n','\tx := s.br.b[0]\n\ts.br.b[0] = s.br.b[1]\n\terr = s.compress(in)\n\ts.br.b[0] = x\n'),
  'executeSimple changes its output through another name':('zstd/seqdec_asm.go','\ts.out = out\n','\tif t > 0 {\n\t\ts.out[0]++\n\t}\n\ts.out = out\n'),
- 'a bit reader wipes its input when it is done':('huff0/bitreader.go','func (b *bitReaderShifted) close() error {\n','func (b *bitReaderShifted) close() error {\n\tclear(b.in)\n'),
  'the buildDtable of fse changes a probability while it reads them':('fse/decompress.go','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n\t\t\tif ss > 0 {\n\t\t\t\ts.norm[ss]--\n\t\t\t}\n\t\t\tif ss+1 < int(s.symbolLen) {\n\t\t\t\ts.norm[ss+1]++\n\t\t\t}\n'),
  'fse.Decompress skips the first byte of its input':('fse/fse.go','\ts.br.init(in)\n','\ts.br.init(in[1:])\n'),
 }
-def planted(f,a,b):
-    """What annotate.py says with a mistake in the shipped code, in a copy of it."""
+# Writes to the input of a decoder: (a file, its code, what is there instead, the package that go2lean must refuse).
+CLOSE='func (b *%s) close() error {\n'
+WIPES={
+ 'Decompress1X wipes its input when the last loop ends':('huff0/bitreader.go',CLOSE%'bitReaderShifted',CLOSE%'bitReaderShifted'+'\tclear(b.in)\n','huffgo'),
+ 'Decompress1X wipes its input before it returns an error':('huff0/decompress_asm.go','\t\t\tbr.close()\n\t\t\treturn nil, ErrMaxDecodedSizeExceeded\n','\t\t\tsrc[0] = 0\n\t\t\tbr.close()\n\t\t\treturn nil, ErrMaxDecodedSizeExceeded\n','huffgo'),
+ 'Decompress1X changes its input for a moment':('huff0/decompress_asm.go','\tdst = dst[:maxDecodedSize]\n','\tdst = dst[:maxDecodedSize]\n\tsrc[0]++\n\tsrc[0]--\n','huffgo'),
+ 'Decompress4X writes to the sizes of the streams when it has read them':('huff0/decompress_asm.go','\terr := br[3].init(src[start:])\n','\terr := br[3].init(src[start:])\n\tsrc[0] = 0\n','huffgo'),
+ 'Decompress4X writes to its input through one of its readers':('huff0/decompress_asm.go','\terr := br[3].init(src[start:])\n','\terr := br[3].init(src[start:])\n\tbr[3].in[0] = 0\n','huffgo'),
+ 'ReadTable wipes the first byte of its input':('huff0/decompress.go','\tiSize := in[0]\n','\tiSize := in[0]\n\tin[0] = 0\n','huffgo'),
+ 'ReadTable changes what follows the table':('huff0/decompress.go','\treturn s, in, nil\n','\tif len(in) > 0 {\n\t\tin[0] = 0\n\t}\n\treturn s, in, nil\n','huffgo'),
+ 'fse.Decompress wipes its input before it reads the stream':('fse/decompress.go','\terr = s.buildDtable()\n','\tb[0] = 0\n\terr = s.buildDtable()\n','fsego'),
+ 'the byte reader of fse wipes what it has read':('fse/bytereader.go','func (b *byteReader) advance(n uint) {\n','func (b *byteReader) advance(n uint) {\n\tb.b[b.off] = 0\n','fsego'),
+ 'the bit reader of fse wipes its input when it is done':('fse/bitreader.go',CLOSE%'bitReader',CLOSE%'bitReader'+'\tclear(b.in)\n','fsego'),
+ 'the bit reader of zstd wipes its input when it is done':('zstd/bitreader.go',CLOSE%'bitReader',CLOSE%'bitReader'+'\tclear(b.in)\n','decgo'),
+ 'the bit reader of zstd changes its input when it starts':('zstd/bitreader.go','\tb.cursor = len(in)\n','\tb.cursor = len(in)\n\tin[0] = 0\n','decgo'),
+ 'decode wipes the literals, which can be the input':('zstd/seqdec_asm.go','\tif ctx.litRemain < 0 {\n','\tclear(s.literals)\n\tif ctx.litRemain < 0 {\n','decgo'),
+}
+def planted(f,a,b,pkg=None):
+    """What annotate.py says with a mistake in the shipped code, in a copy of it, or go2lean about the package pkg."""
     with tempfile.TemporaryDirectory() as T:
         for d in ('zstd','huff0','fse','internal/le'):
             os.makedirs(f'{T}/{d}')
@@ -275,13 +294,20 @@ def planted(f,a,b):
         for d in PACKAGES: os.makedirs(f'{T}/proofs/go/{d}')
         shutil.copy('annotate.py',f'{T}/proofs/go'); t=open(f'{T}/{f}').read()
         if t.count(a)!=1: die('no place for the mistake:',f,a)
-        open(f'{T}/{f}','w').write(t.replace(a,b)); r=run(sys.executable,'-I','annotate.py',cwd=f'{T}/proofs/go'); return r.returncode,(r.stdout+r.stderr).strip()
+        open(f'{T}/{f}','w').write(t.replace(a,b)); r=run(sys.executable,'-I','annotate.py',cwd=f'{T}/proofs/go')
+        if pkg and not r.returncode:
+            for g in ('go.mod','lakefile.toml',f'{pkg}/contracts.go'): shutil.copy(g,f'{T}/proofs/go/{g}')
+            r=run(os.path.join(HERE,'.lake/go2lean.bin'),'gen','./'+pkg,cwd=f'{T}/proofs/go')
+        return r.returncode,(r.stdout+r.stderr).strip()
 if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
     bad=0; open('.lake/mistake.log','w').close()
     c,o=planted('zstd/seqdec_amd64.go','package zstd\n','package zstd\n')
     if c: die('annotate.py stops without a mistake:',o)
-    for n,x in SOURCE.items():
-        c,o=planted(*x); ok=c==1 and o.startswith('FAIL: annotate.py:'); print('mistake in the source','caught:' if ok else 'MISSED:',n,'\n   ',o.split('\n')[0][:150]); bad+=not ok
+    for p in sorted({x[3] for x in WIPES.values()}):
+        c,o=planted('zstd/seqdec_amd64.go','package zstd\n','package zstd\n',p)
+        if c: die('go2lean stops without a mistake:',o)
+    for n,x in {**SOURCE,**WIPES}.items():
+        c,o=planted(*x); ok=c==1 and re.match(r'go2lean gen: \S+\.go:\d+:\d+: unsupported: ' if x[3:] else 'FAIL: annotate.py:',o); print('mistake in the source','caught:' if ok else 'MISSED:',n,'\n   ',o.split('\n')[0][:190]); bad+=not ok
     for n,(f,a,b,m,w) in {**MISTAKES,**(SLOW if '--all-mistakes' in sys.argv else {})}.items():
         p=f; d=os.path.dirname(f); s=open(p).read()
         if s.count(a)!=1: die('no place for the mistake:',n)

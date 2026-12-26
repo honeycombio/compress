@@ -240,11 +240,11 @@ func spins(charnum, n uint16, buf []byte, off int, bits uint32) bool { return tr
 //lean:def e.Out = d.Out ∧ e.DecompressLimit = d.DecompressLimit
 func apart(d, e Scratch) bool { return true }
 
-// unread is b.unread().
+// unread is b.unread(), where in_ is the memory that b reads.
 //
-//lean:requires 0 <= b.off && b.off <= len(b.b)
+//lean:requires eq(in_, b.b) && 0 <= b.off && b.off <= len(b.b)
 //lean:ensures behind(b, result)
-func unread(b byteReader) []byte { return slices.Clone(b.b[b.off:]) }
+func unread(b byteReader, in_ []byte) []byte { return in_[b.off:] }
 
 // behind says that r is what comes from b.off on.
 //

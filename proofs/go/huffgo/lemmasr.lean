@@ -216,13 +216,13 @@ theorem front_nb {b r : Slice UInt8} {n : Int64} (h : front b n r) : nb r = (nb 
   have h : r.data.toList = b.data.toList.take n.toInt.toNat := h
   show r.data.toList.map _ = _
   rw [h, List.map_take]
-theorem from_ok {w u x : Slice UInt8} {v : Scratch} {C' G H' : Prop} {C M : UInt8 → Prop} {E1 E2 : Slice UInt8 → Prop} (h0 : ¬ w.len ≤ 1) (hb : behind w 1 u)
+theorem from_ok {w u x : Slice UInt8} {v : Scratch} {C' G H' : Prop} {C M : UInt8 → Prop} {E1 E2 E3 : Slice UInt8 → Prop} (h0 : ¬ w.len ≤ 1) (hb : behind w 1 u)
     (h : (128 ≤ w.data[(Int64.toInt 0).toNat]! ∧ ¬ u.len < conv ((w.data[(Int64.toInt 0).toNat]! - 127 + 1) / 2) ∧ ∃ (s1 : Option Scratch) (n : UInt8),
           (((((¬ s1 = none ∧ ((s1.getD default).huffWeight.data.size : Int) = 256) ∧ C n) ∧ M n) ∧ halves (s1.getD default).huffWeight u n) ∧ ¬ n < w.data[(Int64.toInt 0).toNat]! - 127) ∧
           ∃ v1, s1 = some v1 ∧ ∃ a, (E1 a ∧ behind u (conv ((w.data[(Int64.toInt 0).toNat]! - 127 + 1) / 2)) a) ∧ x = a ∧
             v = { symbolLen := conv (w.data[(Int64.toInt 0).toNat]! - 127), actualTableLog := v1.actualTableLog, dt := v1.dt, huffWeight := v1.huffWeight } ∧ G) ∨
       ¬ 128 ≤ w.data[(Int64.toInt 0).toNat]! ∧ ¬ u.len < conv w.data[(Int64.toInt 0).toNat]! ∧ ∃ (_ : UInt8), C' ∧ ∃ a0, ((a0.data.size : Int) = (conv w.data[(Int64.toInt 0).toNat]! : Int64).toInt ∧ front u (conv w.data[(Int64.toInt 0).toNat]!) a0) ∧ ∃ (a : Int64) (e : Option Go2Lean.Err) (b : Option Scratch),
-          (((¬ b = none ∧ ((b.getD default).huffWeight.data.size : Int) = 256) ∧ 0 ≤ a.toInt) ∧ (e = none ∧ a.toInt ≤ 255 → weighs a0 (b.getD default).huffWeight a) ∧ (¬ e = none ∨ 255 < a.toInt → weightless a0)) ∧ ¬ e.isSome = true ∧ ¬ 255 < a ∧
+          (((¬ b = none ∧ ((b.getD default).huffWeight.data.size : Int) = 256) ∧ 0 ≤ a.toInt) ∧ (e = none ∧ a.toInt ≤ 255 → weighs a0 (b.getD default).huffWeight a) ∧ (¬ e = none ∨ 255 < a.toInt → weightless a0) ∧ E3 a0) ∧ ¬ e.isSome = true ∧ ¬ 255 < a ∧
           ∃ v1, b = some v1 ∧ ∃ a2, (E2 a2 ∧ behind u (conv w.data[(Int64.toInt 0).toNat]!) a2) ∧ x = a2 ∧ v = { symbolLen := conv a, actualTableLog := v1.actualTableLog, dt := v1.dt, huffWeight := v1.huffWeight } ∧ H') : From w.data[(Int64.toInt 0).toNat]! w u x v := by
   have w0 : 0 < w.data.size := by rw [Int64.le_iff_toInt_le, len_int, show Int64.toInt 1 = 1 from rfl] at h0; omega
   have hd := head_of w0 hb
