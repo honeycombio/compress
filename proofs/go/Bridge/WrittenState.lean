@@ -14,7 +14,7 @@ def Starts (T : Zstd.Enc.Table) (L : Nat) (c : List Int) : Prop := ∀ i, i < c.
 /-- All symbols of `src` have cells. -/
 def Has (c : List Int) (src : List Nat) : Prop := ∀ i ∈ src, i < c.length ∧ c.getD i 0 ≠ 0
 /-- The symbols from number `k` on are written. State `a` was the last to write, and `b` is next. -/
-structure Held (L : Nat) (c : List Int) (src : List Nat) (k a b : Nat) (w : Bits) : Prop where
+structure Midway (L : Nat) (c : List Int) (src : List Nat) (k a b : Nat) (w : Bits) : Prop where
   ok : w.Ok
   short : w.at ≤ 9 * (src.length - k)
   a1 : 2 ^ L ≤ a
@@ -23,8 +23,8 @@ structure Held (L : Nat) (c : List Int) (src : List Nat) (k a b : Nat) (w : Bits
   b2 : b < 2 * 2 ^ L
   back : Exact (cell L c) (a - 2 ^ L) (b - 2 ^ L) (below w.all w.at) (src.drop k)
 variable {T : Zstd.Enc.Table} {L : Nat} {c : List Int} {src : List Nat} {k a b : Nat} {w w' : Bits}
-theorem Held.start (st : Starts T L c) (h : Has c src) (h2 : 2 ≤ src.length) (ha : a = T.next (startPlace T (src.getD (src.length - 2) 0)).toNat)
-    (hb : b = T.next (startPlace T (src.getD (src.length - 1) 0)).toNat) : Held L c src (src.length - 2) a b ⟨0, 0, []⟩ := by
+theorem Midway.start (st : Starts T L c) (h : Has c src) (h2 : 2 ≤ src.length) (ha : a = T.next (startPlace T (src.getD (src.length - 2) 0)).toNat)
+    (hb : b = T.next (startPlace T (src.getD (src.length - 1) 0)).toNat) : Midway L c src (src.length - 2) a b ⟨0, 0, []⟩ := by
   have g (j : Nat) (hj : j < src.length) : src.getD j 0 ∈ src := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; exact List.getElem_mem hj
   have x := h _ (g (src.length - 2) (by omega))
   have y := h _ (g (src.length - 1) (by omega))
@@ -39,8 +39,8 @@ theorem Held.start (st : Starts T L c) (h : Has c src) (h2 : 2 ≤ src.length) (
   have q := Exact.last (t := cell L c) (state := a - 2 ^ L) (other := b - 2 ^ L) a4
   rw [a3, b3] at q
   exact q
-theorem Held.step (f : T.For L c) (hL : L ≤ 9) (h : Has c src) (g : Held L c src k a b w) (hk : k ≤ src.length) (k1 : 1 ≤ k)
-    (ad : w.Added w' b (T.out b (src.getD (k - 1) 0))) : Held L c src (k - 1) (T.step b (src.getD (k - 1) 0)) a w' := by
+theorem Midway.step (f : T.For L c) (hL : L ≤ 9) (h : Has c src) (g : Midway L c src k a b w) (hk : k ≤ src.length) (k1 : 1 ≤ k)
+    (ad : w.Added w' b (T.out b (src.getD (k - 1) 0))) : Midway L c src (k - 1) (T.step b (src.getD (k - 1) 0)) a w' := by
   have m : src.getD (k - 1) 0 ∈ src := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; exact List.getElem_mem _
   obtain ⟨m1, m2⟩ := h _ m
   obtain ⟨o1, -, -, s1, s2, -⟩ := f _ b m1 m2 g.b1 g.b2
@@ -51,13 +51,13 @@ theorem Held.step (f : T.For L c) (hL : L ≤ 9) (h : Has c src) (g : Held L c s
   refine ⟨q1, by omega, s1, s2, g.a1, g.a2, ?_⟩
   rw [e, q2, q3]
   exact exact_push f m1 m2 g.b1 g.b2 g.ok.lt g.back
-theorem Held.move (g : Held L c src k a b w) (m : w.Moved w') : Held L c src k a b w' := by
+theorem Midway.move (g : Midway L c src k a b w) (m : w.Moved w') : Midway L c src k a b w' := by
   obtain ⟨q1, q2, q3⟩ := m.all g.ok
   exact ⟨q1, by rw [q2]; exact g.short, g.a1, g.a2, g.b1, g.b2, by rw [q2, q3]; exact g.back⟩
 /-- What the decoder needs to read `src`. -/
 def Coded (L : Nat) (c : List Int) (l src : List Nat) : Prop := l.getLast?.getD 0 ≠ 0 ∧
   (let bs := backward l; 2 * L ≤ bs.length ∧ Exact (cell L c) (value L bs) (value L (bs.drop L)) (bs.drop (2 * L)) src)
-theorem Held.close {w1 w2 : Bits} {l : List Nat} (g : Held L c src 0 a b w) (h1 : w.Then b L w1) (h2 : w1.Then a L w2)
+theorem Midway.close {w1 w2 : Bits} {l : List Nat} (g : Midway L c src 0 a b w) (h1 : w.Then b L w1) (h2 : w1.Then a L w2)
     (hl : l = w2.out ++ bytes (put w2.c w2.nb 1 1) ((w2.nb + 8) / 8)) : Coded L c l src := by
   obtain ⟨p1, p2, p3⟩ := h1.all g.ok
   obtain ⟨q1, q2, q3⟩ := h2.all p1

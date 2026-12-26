@@ -34,8 +34,10 @@ class Package:
             if a in t: t=t.replace(a,b); p.used.add(a)
         return t
     def decl(p,x):
-        """A declaration with a body, and its doc comment."""
-        return p.cut(p.find(r'^(?://.*\n)*'+re.escape(x)+r'(?:.*\{\n(?:.*\n)*?\}|.*)$',x).group(0)+'\n')
+        """A declaration with a body, and its doc comment. If a cut gives it a copy of memory, SHARED or TRUSTED must have it."""
+        t=p.find(r'^(?://.*\n)*'+re.escape(x)+r'(?:.*\{\n(?:.*\n)*?\}|.*)$',x).group(0)+'\n'; c=p.cut(t); has=[k for f,s in p.src if t in s for k in (*SHARED.get(f'{p.dir}/{f}',()),*TRUSTED.get(f'{p.dir}/{f}',()))]
+        if c.count('lone(')>t.count('lone(') and x not in has and '' not in has: die(p.dir,f'has memory with two names in "{x}", where the model gets a copy. Read it, and list it in SHARED.')
+        return c
     def fn(p,x):
         t=p.decl(x)
         for a,c,*each in p.loops:
@@ -75,7 +77,8 @@ TRUSTED={
  'fse/fse.go':{'func (s *Scratch) prepare(':'b598a9f3fa319f67','func (s *Scratch) cleanup(':'a5a5758e0ecf1768'},
  'fse/bytereader.go':{'func (b *byteReader) init(':'db408caf995f04a3','func (b byteReader) unread(':'826707e66cd8d195'},
  'fse/decompress.go':{'func (s *Scratch) allocDtable(':'9c83e58d74b89f4b'},
- 'huff0/huff0.go':{'func (s *Scratch) prepare(':'1682476c735f6b41'},
+ 'huff0/huff0.go':{'func (s *Scratch) prepare(':'1682476c735f6b41','func (c cTable) write(':'e2a1588fc840059b','func (c cTable) estTableSize(':'4ac29fa9d76cbeac','func (s *Scratch) minNewSize(':'9062f7ca4976184e','func (s *Scratch) minTableSize(':'bf629fbcebbc94b3','var log2Tab = ':'944fabed29bdc262','func log2Bounds(':'57982700895ee40d'},
+ 'huff0/compress.go':{'func (s *Scratch) compress1X(':'bda59e9a2e8a8983'},
  'internal/le/unsafe_enabled.go':{'func Load32[':'f983e059d082ec75','func Load64[':'351d7993697fec86','func Store64[':'a596f7e007e5f7a6'},
  'internal/le/unsafe_disabled.go':{'func Load32[':'e509ef218815b4c3','func Load64[':'3bc704f2b0b6eb44','func Store64[':'4cf0cb2a7d7fa88a'},
 }
@@ -103,8 +106,13 @@ SHARED={
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress1X(':('src|in','b3e66c668f715bc8'),
   'func (d *Decoder) Decompress4X(':('src|in','e565e8081809210a')},
  'huff0/decompress.go':{'func ReadTable(':('in|huffWeight|hw|w|b|fse','7dbeaaaedd995f9d')},
- 'huff0/huff0.go':{'func (c cTable) appendHeader(':('dst|op|hist|huffWeight|b|fse','1d0651c6fad5f00e')},
- 'huff0/compress.go':{'func (s *Scratch) buildCTableLog(':('count|nodes|cTable|t','7520027361212c10'),
+ 'huff0/huff0.go':{'func (c cTable) appendHeader(':('dst|op|hist|huffWeight|b|fse','1d0651c6fad5f00e'),
+  'func (s *Scratch) prepare(':('Out|OutTable|OutData','0b181a369e114eb8'),
+  'func (s *Scratch) TransferCTable(':('s|src','c33da20264c5f076'),
+  'func (s *Scratch) RestorePrevTable(':('s','4deb2c3caa8606a9')},
+ 'huff0/compress.go':{'func Compress1X(':('s|out','a189f8a090da442a'),'func Compress4X(':('s|out','65af870869a47ae4'),
+  'func compress(':('s|out|compressor|keepTable|prevLen','54917918f502a699'),'func (s *Scratch) compressReused(':('s|out|compressor|keepTable','461ca844512fb8db'),
+  'func (s *Scratch) buildCTableLog(':('count|nodes|cTable|t','7520027361212c10'),
   'func (s *Scratch) huffSort(':('count|nodes','10e500c3c78e7533'),
   'func (s *Scratch) setMaxHeight(':('count|nodes','b363781bb4259643'),
   'func (s *Scratch) compress1xDo(':('s|dst|cTable','5b8d617d372b0494'),
@@ -123,6 +131,8 @@ SHARED={
   'func (s *Scratch) minTableLog(':('br|Out|count','5a232156d74da969'),
   'func (s *Scratch) countSimple(':('br|Out|count','26f1eb0688508c43'),
   'func (s *Scratch) allocCtable(':('br|Out|count|ct','ab0eb5336462eabf')},
+ 'fse/fse.go':{'func (s *Scratch) Histogram(':('count','2f3b2bfbd1a84d44')},
+ 'fse/bitwriter.go':{'func (b *bitWriter) reset(':('out','00a77efff46da3da')},
 }
 for f,xs in SHARED.items():
     s=open(os.path.join(ROOT,f)).read()
@@ -1085,7 +1095,7 @@ APLOOPS=[
 APCONTRACTS={'func (c cTable) appendHeader(':"""requires s != nil && able(*s) && fits(c, huffLog, symbolLen) && len(dst) < 1<<45
 ensures s != nil && able(*s) && others(*old(s), *s) && untouched(old(c), c) && eq(old(dst), dst)
 ensures result1 == nil ==> headed(c, huffLog, symbolLen, old(dst), result0)
-ensures result1 != nil ==> eq(old(dst), result0) && symbolLen > 129"""}
+ensures result1 != nil ==> eq(old(dst), result0) && symbolLen > 129 && result1 == errIncompressible"""}
 AP=Package('fencgo','huff0',['huff0.go','compress.go'],APCUTS,APLOOPS,APCONTRACTS)
 AP.find(r'^\tmaxSymbolValue = '+W.const('maxSymbolValue').split()[-1]+'$','the same maxSymbolValue as fse')
 W.write('header.go','import (\n\t"errors"\n\t"slices"\n)\n','const '+AP.const('tableLogMax').strip()+'\n','var errIncompressible = errors.New("input is not compressible")\n',
@@ -1302,7 +1312,7 @@ ensures b != nil && closed(*old(b), b.out)''',
 'func (s *Scratch) compress1xDo(':'''requires s != nil && coded(*s) && s.actualTableLog <= tableLogMax && known(*s, src) && len(src) < 1<<30 && len(dst) < 1<<35
 ensures s != nil && unwritten(*old(s), *s) && eq(old(dst), dst) && eq(old(src), src) && streamed(*s, dst, src, result) && len(result) <= len(dst)+2*len(src)+16''',
 'func (s *Scratch) compress4X(':'''requires s != nil && coded(*s) && s.actualTableLog <= tableLogMax && known(*s, src) && len(src) < 1<<30 && len(s.Out) < 1<<30
-ensures s != nil && sameTable(*old(s), *s) && eq(old(src), src) && (result1 == nil ==> eq(s.Out, result0) && streamed4(*s, old(s).Out, old(src), result0))''',
+ensures s != nil && sameTable(*old(s), *s) && eq(old(src), src) && (result1 == nil || result1 == ErrIncompressible) && (result1 == nil ==> eq(s.Out, result0) && streamed4(*s, old(s).Out, old(src), result0))''',
 }
 S=Package('streamgo','huff0',['compress.go','bitwriter.go','huff0.go'],STREAMCUTS,STREAMLOOPS,STREAMCONTRACTS)
 S.line(r'var sixZeros \[6\]byte')
@@ -1310,3 +1320,131 @@ S.write('stream.go','import (\n\t"errors"\n\t"math"\n\t"slices"\n)\n','const (\n
  S.decl('type cTableEntry struct'),S.decl('type cTable '),'// Scratch has the fields of huff0\'s that compress4X uses.\ntype Scratch struct {\n'+S.fields('Scratch',['actualTableLog','cTable','Out'])+'\n}\n',
  S.decl('type bitState struct'),S.decl('type bitWriter struct'),*map(S.fn,['func (s bitState) flush(','func (s bitState) add(','func fourSymbols(','func (b *bitWriter) addBits16Clean(','func (b *bitWriter) encSymbol(','func (b *bitWriter) flushAlign(','func (b *bitWriter) close(','func (s *Scratch) compress1xDo(','func (s *Scratch) compress4X(']))
 S.done()
+
+# huff0's Compress1X and Compress4X, which choose between a new table and the one that the decoder has. The functions that make the code, the header and the streams are proved in treego, fencgo and
+# streamgo. Here they are trusted calls, and packgo/calls.lean says what of.
+GHOST='the input is an argument for the contracts alone'
+NAMES='go2lean has no two names for the same memory: these are copies'
+WHICH='go2lean has no function values: four says which of compress1X and compress4X it is'
+HALF='go2lean has no range over a part of an array: front gives a copy of it'
+OWN='only fields that the proof does not speak of'
+BEFORE='go2lean has no capacity, which lets prevTable grow back to prevLen: before is a copy of what it had then'
+PACKCUTS=[
+('	s, err = s.prepare(in)\n','	err = s.prepare(in)\n','go2lean has no pointer that a function returns: s is not nil here, and prepare returns it'),
+('''	if false {
+		// TODO: compress4Xp only slightly faster.
+		const parallelThreshold = 8 << 10
+		if len(in) < parallelThreshold || runtime.GOMAXPROCS(0) == 1 {
+			return compress(in, s, s.compress4X)
+		}
+		return compress(in, s, s.compress4Xp)
+	}
+''','','what Go never runs is left out'),
+('compress(in, s, s.compress1X)','compress(in, s, false)',WHICH),('compress(in, s, s.compress4X)','compress(in, s, true)',WHICH),
+('compressor func(src []byte) ([]byte, error)','four bool',WHICH),('s.compressReused(in, compressor, wantSize)','s.compressReused(in, four, wantSize)',WHICH),
+('s.Out, err = compressor(in)\n','data, failed := s.compressor(in, four)\n		s.Out, err = slices.Clone(data), failed\n',WHICH+'; '+NAMES),
+('	prevLen := len(s.prevTable)\n','	before := slices.Clone(s.prevTable)\n',BEFORE),
+('s.oldTable, s.prevTable, s.cTable = s.prevTable[:prevLen], s.cTable, s.oldTable[:0]\n','s.oldTable, s.prevTable, s.cTable = before, slices.Clone(s.cTable), nil\n',BEFORE+'; '+NAMES),
+('fmt.Errorf("maxCount (%d) > length (%d)", maxCount, len(in))','errors.New("maxCount > length")','the text of an error'),
+('fmt.Errorf(" invalid tableLog %d (%d -> %d)", s.TableLog, minTablelog, tableLogMax)','errors.New("invalid tableLog")','the text of an error'),
+('keepTable := s.cTable\n','keepTable := slices.Clone(s.cTable)\n',NAMES),('s.cTable = s.prevTable\n','s.cTable = slices.Clone(s.prevTable)\n',NAMES),
+('s.OutData = s.Out\n','s.OutData = slices.Clone(s.Out)\n',NAMES),('s.OutTable = s.Out\n','s.OutTable = slices.Clone(s.Out)\n',NAMES),('s.OutData = s.Out[len(s.OutTable):]\n','s.OutData = slices.Clone(s.Out[len(s.OutTable):])\n',NAMES),
+('return s.Out, ','return slices.Clone(s.Out), ',NAMES),
+('''	if false && !s.canUseTable(s.cTable) {
+		panic("invalid table generated")
+	}
+
+''','','what Go never runs is left out'),
+('s.cTable.write(s)','s.write(in)','go2lean has no field of a Scratch next to a pointer to it; '+GHOST),('s.cTable.estTableSize(s)','s.estTableSize(in)','go2lean has no field of a Scratch next to a pointer to it; '+GHOST),
+*((f'{a}()',f'{a}({b})',GHOST) for a,b in (('s.buildCTable','in'),('s.buildCTableLog','in'),('s.optimalDepth','in'),('s.optimalTableLog','in'),('s.minTableLog','in'),
+ (') buildCTable','in []byte'),(') optimalDepth','in []byte'),(') optimalTableLog','in []byte'),(') minTableLog','in []byte'))),
+('	_ = s.count // Assert that s != nil to speed up the following loop.\n','','it does nothing'),
+('	for _, v := range in {\n','	for i, v := range in {\n		_ = i\n','the invariant needs the index'),
+('range s.count[:] {','range s.count {','go2lean has no range over a part of an array'),
+('	for _, v := range s.count[:s.symbolLen] {\n','	for i, v := range front(s.count, s.symbolLen) {\n		_ = i\n',HALF+'; the invariant needs the index'),
+('s.count[:s.symbolLen]','front(s.count, s.symbolLen)',HALF),
+('math.MaxInt-1','1<<63-2','go2lean has no math.MaxInt: this is what it is on 64-bit systems'),
+('(s *Scratch) prepare(in []byte) (*Scratch, error)','(s *Scratch) prepare(in []byte) error','go2lean has no pointer that a function returns: s is not nil here, and prepare returns it'),
+('		return nil, ErrTooBig\n','		return ErrTooBig\n','as before'),('		return nil, errors.New("invalid','		return errors.New("invalid','as before'),
+('''	if s == nil {
+		s = &Scratch{}
+	}
+	if s.MaxSymbolValue == 0 {
+		s.MaxSymbolValue = maxSymbolValue
+	}
+''','','s is not nil here; '+OWN),
+('''	if s.MaxDecodedSize <= 0 || s.MaxDecodedSize > BlockSizeMax {
+		s.MaxDecodedSize = BlockSizeMax
+	}
+''','',OWN),
+('''	if cap(s.Out) == 0 {
+		s.Out = make([]byte, 0, len(in))
+	}
+	s.Out = s.Out[:0]
+''','	s.Out = nil\n','go2lean has no capacity'),
+('''	if cap(s.nodes) < huffNodesLen+1 {
+		s.nodes = make([]nodeElt, 0, huffNodesLen+1)
+	}
+	s.nodes = s.nodes[:0]
+	if s.fse == nil {
+		s.fse = &fse.Scratch{}
+	}
+''','',OWN),('	s.srcLen = len(in)\n\n	return s, nil\n','	s.srcLen = len(in)\n\n	return nil\n','as before'),
+('s.prevTable, s.prevTableLog, s.oldTable = s.oldTable, s.oldTableLog, s.prevTable[:0]\n','s.prevTable, s.prevTableLog, s.oldTable = slices.Clone(s.oldTable), s.oldTableLog, nil\n',NAMES),
+('''	if cap(s.prevTable) < len(src.prevTable) {
+		s.prevTable = make(cTable, 0, maxSymbolValue+1)
+	}
+	s.prevTable = s.prevTable[:len(src.prevTable)]
+	copy(s.prevTable, src.prevTable)
+''','	s.prevTable = slices.Clone(src.prevTable)\n','go2lean has no capacity: the table is new memory'),
+]
+PACKLOOPS=[
+('		for i := range s.count {','invariant s != nil && clearing(*old(s), *s, i) && logs(*old(s), *s)'),
+('	for i, v := range in {','invariant s != nil && counting(*old(s), *s, in, i)'),
+('		for i, v := range s.count {','invariant s != nil && topping(*old(s), *s, in, i, m, reuse)'),
+('	for i, v := range s.count {','invariant s != nil && topping(*old(s), *s, in, i, m, false)'),
+('	for i, v := range c[:len(hist)] {','invariant true'),
+('	for i, v := range front(s.count, s.symbolLen) {\n		if v != 0 && c[i].nBits == 0 {','invariant s != nil && same(*old(s), *s)'),
+('	for i, v := range front(s.count, s.symbolLen) {\n		_ = i','invariant s != nil && same(*old(s), *s) && spelled(*s, i, nonZero)'),
+('	for tl := minLog; tl <= maxLog; tl++ {','invariant s != nil && two(*s, in) && minLog <= tl && minLog <= bestLog && bestLog <= maxLog && steady(*old(s), *s)\ndecreases int(maxLog) + 1 - int(tl)'),
+]
+def packs(four): return f'''requires s != nil && ready(*s) && len(in) > 0
+ensures s != nil && ready(*s) && logs(*old(s), *s) && eq(old(in), in)
+ensures err == nil ==> packs({four}, *old(s), *s, old(in), out, reUsed)
+ensures err == ErrUseRLE ==> single({four}, *old(s), *s, old(in))
+ensures err == ErrIncompressible ==> hard({four}, *old(s), *s, old(in))
+ensures err != nil && err != ErrUseRLE && err != ErrIncompressible ==> refuses({four}, *old(s), *s, old(in))'''
+PACKCONTRACTS={
+'func Compress1X(':packs('false'),'func Compress4X(':packs('true'),
+'func (s *Scratch) prepare(':'''requires s != nil && ready(*s) && !s.canRestore && len(in) > 0
+ensures s != nil && result != ErrUseRLE && result != ErrIncompressible && (result == nil ==> prepared(*old(s), *s, in))
+ensures logs(*old(s), *s)
+ensures result != nil ==> same(*old(s), *s) && (len(in) > BlockSizeMax || s.TableLog != 0 && (s.TableLog < minTablelog || s.TableLog > tableLogMax))''',
+'func compress(':'''requires s != nil && begun(*s, in)
+ensures s != nil && ready(*s) && s.TableLog == old(s).TableLog
+ensures err == nil ==> packs(four, *old(s), *s, in, out, reUsed)
+ensures err == nil || err == ErrUseRLE || err == ErrIncompressible
+ensures err == ErrUseRLE ==> single(four, *old(s), *s, in)
+ensures err == ErrIncompressible ==> hard(four, *old(s), *s, in)''',
+'func (s *Scratch) compressReused(':'''requires s != nil && usable(*s, in) && 1 <= len(in) && len(in) <= BlockSizeMax && wantSize <= len(in)
+ensures s != nil && wrote(*old(s), *s) && (err == nil || err == ErrIncompressible)
+ensures err == nil ==> reUsed && len(out) < len(in) && eq(s.OutData, out) && laid(four, *s, in, out)''',
+'func (s *Scratch) countSimple(':'requires s != nil && begun(*s, in)\nensures s != nil && counted(*old(s), *s, in, max, reuse)',
+'func (c cTable) estimateSize(':'requires len(hist) <= len(c)\nensures true',
+'func (s *Scratch) canUseTable(':'requires s != nil && len(s.count) == 256 && s.symbolLen <= 256\nensures s != nil && same(*old(s), *s)',
+'func (s *Scratch) minTableLog(':'requires s != nil && two(*s, in)\nensures s != nil && same(*old(s), *s) && enough(*s, result)',
+'func (s *Scratch) optimalTableLog(':'requires s != nil && two(*s, in)\nensures s != nil && limited(*old(s), *s)',
+'func (s *Scratch) optimalDepth(':'requires s != nil && two(*s, in)\nensures s != nil && limited(*old(s), *s)',
+'func (s *Scratch) buildCTable(':'requires s != nil && two(*s, in)\nensures result == nil && s != nil && built(*old(s), *s, in)',
+'func highBit32(':'requires val != 0\nensures isLog(val, n)',
+'func (s *Scratch) RestorePrevTable(':'requires s != nil && ready(*s)\nensures s != nil && ready(*s) && restored(*old(s), *s) && logs(*old(s), *s) && eq(old(s).Out, s.Out)\nensures (result ==> holds(*s)) && (holds(*s) ==> result)',
+'func (s *Scratch) TransferCTable(':'requires s != nil && src != nil && ready(*s) && ready(*src)\nensures s != nil && src != nil && ready(*s) && transferred(*old(s), *src, *s) && logs(*old(s), *s) && eq(old(s).Out, s.Out) && same(*old(src), *src)',
+}
+P=Package('packgo','huff0',['compress.go','huff0.go'],PACKCUTS,PACKLOOPS,PACKCONTRACTS)
+P.write('pack.go','import (\n\t"errors"\n\t"math/bits"\n\t"slices"\n)\n','const (\n'+'\n'.join(P.find(rf'^\t{n}\s+= .*$','the constant '+n).group(0) for n in ('maxSymbolValue','tableLogMax','tableLogDefault','minTablelog','BlockSizeMax'))+'\n)\n',
+ 'var (\n'+'\n'.join(P.find(rf'^\t{n}\s+= .*$',n).group(0) for n in ('ErrIncompressible','ErrUseRLE','ErrTooBig'))+'\n)\n',
+ P.line('type ReusePolicy ')+'\n',P.find(r'^const \(\n\t// ReusePolicyAllow(?:.*\n)*?\)$','the policies').group(0)+'\n',P.decl('type cTableEntry struct'),P.decl('type cTable '),
+ '// Scratch has the fields of huff0\'s that Compress1X and Compress4X use.\ntype Scratch struct {\n'+P.fields('Scratch',['count','Out','OutTable','OutData','srcLen','TableLog','Reuse','WantLogLess','OptimalDepth','ReuseMargin','symbolLen','maxCount','clearCount','actualTableLog','prevTableLog','prevTable','cTable','oldTable','oldTableLog','canRestore'])+'\n}\n',
+ *map(P.fn,['func Compress1X(','func Compress4X(','func (s *Scratch) prepare(','func compress(','func (s *Scratch) compressReused(','func (s *Scratch) countSimple(','func (c cTable) estimateSize(','func (s *Scratch) canUseTable(','func (s *Scratch) minTableLog(','func (s *Scratch) optimalTableLog(',
+  'func (s *Scratch) optimalDepth(','func (s *Scratch) buildCTable(','func highBit32(','func (s *Scratch) RestorePrevTable(','func (s *Scratch) TransferCTable(']))
+P.done()

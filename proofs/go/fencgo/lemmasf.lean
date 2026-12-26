@@ -6,7 +6,7 @@ namespace fencgo
 variable {d : Scratch} {src p p' : Slice UInt8} {a b b' v v' : UInt16} {w w' w1 w2 : bitWriter} {n : Nat}
 /-- `held`, for the first `n` symbols of `src`. -/
 def heldN (d : Scratch) (src : Slice UInt8) (n : Nat) (a b : UInt16) (w : bitWriter) : Prop :=
-  ∃ l, nats w.out = nats d.Out ++ l ∧ Held (lg d) (pr d) (nats src) n a.toNat b.toNat ⟨w.bitContainer.toNat, w.nBits.toNat, l⟩
+  ∃ l, nats w.out = nats d.Out ++ l ∧ Midway (lg d) (pr d) (nats src) n a.toNat b.toNat ⟨w.bitContainer.toNat, w.nBits.toNat, l⟩
 theorem held.toN (h : held d src p a b w) : heldN d src p.data.size a b w := h
 theorem heldN.held (h : heldN d src n a b w) (e : p.data.size = n) : held d src p a b w := by subst e; exact h
 theorem pre.at (h : pre p src) {k : Nat} (hk : k < p.data.size) : p.data[k]! = src.data[k]! := by

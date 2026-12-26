@@ -21,6 +21,9 @@ import fencgo.main
 import fencgo.header
 import treego.tree
 import streamgo.four
+import Bridge.PackedFacts
+import packgo.call
+import packgo.calls
 import Bridge.WrittenFacts
 import Bridge.FitFacts
 import Bridge.Enc
@@ -73,6 +76,16 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms treego.Scratch.buildCTableLog.correct
 #print axioms streamgo.Scratch.compress1xDo.correct
 #print axioms streamgo.Scratch.compress4X.correct
+#print axioms packgo.Compress1X.correct
+#print axioms packgo.Compress4X.correct
+#print axioms packgo.Scratch.RestorePrevTable.correct
+#print axioms packgo.Scratch.TransferCTable.correct
+#print axioms packgo.calls_possible
+#print axioms packgo.Scratch.buildCTableLog.contract
+#print axioms packgo.Scratch.write.contract
+#print axioms packgo.Scratch.compressor.contract
+#print axioms Zstd.Written.packedBack
+#print axioms Zstd.Written.chain
 #print axioms zstdgo.fseDecoder.fillDtable.contract
 #print axioms huffgo.Decoder.decompress1x_4b_main_loop_asm.contract
 #print axioms huffgo.Decoder.decompress1x_8b_main_loop_asm.contract

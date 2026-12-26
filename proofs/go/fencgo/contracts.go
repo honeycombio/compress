@@ -103,7 +103,7 @@ func known(d Scratch, src []byte) bool { return true }
 
 // held says that the symbols of src behind those of p are written, behind what d.Out has. State a was the last to write, and b is next.
 //
-//lean:def ∃ l, w.out.data.toList.map (·.toNat) = d.Out.data.toList.map (·.toNat) ++ l ∧ Zstd.Written.Held d.actualTableLog.toNat ((d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat) (src.data.toList.map (·.toNat)) p.data.size a.toNat b.toNat ⟨w.bitContainer.toNat, w.nBits.toNat, l⟩
+//lean:def ∃ l, w.out.data.toList.map (·.toNat) = d.Out.data.toList.map (·.toNat) ++ l ∧ Zstd.Written.Midway d.actualTableLog.toNat ((d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat) (src.data.toList.map (·.toNat)) p.data.size a.toNat b.toNat ⟨w.bitContainer.toNat, w.nBits.toNat, l⟩
 func held(d Scratch, src, p []byte, a, b uint16, w bitWriter) bool { return true }
 
 // coded says that what out has behind d.Out is a stream that is decoded to src with the table for d.

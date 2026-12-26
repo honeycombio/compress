@@ -59,6 +59,7 @@ theorem restoring.done (o : restoring d e a k) (lt : ¬ k < a.len) (h1 : k.toInt
 theorem others.refl : others d d := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 theorem others.weights (h : others d e) : others d { e with huffWeight := w } := h
 theorem no_header : ¬ errIncompressible = none := nofun
+theorem own_error : Err.isSentinel errIncompressible "github.com/klauspost/compress/proofs/go/fencgo.errIncompressible" = true := by decide
 theorem tallied.size (h : tallied hist w i) : (hist.data.size : Int) = 256 := Int.ofNat_inj.2 h.1
 theorem emptied.lt (h : emptied hist k) (lt : k < 16) : k.toInt < (hist.data.size : Int) := by
   have := h.1; rw [Int64.lt_iff_toInt_lt] at lt; have lt : k.toInt < 16 := lt; omega

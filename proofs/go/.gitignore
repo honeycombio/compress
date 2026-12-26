@@ -35,3 +35,6 @@
 /streamgo/stream.go
 /streamgo/streamgo_gen.lean
 /streamgo/streamgo_proofs.lean
+/packgo/pack.go
+/packgo/packgo_gen.lean
+/packgo/packgo_proofs.lean

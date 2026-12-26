@@ -7,6 +7,7 @@ set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace streamgo
 local macro "a!" : term => `((by with_reducible assumption))
+theorem own_error : Err.isSentinel ErrIncompressible "github.com/klauspost/compress/proofs/go/streamgo.ErrIncompressible" = true := by decide
 theorem Scratch.compress4X.correct : Scratch.compress4X.spec := by
   intro s src
   vcgen [Scratch.compress4X]
@@ -34,6 +35,8 @@ theorem Scratch.compress4X.correct : Scratch.compress4X.spec := by
        first
        | with_reducible assumption
        | exact True.intro
+       | exact .inr own_error
+       | exact .inl rfl
        | with_reducible exact eq_self
        | with_reducible exact table_self
        | with_reducible exact table_out a!

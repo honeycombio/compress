@@ -13,7 +13,7 @@ It also shows that the functions that make the tables for these make the right o
 `ReadTable`, with fse's `Decompress` for compressed weights, zstd's `initialize`, `buildCTable`, and the
 code for the predefined tables and those of one symbol. And it shows that huff0 writes Huffman coded data as
 the format wants it: `buildCTableLog` makes the code, `appendHeader`, with fse's `Compress`, writes its table, and `compress1xDo` and
-`compress4X` write the streams.
+`compress4X` write the streams. `Compress1X` and `Compress4X` call these, and choose between a new table and the one that the decoder has.
 
 `proofs/check/check.py`, which CI runs, checks this too. `./check.py` checks only this, once the
 other has run. The first run takes about half an hour, much of it for `readNCount`.
@@ -129,6 +129,20 @@ of its output. No assembly is involved here.
 
 `Bridge/CodedSpec.lean` says this, and `streamgo/stream.lean` and `four.lean` prove it. No assembly is involved.
 
+**Compressing with huff0.** `Compress1X` and `Compress4X` put this together. Given a `Scratch` that is new, or that such calls have used, and an input of at least one byte:
+
+- If they return no error, the output is shorter than the input. With a new table, it is a header and streams: a decoder can take only one table from it, and gets
+  the input back. If `reUsed` is true, it is streams alone, for the table that a decoder has from the last output with one. With `ReusePolicyNone` that never happens.
+- `ErrUseRLE` means that all bytes of the input are the same. `ErrIncompressible` promises nothing of the input. Any other error means more than 2^18 - 1 bytes, or a
+  `TableLog` that is neither 0 nor 5 to 11.
+- Whatever they return, the `Scratch` is good for the next call. The table that it would use again, if there is one, is one that the decoder has, as long as the output with it was used.
+  If it wasn't, `RestorePrevTable` goes back to the table from before. There is none with `ReusePolicyNone`, or after `ReusePolicyPrefer` has dropped it and the new one failed.
+  `RestorePrevTable` also says whether there is a table, and `TransferCTable` takes that of another `Scratch`.
+- They do not change their input.
+
+`Bridge/PackedSpec.lean` says this, `packgo/call.lean` proves it of the calls, and `Bridge/PackedFacts.lean` proves what follows for a decoder. Nothing is claimed of how well they compress.
+No assembly is involved.
+
 None of these functions reads or writes outside its slices and arrays, and all of them end
 (`decompress4X8bit` aside). The results hold on amd64 and arm64. There are four steps, and
 `All.lean` puts them together:
@@ -169,6 +183,12 @@ and adds contracts and loop invariants as comments.
   `huffgo/weights.lean`. It says that the call sets the limit of 255, gives `s.huffWeight` for the output, and finds
   up to 255 weights there. It speaks of any input, which is more than that call
   needs. `Scratch.fseWeights.possible` proves that some function is such a call, and `Scratch.fseWeights.contract` the rest.
+- That three calls in huff0's `compress` are runs of functions that are proved in packages of their own: those of `buildCTableLog` (`treego/`), of `cTable.write`, which calls `appendHeader`
+  (`fencgo/`), and of `compress1X` or `compress4X` (`streamgo/`). `packgo/calls.lean` has an `IsCall` for each. It says which fields of the `Scratch` the function gets, and that the call
+  leaves the others: the `Scratch` of its package has only the fields that it uses, so its code could not be translated if it used another. `calls_possible` proves that some functions are
+  such calls, and `X.contract` the rest.
+- That huff0's `estTableSize` and `minNewSize` return, and change nothing but the parts of the `Scratch` that `appendHeader` works in. They estimate sizes, to choose a table. Whatever they
+  say, what is proved of the output holds. `annotate.py` has hashes of both and of what they call, and of `cTable.write` and `compress1X`.
 - That a function leaves its input as it was, where that is all a contract says: such a line is always true in Lean. It rests on go2lean, which
   refuses a function that writes to memory with a second name. It can't see the second name where `annotate.py` has put a copy in the place of shared
   memory. There are three such pairs in `appendHeader` and fse's `Compress`. For the input and the reader's copy of it, `Compress`'s contract says that the reader still has the
@@ -176,23 +196,24 @@ and adds contracts and loop invariants as comments.
   and `compress` changes nothing in the `Scratch`. `compress1xDo` has two names for its output, and `compress4X` has them for its input: there too `annotate.py` stops at anything new.
   A contract speaks only of the start and the end, so a change that is undone in between would get past it. That is why `annotate.py` also has, for each function that uses
   shared memory where the model has a copy, the names of that memory and a hash of the lines that say them (`SHARED`). It stops when one of these lines changes or a new one
-  comes, so that somebody reads them again. That such a change is right is not proved.
+  comes, so that somebody reads them again. It also stops when a function that is not in `SHARED` would get such a copy. That such a change is right is not proved.
 - That the decoders leave their input as it was. The bit readers have a copy of it in the model, and the contracts do not speak of the caller's. It is true of the code today, and
   `annotate.py` stops when a line of a bit reader's file that says `in` changes, or a new one comes.
 - That the output of fse, and the `dst` of `appendHeader`, share no memory with the arrays in huff0's `Scratch`, and that its `cTable` and `nodes` share none with each other,
   and `nodes` has room for 513, as `prepare` gives it.
-- That `cTable`, `prevTable` and `oldTable` share no memory with each other. `compress` can go back to `prevTable` after `buildCTableLog` has written `cTable`, and the proof of
-  `buildCTableLog` does not speak of `prevTable`.
+- That `cTable`, `prevTable` and `oldTable` share no memory with each other. `compress` can go back to `prevTable` after `buildCTableLog` has written `cTable`. In the model they are copies, so
+  the proof does not see it. The code only swaps the three. `annotate.py` stops when a line of `Compress1X`, `Compress4X`, `compress`, `compressReused`, `RestorePrevTable` or `TransferCTable` that
+  uses the `Scratch` changes, and when the code of any other function gives one table a second name.
 - That the input of `compress1xDo` and `compress4X` shares no memory with the output or the room behind it, and that `cTable` has room for 256. A caller that
   compresses a part of the `Scratch`'s last output again breaks the first, and gets wrong data.
-- The words of what is proved: the contracts of the Go functions, and the definitions in `contracts.go` in `zstdgo/`, `huffgo/`, `fsego/`, `decgo/`, `encgo/`, `fencgo/`, `treego/` and `streamgo/`;
+- The words of what is proved: the contracts of the Go functions, and the definitions in `contracts.go` in `zstdgo/`, `huffgo/`, `fsego/`, `decgo/`, `encgo/`, `fencgo/`, `treego/`, `streamgo/` and `packgo/`;
   `Spec.lean`, `InputSpec.lean`, `HuffSpec.lean`, `DecSpec.lean`, `ExeSpec.lean`, `SyncSpec.lean`, `EncSpec.lean`,
-  `StartSpec.lean`, `CodeSpec.lean`, `WeightSpec.lean`, `WrittenSpec.lean`, `TreeSpec.lean`, `CodedSpec.lean`, `Asked` in `TreeState.lean`, `upto` in `WrittenShare.lean`, `bytes` in `WrittenBits.lean`, `hist` in `TreeNode.lean`, `Sole` in `WeightTake.lean`, and `Codes`, `Taken` and `Bad` in `WeightInput.lean`, in `Bridge/`; `proofs/Zstd/Dec/Cell.lean`; and `Fse.lean`, `Huff.lean`, `Seq.lean`, `Exec.lean` and
+  `StartSpec.lean`, `CodeSpec.lean`, `WeightSpec.lean`, `WrittenSpec.lean`, `TreeSpec.lean`, `CodedSpec.lean`, `PackedSpec.lean`, `policy`, `pk%` and `Pk.Ready` in `PackLoops.lean`, `Asked` in `TreeState.lean`, `upto` in `WrittenShare.lean`, `bytes` in `WrittenBits.lean`, `hist` in `TreeNode.lean`, `Sole` in `WeightTake.lean`, and `Codes`, `Taken` and `Bad` in `WeightInput.lean`, in `Bridge/`; `proofs/Zstd/Dec/Cell.lean`; and `Fse.lean`, `Huff.lean`, `Seq.lean`, `Exec.lean` and
   `Enc.lean` in `proofs/Zstd/Spec/`.
 
 ## What is left out or changed
 
-go2lean cannot translate all of the code yet. `CUTS`, `HCUTS`, `DCUTS`, `ECUTS`, `FCUTS`, `WCUTS` and `APCUTS` in `annotate.py` list
+go2lean cannot translate all of the code yet. `CUTS`, `HCUTS`, `DCUTS`, `ECUTS`, `FCUTS`, `WCUTS`, `APCUTS`, `TREECUTS`, `STREAMCUTS` and `PACKCUTS` in `annotate.py` list
 every change with its reason, and `./annotate.py -v` prints the reasons.
 
 In `readNCount`, the last line, `s.buildDtable(&symbolExtX[t])`, is taken out. `readAndBuild` in
@@ -289,6 +310,14 @@ In `compress1xDo` and `compress4X`, which are in `streamgo/`:
 - `grow` stands for `slices.Grow` and for the reslices to the capacity, in new memory. It says that there is room for what was asked, and not how much more.
 - The parts of the input that `compress4X` hands on are copies.
 
+In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
+
+- `s` is not nil. With nil, huff0 makes a `Scratch` and forgets it.
+- The function that `compress` gets is a bool that says which it is.
+- The tables and the parts of the output are copies. `before` stands for `prevTable[:prevLen]`, which grows back over what a second try has dropped.
+- What `prepare` does with fields that the proof does not speak of is left out.
+- The input is an argument of some functions that do not have it in huff0, for their contracts alone.
+
 ## What is not proved
 
 - That `ReadTable`'s table for encoding is right.
@@ -298,9 +327,8 @@ In `compress1xDo` and `compress4X`, which are in `streamgo/`:
 - That `buildCTable` gets valid probabilities with one for each code that a block uses (`genCodes`, `chooseComp`
   and `normalizeCount`), that `setBits` adds the right number of extra bits to its tables, that `cState.init`
   finds a first state in them, `setRLE`, and the rest of `encode`.
-- That huff0 calls `buildCTableLog` with the right histogram, and `appendHeader`, `compress1xDo` and `compress4X` with the table that it made, or an old one
-  that has a code for each byte; the headers of blocks and frames; and that the
-  matches that the encoder finds are right.
+- The headers of blocks and frames, and that the matches that the encoder finds are right.
+- huff0's `EstimateSizes`, `BuildCTable` and `compress4Xp`, and that zstd calls `TransferCTable` and `RestorePrevTable` when it should.
 - The Go code around the xxhash functions.
 
 ## Mistakes
@@ -309,8 +337,8 @@ CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or
 four around the call in `buildDtable`, seven in `Decompress1X` and its bit reader, eight in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
 loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, five in the predefined tables and those of one symbol, ten in
-`ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, and six in `initialize` and the reader. Lean must reject each
+`ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants eighteen in the code of zstd, huff0 and fse itself, in a copy, where the translation does not see
+It also plants twenty-three in the code of zstd, huff0 and fse itself, in a copy, where the translation does not see
 them: `annotate.py` must stop at each.
 `--all-mistakes` adds nine in `readNCount`, which take much longer.

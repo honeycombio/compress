@@ -36,7 +36,7 @@ theorem held_start (h : ready d) (q : known d src) {i j : Nat} {bw : bitWriter} 
   rw [byte_i, ← (t i).1, ← (t i).2, ← nats_get (by omega)] at x
   rw [byte_i, ← (t j).1, ← (t j).2, ← nats_get (by omega)] at y
   refine ⟨[], by rw [show bw.out = d.Out from o]; simp, ?_⟩
-  have g := Held.start h.at.2.2.2.2 (show Has (pr d) (nats src) from q) (a := a.toNat) (b := b.toNat) (by omega) (by rw [x, l, hi]) (by rw [y, l, hj])
+  have g := Midway.start h.at.2.2.2.2 (show Has (pr d) (nats src) from q) (a := a.toNat) (b := b.toNat) (by omega) (by rw [x, l, hi]) (by rw [y, l, hj])
   rw [l, ← hp] at g
   rw [show bw.bitContainer.toNat = 0 by omega, show bw.nBits.toNat = 0 by omega]; exact g
 theorem goes_of (h : ready d) (q : known d src) (g : held d src p a b w) (hp : pre p src) (k : Nat) (hk : k + 1 = p.data.size) (e : p.data[k]! = src.data[k]!) :

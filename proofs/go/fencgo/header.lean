@@ -131,6 +131,7 @@ theorem huffTable.appendHeader'.of (compress : Compress.spec) : huffTable.append
       | with_reducible exact grow_by t! t! t!
       | with_reducible exact packed.grow t! t!
       | with_reducible exact too_many t! t!
+      | exact own_error
       | with_reducible exact headed_fse t! t! t! t! t! t! t! t! t! t! t! t! t!
       | with_reducible exact at_weight t! _
       | with_reducible exact packed_start t! t! t! t!
