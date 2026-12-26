@@ -1,4 +1,5 @@
 import Zstd.TCB.Variants
+import Zstd.TCB.Short
 /-! A small machine that runs the amd64 and the arm64 code of zstd's assembly functions. A means of proof only: the `Sim.lean` of each
 architecture proves that every step here is what Verified Garbage's model of its instructions does.
 
@@ -18,8 +19,6 @@ The layout follows the small machine of the proofs of lz4 (pierrec/lz4#353). -/
 namespace Zstd.Asm
 
 abbrev Byte := BitVec 8
-notation "W32" => 4294967296
-notation "W64" => 18446744073709551616
 
 inductive R | ax | bx | cx | dx | si | di | r8 | r9 | r10 | r11 | r12 | r13 | r14 | r15 | t1 | t2 | t3 | t4
   | f0 | f1 | f2 | f3 | f4 | f5 | f6 | f7 | f8 | f9 | f10 | f11

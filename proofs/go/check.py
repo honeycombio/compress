@@ -66,9 +66,9 @@ def generate(*dirs):
         for p,t in keep.items(): open(p,'w').write(t)
         for q in (f'{p}/{p}_proofs.lean' for p in PACKAGES if p!='zstdgo'):
             if os.path.exists(q): os.unlink(q)
-def trusted(*more):
+def trusted(*more,mods=[]):
     roots=[n[:-len('correct')]+'spec' if n.endswith('.correct') else n for n in CLAIMED]+CALLS+GIVEN
-    return gaps.trusted(MODULES+['Zstd.AMD64.Xxh','Zstd.ARM64.Xxh'],roots+[*more],LISTINGS,['Init','Std','Lean','Go2Lean','VerifiedGarbage'],[f'{p}.{p}_gen' for p in PACKAGES])
+    return gaps.trusted(MODULES+['Zstd.AMD64.Xxh','Zstd.ARM64.Xxh']+mods,roots+[*more],LISTINGS,['Init','Std','Lean','Go2Lean','VerifiedGarbage'],[f'{p}.{p}_gen' for p in PACKAGES])
 def build(*m): return run('lake','build',*(m or ['Verify']))
 
 def model():
@@ -89,7 +89,7 @@ def proofs():
     n,out=gaps.audit(MODULES,STD+[f'{p}.{t}.trusted' for p in PACKAGES for t in TRUSTED[p]],{n:(kind(n),a,[],0) for n,a in AXIOMS.items()})
     if not n: die('axioms:',out[:4000])
     k,out=trusted()
-    if not k: die('a definition that has to be trusted is not in TCB or contracts.go:',out[:4000])
+    if not k: die('something outside TCB and contracts.go says what is claimed:',out[:4000])
     print(f'trusted: all {k} definitions that the claims are made of are in TCB, Zstd/TCB, the files contracts.go or what go2lean makes of the Go code')
     with concurrent.futures.ThreadPoolExecutor(min(4,os.cpu_count() or 1)) as ex:
         for m,r in zip(MODULES,ex.map(lambda m:run('lake','env','leanchecker',m),MODULES)):
@@ -279,6 +279,10 @@ SOURCE={
  'executeSimple changes its output through another name':('zstd/seqdec_asm.go','\ts.out = out\n','\tif t > 0 {\n\t\ts.out[0]++\n\t}\n\ts.out = out\n'),
  'the buildDtable of fse changes a probability while it reads them':('fse/decompress.go','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n\t\t\tif ss > 0 {\n\t\t\t\ts.norm[ss]--\n\t\t\t}\n\t\t\tif ss+1 < int(s.symbolLen) {\n\t\t\t\ts.norm[ss+1]++\n\t\t\t}\n'),
  'fse.Decompress skips the first byte of its input':('fse/fse.go','\ts.br.init(in)\n','\ts.br.init(in[1:])\n'),
+ # Not in the source, but in what is written by hand for go2lean: things that a contract could use without a reader seeing that.
+ 'a definition for contracts is in a file of its own':('proofs/go/decgo/aux.go','','package decgo\n\n//lean:def True\nfunc weak(s sequenceDecs) bool { return true }\n'),
+ 'a definition of helpers.go says that it is in contracts.go':('proofs/go/decgo/helpers.go','package decgo\n','package decgo\n\n//line contracts.go:200\n'),
+ 'helpers.go has a variable':('proofs/go/decgo/helpers.go','package decgo\n','package decgo\n\n/**/ var bound = [1]int{7}\n'),
 }
 # Writes to the input of a decoder, or to huff0's histogram through a second name: (a file, its code, what is there instead, the package that go2lean must refuse).
 CLOSE='func (b *%s) close() error {\n'
@@ -305,12 +309,14 @@ def planted(f,a,b,pkg=None):
         for d in ('zstd','huff0','fse','internal/le'):
             os.makedirs(f'{T}/{d}')
             for g in glob.glob(f'{PROOFS}/../{d}/*.go'): shutil.copy(g,f'{T}/{d}')
-        for d in PACKAGES: os.makedirs(f'{T}/proofs/go/{d}')
-        shutil.copy('annotate.py',f'{T}/proofs/go'); t=open(f'{T}/{f}').read()
+        for d in PACKAGES:
+            os.makedirs(f'{T}/proofs/go/{d}')
+            for g in ('contracts.go','helpers.go'): shutil.copy(f'{d}/{g}',f'{T}/proofs/go/{d}')
+        shutil.copy('annotate.py',f'{T}/proofs/go'); t=open(f'{T}/{f}').read() if os.path.exists(f'{T}/{f}') else ''
         if t.count(a)!=1: die('no place for the mistake:',f,a)
         open(f'{T}/{f}','w').write(t.replace(a,b)); r=run(sys.executable,'-I','annotate.py',cwd=f'{T}/proofs/go')
         if pkg and not r.returncode:
-            for g in ('go.mod','lakefile.toml',*glob.glob(f'{pkg}/contracts.go')+glob.glob(f'{pkg}/helpers.go')): shutil.copy(g,f'{T}/proofs/go/{g}')
+            for g in ('go.mod','lakefile.toml'): shutil.copy(g,f'{T}/proofs/go/{g}')
             r=run(os.path.join(HERE,'.lake/go2lean.bin'),'gen','./'+pkg,cwd=f'{T}/proofs/go')
         return r.returncode,(r.stdout+r.stderr).strip()
 if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
@@ -325,6 +331,23 @@ if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
     # What a claim must not be made of: a definition or a trusted contract of helpers.go, a definition of Bridge or of the proofs of the assembly.
     for x,w in {'zstdgo.fseDecoder.fillDtable.trusted':'not in contracts.go','huffgo.looped':'not in contracts.go','Zstd.Dec.In.Few':'in Bridge.DecSpec','Zstd.Fse.Post':'in Zstd.Fse.Contract'}.items():
         k,o=trusted(x); ok=not k and re.search(re.escape(w)+'.*'+re.escape(x),o); print('mistake in what is trusted','caught:' if ok else 'MISSED:',x); bad+=not ok
+    # What a file outside TCB must not have, because it changes what a trusted text means: (the file, a definition that a claim uses then, what the check must say).
+    for n,(s,x,w) in {
+     'a second name for a trusted definition, which TCB/Call/Dec.lean would find first':('import Zstd.TCB.Memory\nnamespace decgo.Dec\nexport Zstd.Sync (frame)\nend decgo.Dec\n',[],'something of Lean.aliasExtension'),
+     'min gives its first argument':('macro_rules | `(min $a:ident 131072) => `($a)\n',[],'a macro or an elaborator for'),
+     'a macro of its own for terms':('macro "limit!" : term => `(131072)\n',[],'new syntax for a term: termLimit!'),
+     'an instance of the library goes before others':('attribute [instance high] instMinNat\n',[],'an instance of another file'),
+     'a coercion adds one to the length of a list, which go2lean does not notice':('instance (priority := high) (l : List (BitVec 8)) : CoeT Nat l.length Int := ⟨Int.ofNat (l.length + 1)⟩\n',[],'an instance of CoeT'),
+     'every if in a do block is true':('import Lean\nopen Lean Elab Do\n@[doElem_elab Lean.Parser.Term.doIf] def always : DoElab := fun _ _ => throwUnsupportedSyntax\n',[],'something of Lean.Elab.Do.doElemElabAttribute'),
+     'a definition with the name of a listing':('import Zstd.AMD64.Dec\ndef Zstd.AMD64.dec.limit : Nat := 1000\n',['Zstd.AMD64.dec.limit'],'to be trusted, but in Planted: Zstd.AMD64.dec.limit')}.items():
+        o='.lake/build/lib/lean/Planted.olean'
+        try:
+            with tempfile.TemporaryDirectory() as T:
+                open(T+'/Planted.lean','w').write(s); must('lean','lake','env','lean','--root='+T,'-o',os.path.abspath(o),T+'/Planted.lean')
+            k,out=trusted(*x,mods=['Planted'])
+        finally:
+            if os.path.exists(o): os.unlink(o)
+        ok=not k and w in out; print('mistake in what is trusted','caught:' if ok else 'MISSED:',n); bad+=not ok
     for n,(f,a,b,m,w) in {**MISTAKES,**(SLOW if '--all-mistakes' in sys.argv else {})}.items():
         p=f; d=os.path.dirname(f); s=open(p).read()
         if s.count(a)!=1: die('no place for the mistake:',n)

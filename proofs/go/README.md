@@ -356,7 +356,9 @@ four around the call in `buildDtable`, eight in `Decompress1X` and its bit reade
 loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants thirty-five in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-two. The other thirteen write to the input of a decoder, and go2lean must refuse to translate them.
-Four definitions that are not in the trusted files are put among the claims, and the check of these files must name each.
+It also plants thirty-seven in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-two. The other fifteen write to the input of a decoder, or to huff0's
+histogram through a second name, and go2lean must refuse to translate them.
+Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
+three are written into `helpers.go` or a new file beside it. The check must name each.
 `--all-mistakes` adds nine in `readNCount` and one in fse's `Decompress`, which take much longer.

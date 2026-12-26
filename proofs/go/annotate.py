@@ -19,8 +19,9 @@ class Package:
     cuts: (a piece of the code, what stands in its place, why)
     loops: (a line of the code, the comments before it), and a third part if several loops begin like that
     contracts: how a function begins, and the comments before it"""
+    written={}
     def __init__(p,name,dir,files,cuts,loops,contracts):
-        p.name,p.dir,p.cuts,p.loops,p.contracts=name,dir,cuts,loops,contracts; p.used=set()
+        p.name,p.dir,p.cuts,p.loops,p.contracts=name,dir,cuts,loops,contracts; p.used=set(); Package.written.setdefault(name,set())
         p.src=[(f,open(os.path.join(ROOT,dir,f)).read()) for f in files or sorted(map(os.path.basename,glob.glob(os.path.join(ROOT,dir,'*.go')))) if not f.endswith('_test.go')]
     def find(p,rx,what):
         m=[(f,s,x) for f,s in p.src for x in re.finditer(rx,s,re.M)]
@@ -56,7 +57,7 @@ class Package:
         return t
     def write(p,file,*parts):
         t=subprocess.run(['gofmt'],input=HEAD%(p.dir,p.name)+'\n'.join(parts),capture_output=True,text=True,check=True).stdout
-        open(os.path.join(HERE,p.name,file),'w').write(t)
+        open(os.path.join(HERE,p.name,file),'w').write(t); p.written[p.name].add(file)
     def done(p):
         h=os.path.join(HERE,p.name,'helpers.go'); h=open(h).read() if os.path.exists(h) else ''
         code=re.sub(r'//.*','','\n'.join(open(f).read() for f in glob.glob(os.path.join(HERE,p.name,'*.go')) if not f.endswith('helpers.go')))
@@ -1457,3 +1458,11 @@ P.write('pack.go','import (\n\t"errors"\n\t"math/bits"\n\t"slices"\n)\n','const 
  *map(P.fn,['func Compress1X(','func Compress4X(','func (s *Scratch) prepare(','func compress(','func (s *Scratch) compressReused(','func (s *Scratch) countSimple(','func (c cTable) estimateSize(','func (s *Scratch) canUseTable(','func (s *Scratch) minTableLog(','func (s *Scratch) optimalTableLog(',
   'func (s *Scratch) optimalDepth(','func (s *Scratch) buildCTable(','func highBit32(','func (s *Scratch) RestorePrevTable(','func (s *Scratch) TransferCTable(']))
 P.done()
+for d,made in Package.written.items():
+    for f in glob.glob(os.path.join(HERE,d,'*.go')):
+        n=os.path.basename(f); s=open(f).read()
+        # check.py knows by the file and line that go2lean names whether something is in contracts.go.
+        if n not in made and n not in ('contracts.go','helpers.go'): die(d,f'has {n}, which this script did not write: only contracts.go and helpers.go are written by hand')
+        if x:=re.search(r'//line |/\*line ',s): die(d,f'has "{x.group(0)}" in {n}, which hides where something is')
+        code=re.sub(r'//.*|/\*(?:.|\n)*?\*/|"(?:\\.|[^"\\\n])*"|`[^`]*`|\x27(?:\\.|[^\x27\\\n])*\x27',' ',s)
+        if n=='helpers.go' and (x:=re.search(r'\b(?:var|const|type)\b.*',code)): die(d,f'has "{x.group(0)}" in helpers.go: a contract could use it, so it belongs in contracts.go')

@@ -24,9 +24,10 @@ writes nothing but the memory it is given.
 ## What to trust
 
 A proof is worth no more than the statement it proves. Lean checks everything else, so what a reader has to trust is in files of its own: the folder
-`Zstd/TCB`, and for the Go code `go/TCB` and the files `contracts.go`. No other file can change what is claimed: `go/check.py` follows the
-statements to every definition that they use, and fails if one is somewhere else. It doesn't see what a `notation` or `macro` of another
-file makes of the text of a trusted one, so look out for a new one. In `Zstd/TCB`:
+`Zstd/TCB`, and for the Go code `go/TCB` and the files `contracts.go`. `go/check.py` follows the statements to every definition that they
+use, and fails if one is somewhere else. It also fails if another file has something that can change what the text of a trusted one means: a second
+name for a definition (`export`), a coercion, or a `notation` or `macro` for anything but tactics. It has a list of what such a file may have, and
+stops at any other kind of thing that Lean keeps about a file. In `Zstd/TCB`:
 
 | File | What it says |
 |---|---|
@@ -36,6 +37,7 @@ file makes of the text of a trusted one, so look out for a new one. In `Zstd/TCB
 | `Call`, `Memory` | Where each function finds what it is given, and what it may read and write |
 | `Run`, `AMD64`, `ARM64` | What it is to run code, and the instructions that Verified Garbage lacks |
 | `Xxh` | What is claimed of xxhash |
+| `Short` | Three short forms that only proofs use |
 
 `Zstd/Test` checks the format against the tables and examples that the RFC prints, and against Go's
 encoding tables for the predefined distributions. The RFC contradicts itself in three places: in Tables 25 and 26, in the last rows of Table 18, and on whether an

@@ -1,4 +1,5 @@
 import Go2Lean
+import Zstd.TCB.Short
 /-! Tactics for the conditions that `vcgen` makes, which all packages use. -/
 
 open Lean Elab Tactic Meta in
@@ -123,8 +124,6 @@ macro "w_ptr" b:ident : tactic => `(tactic| (
   all_goals z_ptr
   all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip
   all_goals try simp only [Go2Lean.natCast_eq_cast] at *))
-/-- An argument that is a hypothesis. -/
-macro "a!" : term => `((by with_reducible assumption))
 
 open Lean Elab Tactic Meta in
 /-- Replace each variable that the context says is `none`. -/
