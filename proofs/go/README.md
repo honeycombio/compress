@@ -345,7 +345,11 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That `buildCTable` gets valid probabilities with one for each code that a block uses (`genCodes`, `chooseComp`
   and `normalizeCount`), that `setBits` adds the right number of extra bits to its tables, that `cState.init`
   finds a first state in them, `setRLE`, and the rest of `encode`.
-- The headers of blocks and frames, and that the matches that the encoder finds are right.
+- The headers of blocks and frames.
+- The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines.
+  They describe a block as literals and copies of earlier bytes. If one describes it wrongly, the encoder can write
+  a valid file that decodes to other data, and no proof here would notice. The frame's checksum, which is on by
+  default, would when the file is decoded. Their proofs are left for later.
 - huff0's `EstimateSizes`, `BuildCTable` and `compress4Xp`, and that zstd calls `TransferCTable` and `RestorePrevTable` when it should.
 - The Go code around the xxhash functions.
 
