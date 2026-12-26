@@ -32,7 +32,9 @@ theorem fseDecoder.fillDtable.contract (h : IsAsm) : spec := by
   refine fun d x => Go2Lean.Std.triple_of fun ⟨⟨⟨⟨⟨hd, hx⟩, z1⟩, z2⟩, z3⟩, ok⟩ => ?_
   rcases d with _ | d; · exact absurd rfl hd
   rcases x with _ | x; · exact absurd rfl hx
-  obtain ⟨P, s, ctx, ext, a, m, m', at_, e1, e2, ran, e, err, e3, e4, e5, e6⟩ := h d x (Int.ofNat_inj.1 z1) (Int.ofNat_inj.1 z2) z3
+  obtain ⟨P, s, ctx, ext, a, m, m', at_, e1, e2, ran, e, err, e3, e4, e5, e6⟩ := h d x ((Nat.pow_le_pow_iff_right (a := 2) (by decide)).1 (by
+    have a := ok.dt; have z := Int.ofNat_inj.1 z1
+    simp only [List.length_map, Array.length_toList] at a; exact Nat.le_trans a (Nat.le_of_eq z))) (Int.ofNat_inj.1 z1) (Int.ofNat_inj.1 z2) z3
   -- The decoder of the model with what `stateTable` has in memory.
   have s0 : (Fse.vars m s).stateTable = nums 2 m (s + 4100) 256 := by rw [Fse.vars]
   obtain ⟨d', hd'⟩ := fields_with d (fields d).dt (nums 2 m (s + 4100) 256) (fun v hv => by obtain ⟨u, -, rfl⟩ := List.mem_map.1 hv; exact u.toNat_lt) (fun v hv => nums_lt v hv)

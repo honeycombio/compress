@@ -46,8 +46,9 @@ def arch : Huff.V → Arch | .arm64 => .arm64 | _ => .amd64
 end Zstd
 
 namespace zstdgo
-/-- `fillDtable`, which calls `buildDtable_asm` with pointers to the fields of `s`, is its machine code. Nothing is said of what is in `stateTable`. -/
-def fseDecoder.fillDtable.IsAsm : Prop := ∀ (d : fseDecoder) (x : symbolExt), d.dt.data.size = 512 → d.norm.data.size = 256 → x.data.size = 53 → ∃ P s ctx ext a m m',
+/-- `fillDtable`, which calls `buildDtable_asm` with pointers to the fields of `s`, is its machine code. Nothing is said of what is in `stateTable`. A log above 9 would let the code write behind
+`dt`, which has room for 2^9 cells. -/
+def fseDecoder.fillDtable.IsAsm : Prop := ∀ (d : fseDecoder) (x : symbolExt), d.actualTableLog.toNat ≤ 9 → d.dt.data.size = 512 → d.norm.data.size = 256 → x.data.size = 53 → ∃ P s ctx ext a m m',
   Fse.At P m s ctx ext 53 ∧ { Fse.vars m s with stateTable := [] } = { fields d with stateTable := [] } ∧ nums 8 m ext 53 = exts x ∧
   Ran (fun _ => AMD64.fse) ARM64.fse .entry (8, 8) ((Fse.given m s ctx ext).rd P) (fun _ => (Fse.given m s ctx ext).wr P) P a m m' ∧
   ∃ e err, (nums 8 m' ext 53 = exts x → fseDecoder.fillDtable (some d) (some x) = .ok (err, some e)) ∧ ((m'.readW (P + 16) 64).toInt = 0 → err = none) ∧
