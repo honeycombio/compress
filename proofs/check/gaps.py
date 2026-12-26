@@ -104,3 +104,43 @@ def audit(mods,allowed,claims):
     r=subprocess.run(['lake','env','lean','--stdin'],input=t,capture_output=True,text=True); out=r.stdout+r.stderr
     n=re.search(r'looked at (\d+)',out)
     return (int(n[1]) if n and not r.returncode else 0),out
+TRUST='''open Lean Elab
+/-- What a definition says something with: what its type, its value and its constructors use. -/
+def uses (c : ConstantInfo) : Array Name := c.type.getUsedConstants ++ (c.value? (allowOpaque := true)).elim #[] (·.getUsedConstants) ++
+  match c with | .inductInfo v => v.ctors.toArray | _ => #[]
+run_cmd
+  let env ← getEnv
+  let mut todo := roots
+  let mut seen : NameSet := {}
+  let mut k := 0
+  repeat
+    let n :: rest := todo | break
+    todo := rest
+    if seen.contains n || stops.any (·.isPrefixOf n) then continue
+    seen := seen.insert n
+    let some c := env.find? n | logError m!"there is no {n}"
+    let some i := env.getModuleIdxFor? n | logError m!"{n} is of no module"
+    let m := env.header.moduleNames[i]!
+    if fetched.contains m.getRoot then continue
+    k := k + 1
+    let go := goModels.contains m
+    let told (f : Name) := do return ((← findDocString? env f).getD "").splitOn "(contracts.go:" |>.length |> (decide <| · > 1)
+    if c matches .axiomInfo _ && !(← told n.getPrefix) then logError m!"to be trusted, but not in contracts.go: {n}"
+    -- Of a theorem or an axiom only what it states has to be right. Of a Go function only its name is used here: go2lean wrote its body.
+    if c matches .thmInfo _ | .axiomInfo _ || go && env.contains (n ++ `spec) then
+      if !(c matches .thmInfo _) || roots.contains n then todo := c.type.getUsedConstants.toList ++ todo
+      continue
+    if go then
+      if (((← findDocString? env n).getD "").splitOn "`//lean:def`").length > 1 && !(← told n) then logError m!"to be trusted, but not in contracts.go: {n}"
+    else unless (`TCB).isPrefixOf m || (`Zstd.TCB).isPrefixOf m do logError m!"to be trusted, but in {m}: {n}"
+    todo := (uses c).toList ++ todo
+  logInfo m!"looked at {k}"
+'''
+def trusted(mods,roots,stops,fetched,models):
+    """Whether everything that the statements of `roots` are made of is in a folder TCB or in a contracts.go, and what Lean says. It follows each definition to all that it uses, but for proofs,
+    the bodies of Go functions in go2lean's `models`, `stops` and the libraries `fetched`. It sees what Lean made of a file and not the text, so not whether a notation of another file changed what the text means."""
+    names=lambda xs:'['+', '.join('`'+x for x in xs)+']'
+    t='import Lean\n'+''.join(f'import {m}\n' for m in mods)+''.join(f'def {k} : List Lean.Name := {names(v)}\n' for k,v in dict(roots=roots,stops=stops,fetched=fetched,goModels=models).items())+TRUST
+    r=subprocess.run(['lake','env','lean','--stdin'],input=t,capture_output=True,text=True); out=r.stdout+r.stderr
+    n=re.search(r'looked at (\d+)',out)
+    return (int(n[1]) if n and not r.returncode else 0),out

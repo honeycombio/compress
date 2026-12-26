@@ -1,5 +1,5 @@
-import Zstd.Spec.Fse
-/-! Facts about the table of `Zstd.Spec.Fse`, in the order in which the code builds it. No code is here. -/
+import Zstd.TCB.Fse
+/-! Facts about the table of `Zstd.TCB.Fse`, in the order in which the code builds it. No code is here. -/
 namespace Zstd.Fse
 /-- `lows` and `others` of the first `i` symbols. -/
 def lowsTo (c : List Int) (i : Nat) : List Nat := (List.range i).filter fun s => c.getD s 0 = -1

@@ -135,7 +135,7 @@ theorem use_gap {b : byteReader} (h2 : 4 ≤ (b.b.data.size : Int) - b.off.toInt
   have d : (b.b.len - 4 - b.off).toInt = b.b.data.size - 4 - b.off.toInt := by rw [Int64.toInt_sub, a, Int.bmod_eq_of_le] <;> omega
   have c : ((8 : Int64) * (b.b.len - 4 - b.off)).toInt = 8 * (b.b.data.size - 4 - b.off.toInt) := by rw [Int64.toInt_mul, d, e8, Int.bmod_eq_of_le] <;> omega
   refine ⟨?_, a⟩
-  rw [zstdgo.use_conv (by omega), c]
+  rw [conv_i64 (by omega), c]
 theorem use_ones (h : b &&& 65535 = 65535) : (b >>> 16).toNat < b.toNat := by
   have m : b.toNat % 65536 = 65535 := by rw [← zstdgo.and65535, h]; rfl
   have e : (b >>> 16).toNat = b.toNat / 65536 := by rw [UInt32.toNat_shiftRight]; simp [Nat.shiftRight_eq_div_pow]

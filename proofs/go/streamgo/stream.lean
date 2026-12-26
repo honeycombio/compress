@@ -11,14 +11,6 @@ macro "s_go" : tactic => `(tactic| (
   all_goals go_zeta
   all_goals z_ptr
   all_goals try simp only [Go2Lean.natCast_eq_cast] at *))
-macro "s_ptr" b:ident : tactic => `(tactic| (
-  z_dead
-  all_goals go_zeta
-  all_goals rcases $b:ident with _ | $b:ident
-  all_goals z_ptr
-  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip
-  all_goals try simp only [Go2Lean.natCast_eq_cast] at *))
-local macro "a!" : term => `((by with_reducible assumption))
 /-- fse's `bitWriter` and huff0's are the same only when their definitions are opened. -/
 local macro "b!" : term => `((by assumption))
 theorem full.correct : full.spec := by
@@ -69,7 +61,7 @@ go_spec fourSymbols.correct
 theorem bitWriter.encSymbol.correct : bitWriter.encSymbol.spec := by
   intro b ct s
   vcgen [bitWriter.encSymbol]
-  all_goals s_ptr b
+  all_goals w_ptr b
   all_goals (have e := conv8_i s; have l := s.toNat_lt)
   · omega
   · omega
@@ -79,7 +71,7 @@ go_spec bitWriter.encSymbol.correct
 theorem bitWriter.addBits16Clean.correct : bitWriter.addBits16Clean.spec := by
   intro b v n
   vcgen [bitWriter.addBits16Clean]
-  all_goals s_ptr b
+  all_goals w_ptr b
   all_goals (have room : (b.nBits.toNat : Int) + n.toNat ≤ 64 := by omega)
   · exact (fencgo.add_of (b := fse b) b! room (fencgo.one_val b! b!)).1
   · exact (fencgo.add_of (b := fse b) b! room (fencgo.one_val b! b!)).2
@@ -87,7 +79,7 @@ go_spec bitWriter.addBits16Clean.correct
 theorem bitWriter.flushAlign.correct : bitWriter.flushAlign.spec := by
   intro b
   vcgen [bitWriter.flushAlign]
-  all_goals s_ptr b
+  all_goals w_ptr b
   all_goals first
     | with_reducible assumption
     | exact fencgo.aligning_zero (b := fse b)
@@ -100,7 +92,7 @@ go_spec bitWriter.flushAlign.correct
 theorem bitWriter.close.correct : bitWriter.close.spec := by
   intro b
   vcgen [bitWriter.close]
-  all_goals s_ptr b
+  all_goals w_ptr b
   all_goals first
     | with_reducible assumption
     | exact fencgo.closed_of (b := fse b) (c := fse _) b! b!

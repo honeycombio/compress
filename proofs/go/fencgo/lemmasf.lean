@@ -33,7 +33,7 @@ theorem heldN.goes (h : ready d) (q : known d src) (hp : pre p src) (g : heldN d
   obtain ⟨h1, h2, h3, -⟩ := h.at.2.2.2.1 _ _ m1 m2 g.b1 g.b2
   have t := tt_get (d := d) (k := (src.data[i.toInt.toNat]!).toNat) (by rw [h.at.2.2.1]; exact (src.data[i.toInt.toNat]!).toNat_lt)
   unfold fencgo.goes; dsimp only
-  rw [hp.at (by omega), byte_i, ← t.1, ← t.2, h.at.2.1]
+  rw [hp.at (by omega), at_u8, ← t.1, ← t.2, h.at.2.1]
   exact ⟨by have : (tab d).out b.toNat _ ≤ 9 := Nat.le_trans h1 l.1; exact this, h2, h3, l.2⟩
 /-- One more symbol. -/
 theorem heldN.step (h : ready d) (q : known d src) (hp : pre p src) (g : heldN d src n a b w) {i : Int64} (o : gone d.ct.stateTable d.ct.symbolTT.data[(conv p.data[i.toInt.toNat]! : Int64).toInt.toNat]! b b' w w')
@@ -46,7 +46,7 @@ theorem heldN.step (h : ready d) (q : known d src) (hp : pre p src) (g : heldN d
   obtain ⟨x, e, g⟩ := g
   obtain ⟨h1, -⟩ := h.at.2.2.2.1 _ _ m1 m2 g.b1 g.b2
   unfold gone at o; dsimp only at o
-  rw [hp.at (by omega), byte_i, ← t.1, ← t.2] at o
+  rw [hp.at (by omega), at_u8, ← t.1, ← t.2] at o
   obtain ⟨o1, o2, o3, o4⟩ := o
   dsimp only at o2 o3 o4
   have n1 : n - 1 = i.toInt.toNat := by omega

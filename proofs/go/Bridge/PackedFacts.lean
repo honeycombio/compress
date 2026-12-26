@@ -1,4 +1,4 @@
-import Bridge.PackedSpec
+import TCB.Packed
 import Bridge.StreamLoops
 import Bridge.WrittenFacts
 /-! What `Packs` gives the decoder, and that a `Scratch` stays ready between the calls. -/

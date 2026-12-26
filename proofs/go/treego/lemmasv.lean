@@ -12,9 +12,7 @@ theorem pow_int {m : Nat} (h : m < 60) : (if m < 64 then (1 : Int64) <<< Int64.o
 theorem sub8_nat {x y : UInt8} (h : y.toNat ≤ x.toNat) : (x - y).toNat = x.toNat - y.toNat := UInt8.toNat_sub_of_le _ _ (UInt8.le_iff_toNat_le.2 h)
 theorem none_iff (x : UInt32) : x = 4042322160 ↔ x.toNat = none' := ⟨fun h => by rw [h]; rfl, fun h => UInt32.toNat_inj.1 h⟩
 theorem hist_none {j : Nat} : r.data[j]! = 4042322160 ↔ hist r j = none' := none_iff _
-theorem idx8 (x : UInt8) : (conv x : Int64).toInt.toNat = x.toNat := by rw [conv8_i]; rfl
 theorem idx32' (x : UInt32) : (conv x : Int64).toInt.toNat = x.toNat := by rw [conv32_i]; rfl
-theorem at_pos8 (y : UInt8) : 0 ≤ (conv y : Int64).toInt := by rw [conv8_i]; exact Int.natCast_nonneg _
 theorem half_pow (x : Int64) (q B : Nat) (h : x.toInt = q * 2 ^ B) (hB : B < 64) : (if B < 64 then x >>> Int64.ofNat B else if x < 0 then -1 else 0).toInt = q := by
   rw [ite_eq_left hB, ← Int64.toInt_toBitVec, Int64.toBitVec_shiftRight, BitVec.sshiftRight', BitVec.toInt_sshiftRight]
   have : ((Int64.ofNat B).toBitVec.smod 64).toNat = B := by
@@ -158,5 +156,5 @@ theorem finding_put (h : uneven d k) (g : isBits (d.nodes.data[k.toInt.toNat]!) 
   refine ⟨hs.trans f1, by omega, ?_⟩
   rw [e1, K.log] at f3; rw [p, e1, g2, K.log]
   refine Finding.put f3 (by omega) (cut_filled h g l C t _ _ (Nat.le_refl _) (by omega)).2 fun j => ?_
-  rw [hist_set hk, idx8, sub8_nat (by omega), convi_32 (by omega) (by omega), g2]
+  rw [hist_set hk, at_u8, sub8_nat (by omega), convi_32 (by omega) (by omega), g2]
 end treego

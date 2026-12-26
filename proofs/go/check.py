@@ -17,7 +17,7 @@ STD=['propext','Classical.choice','Quot.sound']
 # What go2lean takes as given: the contracts of the functions that are //lean:trusted.
 TRUSTED={'zstdgo':['fseDecoder.fillDtable'],'huffgo':['load32','load64','Decoder.decompress4X8bit']+[f'Decoder.decompress{n}x_{b}main_loop_asm' for n in '14' for b in ('4b_','8b_','')]+['Scratch.fseWeights'],'fsego':['load64'],'decgo':['load32','load64','sequenceDecs.decodeAsm','executeSimpleAsm','sequenceDecs.decodeSyncAsm'],'encgo':['encodeSeqsChunk'],'fencgo':[],'treego':[],'streamgo':['store64'],'packgo':['Scratch.'+t for t in ('buildCTableLog','write','compressor','estTableSize','minNewSize')]}
 PACKAGES=list(TRUSTED)
-# The ones that stand for the assembly, which Bridge/Trusted.lean proves from the theorems about it.
+# The ones that stand for the assembly, which Bridge/Contracts.lean proves from the theorems about it.
 ASM=[f'{p}.{t}' for p in PACKAGES for t in TRUSTED[p] if p!='packgo' and t not in ('load32','load64','store64','Decoder.decompress4X8bit','Scratch.fseWeights')]
 def of(p,*xs): return STD+[f'{p}.{t}.trusted' for t in TRUSTED[p] if any(x in t for x in xs)]
 AXIOMS={**{a+'.contract':STD for a in ASM},**{'zstdgo.'+n:STD for n in ('fillDtable_possible','fillDtable_amd64','fillDtable_arm64')},**{'huffgo.'+n:STD for n in ('loop_amd64','loop_arm64','loop4_possible','loop4_amd64','loop4_arm64')},**{'decgo.'+n:STD for n in ('decode_amd64','decode_arm64','execute_amd64','execute_arm64','executes','decodeSync_amd64','decodeSync_arm64')},**{'encgo.'+n:STD for n in ('encode_amd64','encode_arm64')},'huffgo.loop_possible':STD[:2],
@@ -28,8 +28,14 @@ AXIOMS={**{a+'.contract':STD for a in ASM},**{'zstdgo.'+n:STD for n in ('fillDta
  'fencgo.Compress.correct':STD,"fencgo.huffTable.appendHeader'.correct":STD,'Zstd.Written.readBack':STD,'treego.Scratch.buildCTableLog.correct':STD,'streamgo.Scratch.compress1xDo.correct':of('streamgo','store'),'streamgo.Scratch.compress4X.correct':of('streamgo','store'),
  'packgo.Compress1X.correct':of('packgo',''),'packgo.Compress4X.correct':of('packgo',''),'packgo.Scratch.RestorePrevTable.correct':STD,'packgo.Scratch.TransferCTable.correct':STD,'packgo.calls_possible':STD,
  'packgo.Scratch.buildCTableLog.contract':STD,'packgo.Scratch.write.contract':STD,'packgo.Scratch.compressor.contract':of('streamgo','store'),'Zstd.Written.packedBack':STD,'Zstd.Written.chain':['propext','Classical.choice']}
-MODULES=['Bridge.'+m for m in ('Tac','Slice','Mem','Bytes','Spec','Call','Asm','Fill','HuffSpec','HuffLoop','Huff1','HuffLoop4','Huff4','DecSpec','DecFacts','Dec','ExeSpec','ExeFacts','Exe','SyncSpec','SyncFacts','Sync','EncSpec','EncFacts','Enc','Num','CodeSpec','CodeFacts','FitFacts','StartSpec','StartFacts','TableFacts','WeightSpec','WeightFacts','InputSpec','InputFacts','InputTest','Load','NumInt','Split','Step','StreamFacts','TurnsFacts','SpreadFacts','BackFacts','WeightTake','WeightRead','WeightInput','WrittenSpec','WrittenFacts','WrittenTable','WrittenCount','WrittenShare','WrittenBits','WrittenStream','WrittenState','TreeSpec','TreeFacts','HeightFacts','ValueFacts','SortFacts','TreeNode','TreeState','TreeLoops','HeightLoops','CodeLoops','Part','CodedSpec','CodedFacts','StreamLoops','PackedSpec','PackedFacts','PackLoops','PackFacts','PackSteps','Trusted')]+['zstdgo.'+m for m in ('zstdgo_gen','zstdgo_proofs','lemmas','count','lemmasn','main','join','lemmast','tables')]+\
- ['huffgo.'+m for m in ('huffgo_gen','lemmas','main','dec','lemmas4','main4','dec4','lemmast','lemmasr','table','readtable','weights')]+['fsego.'+m for m in ('fsego_gen','lemmas','lemmasn','ncount','table','lemmasb','reader','stream','lemmasd','decompress','lemmasw','main')]+['decgo.'+m for m in ('decgo_gen','lemmas','decode','lemmasx','execute','lemmasy','sync','lemmasi','start')]+['encgo.'+m for m in ('encgo_gen','lemmas','main','lemmasc','lemmasd','close','ctable')]+['fencgo.'+m for m in ('fencgo_gen','lemmasb','writer','lemmass','state','lemmasc','lemmasf','lemmasg','compress','lemmast','table','lemmasw','count','lemmash','share','lemmasm','main','lemmask','header')]+['treego.'+m for m in ('treego_gen','nodes','lemmass','sort','lemmasu','lemmasv','height','lemmasw','lemmast','tree')]+['streamgo.'+m for m in ('streamgo_gen','lemmas','lemmasx','stream','lemmas4','four')]+['packgo.'+m for m in ('packgo_gen','lemmas','small','pack','lemmasw','lemmasz','whole','call','calls')]+['All']
+MODULES=sorted({f[:-len('.lean')].replace(os.sep,'.') for p in ('Bridge','TCB','TCB/Call',*PACKAGES) for f in glob.glob(p+'/*.lean')}|{f'{p}.{p}_gen' for p in PACKAGES}|{'All'})
+# What the README claims. The proofs of the packages that are not here only serve these.
+CLAIMED=[n for n in AXIOMS if n.endswith('.correct') and n.split('.')[0] not in ('fsego','fencgo','treego','streamgo')]+['decgo.executes','Zstd.Enc.fits_of','Zstd.Written.packedBack','Zstd.Written.chain']+[f'Zstd.{a}.{x}' for a in ('AMD64','ARM64') for x in ('sum64_vg','writeBlocks_vg')]
+# What is trusted for that in the place of a proof: that a call is a run of a function that is proved, and the contracts of the others.
+CALLS=[a[:-len('contract')]+('IsAsm' if a[:-len('.contract')] in ASM else 'IsCall') for a in AXIOMS if a.endswith('.contract')]
+GIVEN=[f'{p}.{t}.trusted' for p in PACKAGES for t in TRUSTED[p] if f'{p}.{t}.contract' not in AXIOMS]
+# check/match.py compares the listings with the machine code.
+LISTINGS=[f'Zstd.{a}.{x}' for a in ('AMD64','ARM64') for x in ('fse','huff1','huff4','enc','dec','exe','syn','sum','blk')]+[f'Zstd.{x}.Lab' for x in ('Fse','Huff1','Huff4','Enc','Dec','Exe','Sync','Sum','Blocks')]
 def die(*a): print('FAIL:',*a); sys.exit(1)
 def run(*a,**k): return subprocess.run(a,capture_output=True,text=True,errors='replace',**k)
 def must(what,*a,**k):
@@ -60,6 +66,9 @@ def generate(*dirs):
         for p,t in keep.items(): open(p,'w').write(t)
         for q in (f'{p}/{p}_proofs.lean' for p in PACKAGES if p!='zstdgo'):
             if os.path.exists(q): os.unlink(q)
+def trusted(*more):
+    roots=[n[:-len('correct')]+'spec' if n.endswith('.correct') else n for n in CLAIMED]+CALLS+GIVEN
+    return gaps.trusted(MODULES+['Zstd.AMD64.Xxh','Zstd.ARM64.Xxh'],roots+[*more],LISTINGS,['Init','Std','Lean','Go2Lean','VerifiedGarbage'],[f'{p}.{p}_gen' for p in PACKAGES])
 def build(*m): return run('lake','build',*(m or ['Verify']))
 
 def model():
@@ -79,6 +88,9 @@ def proofs():
     kind=lambda n:'contract' if n.endswith('.contract') else 'spec' if n.endswith('.correct') else ''
     n,out=gaps.audit(MODULES,STD+[f'{p}.{t}.trusted' for p in PACKAGES for t in TRUSTED[p]],{n:(kind(n),a,[],0) for n,a in AXIOMS.items()})
     if not n: die('axioms:',out[:4000])
+    k,out=trusted()
+    if not k: die('a definition that has to be trusted is not in TCB or contracts.go:',out[:4000])
+    print(f'trusted: all {k} definitions that the claims are made of are in TCB, Zstd/TCB, the files contracts.go or what go2lean makes of the Go code')
     with concurrent.futures.ThreadPoolExecutor(min(4,os.cpu_count() or 1)) as ex:
         for m,r in zip(MODULES,ex.map(lambda m:run('lake','env','leanchecker',m),MODULES)):
             if r.returncode: ex.shutdown(cancel_futures=True); die('leanchecker '+m,(r.stdout+r.stderr)[-4000:])
@@ -181,13 +193,13 @@ MISTAKES={
  'buildCTable puts all states of a symbol in one place':('encgo/ctable.go','			cumul[v]++\n','','encgo.ctable',r'^placed '),
  'buildCTable is one off for a symbol with one cell':('encgo/ctable.go','deltaFindState = total - 1','deltaFindState = total','encgo.ctable',r'^entries '),
  'buildCTable takes the log of v and not of v-1':('encgo/ctable.go','highBit(uint32(v-1))','highBit(uint32(v))','encgo.ctable',r'^entries '),
- 'the contract of buildDtable_asm asks for any description':('zstdgo/contracts.go','full(*ext) && asmOk(*s, *ext)\n//lean:ensures s != nil && result == nil','full(*ext) && full(*ext)\n//lean:ensures s != nil && result == nil','Bridge.Trusted',r'asmOk|\.Ok'),
- 'the contract of the loop for 4 bits allows codes of 5':('huffgo/contracts.go','d.actualTableLog <= 4 && full(','d.actualTableLog <= 5 && full(','Bridge.Trusted',r'≤ .*Z\.n14\.log|≤ .*4'),
- 'the contract of the loop for four streams allows codes of 12 bits':('huffgo/contracts.go','d.actualTableLog <= 11 && asked4(','d.actualTableLog <= 12 && asked4(','Bridge.Trusted',r'≤ .*Z\.n5\.log|≤ .*11'),
- 'the contract of decode does not ask for few bits':('decgo/contracts.go','len(s.br.in) < 1<<45 && (lte56bits ==> few(*s))','len(s.br.in) < 1<<45 && (lte56bits ==> good(*s))','Bridge.Trusted',r'^few '),
- 'the contract of executeSimple asks for 31 bytes behind the literals':('decgo/contracts.go','!useSafe ==> len(literals)+32 <=','!useSafe ==> len(literals)+31 <=','Bridge.Trusted',r'\+ 32 ≤'),
- 'the contract of decodeSync asks for 31 bytes behind the literals':('decgo/contracts.go','(!useSafe ==> len(s.literals)+32 <=','(!useSafe ==> len(s.literals)+31 <=','Bridge.Trusted',r'\+ 32 ≤'),
- 'the contract of encodeSeqs asks for one byte too few':('encgo/contracts.go','12*(seqIdx-stop)+16 <= len(buf)','12*(seqIdx-stop)+15 <= len(buf)','Bridge.Trusted',r'\+ 16 ≤'),
+ 'the contract of buildDtable_asm asks for any description':('zstdgo/helpers.go','full(*ext) && asmOk(*s, *ext)\n//lean:ensures s != nil && result == nil','full(*ext) && full(*ext)\n//lean:ensures s != nil && result == nil','Bridge.Contracts',r'asmOk|\.Ok'),
+ 'the contract of the loop for 4 bits allows codes of 5':('huffgo/helpers.go','d.actualTableLog <= 4 && full(','d.actualTableLog <= 5 && full(','Bridge.Contracts',r'≤ .*Z\.n14\.log|≤ .*4'),
+ 'the contract of the loop for four streams allows codes of 12 bits':('huffgo/helpers.go','d.actualTableLog <= 11 && asked4(','d.actualTableLog <= 12 && asked4(','Bridge.Contracts',r'≤ .*Z\.n5\.log|≤ .*11'),
+ 'the contract of decode does not ask for few bits':('decgo/helpers.go','len(s.br.in) < 1<<45 && (lte56bits ==> few(*s))','len(s.br.in) < 1<<45 && (lte56bits ==> good(*s))','Bridge.Contracts',r'^few '),
+ 'the contract of executeSimple asks for 31 bytes behind the literals':('decgo/helpers.go','!useSafe ==> len(literals)+32 <=','!useSafe ==> len(literals)+31 <=','Bridge.Contracts',r'\+ 32 ≤'),
+ 'the contract of decodeSync asks for 31 bytes behind the literals':('decgo/helpers.go','(!useSafe ==> len(s.literals)+32 <=','(!useSafe ==> len(s.literals)+31 <=','Bridge.Contracts',r'\+ 32 ≤'),
+ 'the contract of encodeSeqs asks for one byte too few':('encgo/helpers.go','12*(seqIdx-stop)+16 <= len(buf)','12*(seqIdx-stop)+15 <= len(buf)','Bridge.Contracts',r'\+ 16 ≤'),
  'ReadTable takes compressed weights with a table log of 7':('huffgo/table.go','if in[0]&15+5 > 6 {','if in[0]&15+5 > 7 {','huffgo.readtable',r'^low6 |% 16 ≤ 1$'),
  'fse does not see that a state can need no bits':('fsego/fse.go','					s.zeroBits = true\n','					s.zeroBits = false\n','fsego.table',r'^small'),
  'fse gives the states of a symbol in the wrong order':('fsego/fse.go','symbolNext[symbol] = nextState + 1','symbolNext[symbol] = nextState','fsego.table',r'^built '),
@@ -298,7 +310,7 @@ def planted(f,a,b,pkg=None):
         if t.count(a)!=1: die('no place for the mistake:',f,a)
         open(f'{T}/{f}','w').write(t.replace(a,b)); r=run(sys.executable,'-I','annotate.py',cwd=f'{T}/proofs/go')
         if pkg and not r.returncode:
-            for g in ('go.mod','lakefile.toml',f'{pkg}/contracts.go'): shutil.copy(g,f'{T}/proofs/go/{g}')
+            for g in ('go.mod','lakefile.toml',*glob.glob(f'{pkg}/contracts.go')+glob.glob(f'{pkg}/helpers.go')): shutil.copy(g,f'{T}/proofs/go/{g}')
             r=run(os.path.join(HERE,'.lake/go2lean.bin'),'gen','./'+pkg,cwd=f'{T}/proofs/go')
         return r.returncode,(r.stdout+r.stderr).strip()
 if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
@@ -310,6 +322,9 @@ if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
         if c: die('go2lean stops without a mistake:',o)
     for n,x in {**SOURCE,**WIPES}.items():
         c,o=planted(*x); ok=c==1 and re.match(r'go2lean gen: \S+\.go:\d+:\d+: unsupported: ' if x[3:] else 'FAIL: annotate.py:',o); print('mistake in the source','caught:' if ok else 'MISSED:',n,'\n   ',o.split('\n')[0][:190]); bad+=not ok
+    # What a claim must not be made of: a definition or a trusted contract of helpers.go, a definition of Bridge or of the proofs of the assembly.
+    for x,w in {'zstdgo.fseDecoder.fillDtable.trusted':'not in contracts.go','huffgo.looped':'not in contracts.go','Zstd.Dec.In.Few':'in Bridge.DecSpec','Zstd.Fse.Post':'in Zstd.Fse.Contract'}.items():
+        k,o=trusted(x); ok=not k and re.search(re.escape(w)+'.*'+re.escape(x),o); print('mistake in what is trusted','caught:' if ok else 'MISSED:',x); bad+=not ok
     for n,(f,a,b,m,w) in {**MISTAKES,**(SLOW if '--all-mistakes' in sys.argv else {})}.items():
         p=f; d=os.path.dirname(f); s=open(p).read()
         if s.count(a)!=1: die('no place for the mistake:',n)

@@ -2,6 +2,7 @@ import decgo.lemmas
 import Bridge.Num
 import Bridge.HuffLoop4
 import Bridge.StartFacts
+import Bridge.NumInt
 open Go2Lean Std.WP Bridge
 namespace decgo
 open Zstd.Dec (Bits)
@@ -33,10 +34,6 @@ theorem shifted_of {b : bitReader} {n : UInt8} (h1 : (1 : Int) ≤ n.toNat) (h2 
   refine ⟨rfl, by rw [c _ (lt _)]; exact lt _, fun h => ?_⟩
   rw [c _ (lt _), shr _ _ (by omega), shl _ _ (by omega), show b.bitsRead.toNat % 64 = b.bitsRead.toNat by omega]
   exact Zstd.Dec.shifts (by omega) h
-theorem conv32_i (x : UInt32) : (conv x : Int64).toInt = x.toNat := by
-  have := x.toNat_lt
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt]
-  rw [Int64.toInt_ofInt_of_le] <;> simp <;> omega
 theorem got_of {b c : bitReader} {n : UInt8} {r : UInt32} (hb : reads b) (hn : (n.toNat : Int) ≤ 32) (h : shifted b c n r) : got b c n (conv r) := by
   obtain ⟨rfl, a, q⟩ := h
   refine ⟨rfl, by rw [conv32_i]; omega, by rw [conv32_i]; exact_mod_cast a, fun h => ?_⟩
@@ -63,7 +60,6 @@ theorem first_of {b : bitReader} {v : UInt64} (hv : loaded64 b.«in» (b.cursor 
 theorem filled_self {b : bitReader} (hb : reads b) (h : b.bitsRead < 32) : filled b b := by
   have h : b.bitsRead.toNat < 32 := (small8 (k := 32) (by decide)).1 h
   exact ⟨rfl, hb, rfl, .inr (by omega), .inl ⟨rfl, h⟩⟩
-theorem or_shift {x : UInt64} {y : UInt64} {k : Nat} (hk : k < 64) : (x <<< UInt64.ofNat k ||| y).toNat = x.toNat * 2 ^ k % 2 ^ 64 ||| y.toNat := by rw [UInt64.toNat_or, shl _ _ hk]
 theorem filled_four {b : bitReader} {v : UInt32} (hb : reads b) (h : ¬ b.bitsRead < 32) (h4 : 4 ≤ b.cursor.toInt) (hv : loaded32 b.«in» (b.cursor - 4) v) :
     filled b { «in» := b.«in», value := b.value <<< 32 ||| conv v, cursor := b.cursor - 4, bitsRead := b.bitsRead - 32 } := by
   have h : ¬ b.bitsRead.toNat < 32 := fun q => h ((small8 (k := 32) (by decide)).2 q)
@@ -114,9 +110,6 @@ theorem empty_last {s : Slice UInt8} (h : ¬ (s.data.size : Int) < 1) (h0 : s.da
   rw [last_idx h, show ((s.data.size : Int) - 1).toNat = s.data.size - 1 by omega] at h0
   show (nb s).getLastD 0 = 0
   rw [last_of (by omega), h0]; rfl
-theorem byte_ne {x : UInt8} (h : ¬ x = 0) : ¬ ((conv x : UInt32).toNat : Int) = 0 := by
-  rw [conv8_32]; exact fun q => h (UInt8.toNat_inj.1 (Int.ofNat.inj q))
-theorem byte_lt (x : UInt8) : ((conv x : UInt32).toNat : Int) < 256 := by rw [conv8_32]; have := x.toNat_lt; omega
 theorem len_cur (s : Slice UInt8) : s.len.toBitVec.toNat = s.data.size := by
   have := nat_int (x := s.len) (by rw [len_int]; omega); rw [len_int] at this; omega
 /-- The empty reader that `init` starts from. -/

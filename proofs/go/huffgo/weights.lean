@@ -1,14 +1,9 @@
 import huffgo.lemmast
 import fsego.main
+import TCB.Call.Weights
 /-! The contract of `fseWeights`, which stands for `ReadTable`'s call of `fse.Decompress`, from what is proved of `fse.Decompress`. -/
 open Go2Lean Std.WP
 namespace huffgo
-/-- `g` is `fse.Decompress` with a `Scratch` whose limit is 255 and whose output begins empty in `s.huffWeight`. Up to 255 weights have room there. -/
-def Scratch.fseWeights.IsCallOf (g : Option Scratch → Slice UInt8 → GoM (Int64 × Option Go2Lean.Err × Option Scratch)) : Prop := ∀ (s : Scratch) (x : Slice UInt8), s.huffWeight.data.size = 256 → ∃ f : fsego.Scratch, f.norm.data.size = 256 ∧ f.DecompressLimit.toInt = 255 ∧
-  ∀ out err f', fsego.Decompress x (some f) = .ok (out, err, f') → ∃ n s', g (some s) x = .ok (n, err, some s') ∧ n.toInt = out.data.size ∧ s'.huffWeight.data.size = 256 ∧
-    (out.data.size ≤ 255 → s'.huffWeight.data.toList.take out.data.size = out.data.toList)
-/-- **Trusted**: `ReadTable`'s call is one. -/
-def Scratch.fseWeights.IsCall : Prop := IsCallOf Scratch.fseWeights
 /-- That asks for nothing impossible: some function is one, which puts zeros behind the output. -/
 theorem Scratch.fseWeights.possible : ∃ g, IsCallOf g := by
   let pad (l : List UInt8) := (l ++ List.replicate 256 0).take 256

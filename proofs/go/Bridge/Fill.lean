@@ -1,15 +1,11 @@
 import Bridge.Asm
 import zstdgo.zstdgo_gen
+import TCB.Call.Fse
 /-! The contract that go2lean trusts for `fillDtable` is what the assembly does, on both processors: started with a decoder `d` of go2lean's model in memory,
 `buildDtable_asm` returns 0 and leaves in memory a decoder `e` with `asmBuilt d e x`. Not proved: `Zstd.Fse.At`, that `fillDtable` sets the pointers to the fields
 of `s`, and that Go's objects are apart. -/
 open Zstd Zstd.Asm Zstd.Fse
 namespace zstdgo
-
-/-- The values in a decoder of go2lean's model. -/
-def fields (d : fseDecoder) : Vars :=
-  ⟨d.dt.data.toList.map (·.toNat), d.symbolLen.toNat, d.actualTableLog.toNat, d.maxBits.toNat, d.stateTable.data.toList.map (·.toNat), d.norm.data.toList.map (·.toInt), d.preDefined.toNat⟩
-def exts (x : symbolExt) : List Nat := x.data.toList.map (·.toNat)
 
 theorem read_lt (m : VG.Mem) (a : VG.Addr) (w : Nat) : (m.read a w).toNat < 2 ^ (8 * w) := (m.read a w).isLt
 theorem nums_lt {w m a n} : ∀ v ∈ nums w m a n, v < 2 ^ (8 * w) := by

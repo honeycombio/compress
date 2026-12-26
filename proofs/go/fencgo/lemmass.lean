@@ -22,7 +22,6 @@ theorem sar_i32 {a : Int32} {n : Nat} (h0 : 0 ≤ a.toInt) (hn : n < 32) : (a >>
   have k : ∀ n : Fin 32, ((Int32.ofNat n.val).toBitVec.smod 32).toNat = n.val := by decide +kernel
   have k := k ⟨n, hn⟩
   rw [← Int32.toInt_toBitVec, Int32.toBitVec_shiftRight, BitVec.sshiftRight', k, BitVec.toInt_sshiftRight, Int32.toInt_toBitVec, Int.shiftRight_eq_div_pow]; rfl
-theorem get_nat16 {t : Slice UInt16} {k : Nat} (h : k < t.data.size) : (t.data.toList.map (·.toNat)).getD k 0 = (t.data[k]!).toNat := by simp [List.getD_eq_getElem?_getD, h]
 /-- The place where a state starts, as Go computes it. -/
 def startAt (f : symbolTransform) : Int32 := (if ((f.deltaNbBits + 32768) >>> 16).toNat < 32 then conv ((f.deltaNbBits + 32768) >>> 16 <<< 16 - f.deltaNbBits) >>> Int32.ofNat ((f.deltaNbBits + 32768) >>> 16).toNat
   else if (conv ((f.deltaNbBits + 32768) >>> 16 <<< 16 - f.deltaNbBits) : Int32) < 0 then -1 else 0) + f.deltaFindState

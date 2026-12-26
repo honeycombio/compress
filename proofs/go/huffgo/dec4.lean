@@ -6,7 +6,6 @@ set_option linter.unusedVariables false
 namespace huffgo
 open Zstd.Huff
 attribute [local irreducible] within full same started bad left eq eqr peeked advanced inside valid done' codes back gone split4 prepared4 asked4 looped4 mid4 outer4 inner4 decodes4 nothing4 filling
-local macro "a!" : term => `((by with_reducible assumption))
 set_option Elab.async false
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 0 in

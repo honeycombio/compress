@@ -1,25 +1,14 @@
-import Zstd.Sync.Fn
+import Zstd.TCB.Variants
 import Zstd.Dec.Source
-import Zstd.Spec.Exec
+import Zstd.TCB.Exec
 /-! What the functions `sequenceDecs_decodeSync_…(s *sequenceDecs, br *bitReader, ctx *decodeSyncAsmContext) int` are given and what they promise, the same for all
-nine. **Trusted**, with `Dec/Source.lean` and `Dec/Cell.lean`: the theorems, `Zstd.AMD64.decodeSync_vg` and `Zstd.ARM64.decodeSync_vg`, say that `Pre` leads to `Post`. -/
+nine. That of `decode` is a part of it. The theorems, `Zstd.AMD64.decodeSync_vg` and `Zstd.ARM64.decodeSync_vg`, say that `Pre` leads to `Post`. -/
 namespace Zstd.Sync
 open VG Zstd.Seq
 
-/-- What `Dec/Source.lean` has; the output, of which `pos` bytes are there, and which has `room` bytes in all; the `llen` literals; and the `hlen` bytes that come
-before the output. -/
-structure Given extends Dec.Src where
-  (out lit his : Addr)
-  (pos room llen hlen : Nat)
+/-- How often a variant fills the reader. -/
+def fls : Kind → Dec.Fills | .one => .one | _ => .two
 variable (g : Given)
-
-/-- What a decoder may read, with its arguments at `P`. -/
-def Given.rd (k : Kind) (P : Addr) : List Region :=
-  [⟨P, 24⟩, ⟨g.dt .ll, 4096⟩, ⟨g.dt .ml, 4096⟩, ⟨g.dt .off, 4096⟩, ⟨g.inp, g.len⟩, ⟨g.lit, g.llen + (slk k).n⟩, ⟨g.his, g.hlen⟩]
-/-- The functions keep twelve values in their stack frame, and those for arm64 ten. -/
-def frame : Huff.V → Nat × Nat | .arm64 => (96, 10) | _ => (112, 12)
-/-- What it may write, and read. `Post` says which of these bytes it leaves as they were. -/
-def Given.wr (v : Huff.V) (P : Addr) : List Region := [⟨g.s, 264⟩, ⟨g.br, 41⟩, ⟨g.ctx, 232⟩, ⟨g.out, g.room⟩] ++ (stack (frame v) P ++ [⟨P + 24, 8⟩])
 
 /-- **What the format says**: the sequences, and the state behind them; and what they make, of the literals and of what was decoded before. -/
 def Given.result (mem : Mem) : Option ((List Seq × State) × List Byte × List Byte) := do

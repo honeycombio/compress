@@ -5,7 +5,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace huffgo
-local macro "a!" : term => `((by with_reducible assumption))
 theorem big16 {v : UInt32} : 65536 ≤ v ↔ 65536 ≤ v.toNat := ge32 (by decide)
 theorem big8 {v : UInt32} : 256 ≤ v ↔ 256 ≤ v.toNat := ge32 (by decide)
 theorem highBit32.correct : highBit32.spec := by

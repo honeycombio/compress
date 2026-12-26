@@ -1,7 +1,7 @@
 import Bridge.Call
 import Zstd.AMD64.Fse
 import Zstd.ARM64.Fse
-/-! **The assembly keeps the promises of `Spec/Go.lean`**, on Verified Garbage's machines. -/
+/-! **The assembly keeps the promises of `Bridge/Spec.lean`**, on Verified Garbage's machines. -/
 namespace Zstd
 namespace AMD64
 open Zstd.Asm Zstd.Fse

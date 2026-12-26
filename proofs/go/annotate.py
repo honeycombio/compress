@@ -58,6 +58,11 @@ class Package:
         t=subprocess.run(['gofmt'],input=HEAD%(p.dir,p.name)+'\n'.join(parts),capture_output=True,text=True,check=True).stdout
         open(os.path.join(HERE,p.name,file),'w').write(t)
     def done(p):
+        h=os.path.join(HERE,p.name,'helpers.go'); h=open(h).read() if os.path.exists(h) else ''
+        code=re.sub(r'//.*','','\n'.join(open(f).read() for f in glob.glob(os.path.join(HERE,p.name,'*.go')) if not f.endswith('helpers.go')))
+        for doc,recv,x in re.findall(r'^((?://.*\n)*)func (\([^)]*\) )?(\w+)\(',h,re.M):
+            # If its contract is trusted, check.py asks for a proof of it.
+            if '//lean:trusted' not in doc and re.search((r'\.' if recv else r'(?<![\w.])')+x+r'\(',code): die(p.name,f'has "{x}" of helpers.go in the place of code, or in what stands there. Move it to contracts.go: a reader has to compare it with that code.')
         for a in [c[0] for c in p.cuts]+[l[0] for l in p.loops]:
             if a not in p.used: die(p.dir,'no longer has this, or has it twice:\n'+a)
         if '-v' in sys.argv:

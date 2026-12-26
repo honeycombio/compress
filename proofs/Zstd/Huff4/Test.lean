@@ -1,5 +1,5 @@
 import Zstd.Huff4.Contract
-import Zstd.Spec.HuffTest
+import Zstd.Test.Huff
 import Zstd.Fse.Test
 /-! `Pre` can hold: a memory with the RFC's table and four streams, on both architectures. Without one, the theorems could be about nothing. -/
 namespace Zstd.Huff4

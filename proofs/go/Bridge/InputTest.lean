@@ -1,4 +1,4 @@
-import Bridge.InputSpec
+import TCB.Input
 /-! The examples of RFC 8878, tables that the `zstd` program, version 1.5.7, has written, and one that it reads. -/
 namespace Zstd.Input
 open Zstd.Fse (cells cell)

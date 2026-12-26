@@ -1,27 +1,12 @@
-import Zstd.Spec.Huff
 import Zstd.Huff.Fn
-import Zstd.Spec.Call
+import Zstd.TCB.Memory
 /-! What the four-stream loops of huff0, `decompress4x_…main_loop_…(ctx *decompress4xContext)`, are given and what they promise, the same for all
-nine. **Trusted**: the theorems, `Zstd.AMD64.decompress4x_vg` and `Zstd.ARM64.decompress4x_vg`, say that `Pre` leads to `Post`. -/
+nine. The theorems, `Zstd.AMD64.decompress4x_vg` and `Zstd.ARM64.decompress4x_vg`, say that `Pre` leads to `Post`. -/
 namespace Zstd.Huff4
 open VG Zstd.Huff
 
-/-- The argument, the pointers in it, the sizes of the input and of the output, how far apart the streams write, how much each may write, the table, and
-for each stream: where Go's slice of it begins in the input, and where Go's bit reader is, at byte `o` of the input with `c` bits of the 8 bytes there
-consumed. All four streams are in one input, and a window may reach below the start of its stream, but not below the input. -/
-structure Given where
-  (ctx br tbl out src : Addr)
-  (n cap every limit : Nat)
-  T : Table
-  (st o c : S → Nat)
 variable (g : Given)
 
-/-- The amd64 functions keep five values in their stack frame, and the arm64 ones keep them in registers. -/
-def frame : V → Nat × Nat | .arm64 => (72, 0) | _ => (56, 5)
-/-- What a loop may read, with its argument at `P`. -/
-def Given.rd (P : Addr) : List Region := [⟨P, 8⟩, ⟨g.tbl, 2 * 2 ^ g.T.L⟩, ⟨g.src, g.n⟩]
-/-- What it may write, and read. `Post` says which of these bytes it leaves as they were. -/
-def Given.wr (v : V) (P : Addr) : List Region := [⟨g.ctx, 96⟩, ⟨g.br, 192⟩, ⟨g.out, g.cap⟩] ++ stack (frame v) P
 /-- The input as a number, and the bit of it that Go's reader of a stream is at. -/
 def Given.N (mem : Mem) : Nat := (mem.read g.src g.n).toNat
 def Given.p (i : S) : Nat := 8 * g.o i + 64 - g.c i

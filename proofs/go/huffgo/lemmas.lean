@@ -2,6 +2,7 @@ import huffgo.huffgo_gen
 import Bridge.Tac
 import Bridge.Slice
 import Bridge.Num
+import TCB.Call.Huff1
 open Go2Lean Std.WP Bridge
 set_option experimental.vcgen true
 namespace huffgo
@@ -73,13 +74,9 @@ theorem fill_index {b c : bitReaderShifted} (h : filling b c) (h0 : 0 < c.off) (
   refine ⟨by rw [e]; omega, ?_⟩
   rw [conv64_i (by omega), s64]; omega
 
-
 theorem last_none {s : Slice UInt8} (h : s.data.size = 0) : bad s := by
   have : s.data = #[] := Array.eq_empty_of_size_eq_zero h
   simp [bad, this]
-theorem conv_len (s : Slice UInt8) : (conv s.len : UInt64).toNat = s.data.size := by
-  have := size_lt s; have := len_int s
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, this, UInt64.ofInt]; simp; omega
 
 /-- The empty reader that `init` starts from. -/
 theorem within_new (s : Slice UInt8) : within { «in» := s, off := conv s.len, bitsRead := 64 } s := by
@@ -142,12 +139,8 @@ theorem not_bad {s : Slice UInt8} (h : 0 < s.data.size) (hl : ¬ s.data[(s.len -
   have e : (s.len - 1).toInt.toNat = s.data.size - 1 := by rw [last_index h]; omega
   rw [e] at hl
   exact hl (UInt8.toNat_inj.1 ((last_of h).symm.trans q))
-theorem byte_ne {x : UInt8} (h : ¬ x = 0) : ¬ ((conv x : UInt32).toNat : Int) = 0 := by
-  rw [conv8_32]; exact fun q => h (UInt8.toNat_inj.1 (Int.ofNat.inj q))
-theorem byte_lt (x : UInt8) : ((conv x : UInt32).toNat : Int) < 256 := by rw [conv8_32]; have := x.toNat_lt; omega
 
 /-! `Decompress1X`. -/
-abbrev tb (d : Decoder) : Table := ⟨d.actualTableLog.toNat, fun x => (d.dt.single.data.toList.map (·.entry.toNat)).getD x 0⟩
 theorem left_at {b : bitReaderShifted} {n : UInt64} (h : left b n) (hb : b.bitsRead.toNat ≤ 64) (ho : b.off.toNat < 2 ^ 60) : n.toNat = Rd.at (rd b) := by
   have h : n.toNat = _ := h
   rw [h]; simp only [Rd.at]; omega

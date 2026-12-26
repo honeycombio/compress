@@ -6,10 +6,8 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace fsego
-local macro "a!" : term => `((by with_reducible assumption))
 attribute [local irreducible] reads can got
 theorem state_idx {x : UInt16} {n : Nat} (h : (x.toNat : Int) < n) : 0 ≤ (conv x : Int64).toInt ∧ (conv x : Int64).toInt < n := by rw [conv16_i]; omega
-theorem at_state (x : UInt16) : (conv x : Int64).toInt.toNat = x.toNat := by rw [conv16_i]; rfl
 theorem fin_iff {P : Prop} {x : UInt8} (h : P) : decide (0 < x) = true ↔ P ∧ 0 < (x.toNat : Int) := by
   rw [decide_eq_true_iff, UInt8.lt_iff_toNat_lt]; exact ⟨fun q => ⟨h, Int.ofNat_lt.2 q⟩, fun q => Int.ofNat_lt.1 q.2⟩
 theorem fin_not {P : Prop} {b : Bool} {x : UInt8} (h : ¬ b = true) (k : b = true ↔ P) : False ↔ P ∧ 0 < (x.toNat : Int) := ⟨False.elim, fun q => h (k.2 q.1)⟩
@@ -18,7 +16,7 @@ macro "d_ptr" d:ident b:ident : tactic => `(tactic| (
   all_goals rcases $d:ident with _ | $d:ident <;> rcases $b:ident with _ | $b:ident
   all_goals z_ptr
   all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip
-  all_goals (try simp only [at_state, Int.toNat_natCast] at *)))
+  all_goals (try simp only [at_u16, Int.toNat_natCast] at *)))
 theorem decoder.init.correct : decoder.init.spec := by
   intro d b n
   vcgen [decoder.init]
@@ -67,7 +65,7 @@ theorem decoder.final.correct : decoder.final.spec := by
   vcgen [decoder.final]
   all_goals go_zeta
   all_goals s_ptr d
-  all_goals (try simp only [at_state, Int.toNat_natCast] at *)
+  all_goals (try simp only [at_u16, Int.toNat_natCast] at *)
   all_goals first
     | with_reducible exact (state_idx a!).1
     | with_reducible exact (state_idx a!).2

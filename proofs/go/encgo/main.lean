@@ -4,7 +4,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace encgo
-local macro "a!" : term => `((by with_reducible assumption))
 attribute [local irreducible] few fits wrote start
 theorem encodeSeqs.correct : encodeSeqs.spec := by
   intro seqs last wrOut w ofTT mlTT llTT ofTab mlTab llTab ofState mlState llState

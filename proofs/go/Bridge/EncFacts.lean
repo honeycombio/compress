@@ -1,6 +1,6 @@
-import Bridge.EncSpec
+import TCB.Enc
 import Zstd.Enc.Inverse
-/-! Facts about `Bridge/EncSpec.lean`: sequences that are written in two parts are written. -/
+/-! Facts about `TCB/Enc.lean`: sequences that are written in two parts are written. -/
 namespace Zstd.Enc
 theorem seqs_add {T : Part → Table} {q : Nat → Seq} (a : Nat) : ∀ b x, seqs T q (a + b) x = seqs T q a (seqs T (fun j => q (a + j)) b x)
   | 0, _ => rfl

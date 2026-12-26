@@ -21,7 +21,7 @@ theorem byteReader.remain.correct : byteReader.remain.spec := by
   vcgen [byteReader.remain]
   all_goals go_zeta
   all_goals z_ptr
-  all_goals (have := len_sub t! t!; simp only [Go2Lean.natCast_eq_cast] at *; exact this)
+  all_goals (have := len_sub a! a!; simp only [Go2Lean.natCast_eq_cast] at *; exact this)
 go_spec byteReader.remain.correct
 set_option Elab.async false
 set_option maxErrors 1000

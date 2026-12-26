@@ -1,26 +1,10 @@
-import Zstd.Spec.Enc
-import Zstd.Spec.Call
-/-! What the encoder's sequence loops, `encodeSeqs_…(ctx *seqEncCtx)`, are given and what they promise, the same for all three. **Trusted**: the
+import Zstd.TCB.Memory
+/-! What the encoder's sequence loops, `encodeSeqs_…(ctx *seqEncCtx)`, are given and what they promise, the same for all three. The
 theorems, `Zstd.AMD64.encodeSeqs_vg` and `Zstd.ARM64.encodeSeqs_vg`, say that `Pre` leads to `Post`. -/
 namespace Zstd.Enc
 open VG
 
-/-- The argument, the output, and the first of the `cnt` sequences to write, which Go calls `seqs[stop+1]`. For each part of a sequence, the table by
-code and the table of `en` next states. How many bytes of the output are written, of the `cap` it has, and how many bits are waiting. -/
-structure Given where
-  (ctx out seqs : Addr)
-  (tt tb : Part → Addr)
-  (cnt pos cap n : Nat)
-  en : Part → Nat
 variable (g : Given)
-
-/-- What a loop may read, with its argument at `P`: a table by code has 256 entries of 8 bytes. -/
-def Given.rd (P : Addr) : List Region := [⟨P, 8⟩, ⟨g.seqs, 16 * g.cnt⟩, ⟨g.tt .off, 2048⟩, ⟨g.tt .ml, 2048⟩, ⟨g.tt .ll, 2048⟩,
-  ⟨g.tb .off, 2 * g.en .off⟩, ⟨g.tb .ml, 2 * g.en .ml⟩, ⟨g.tb .ll, 2 * g.en .ll⟩]
-/-- The amd64 functions keep six values in their stack frame, and the arm64 one keeps them in registers. -/
-def frame : Huff.V → Nat × Nat | .arm64 => (72, 0) | _ => (64, 6)
-/-- What it may write, and read. `Post` says which of these bytes it leaves as they were. -/
-def Given.wr (v : Huff.V) (P : Addr) : List Region := [⟨g.ctx, 120⟩, ⟨g.out, g.cap⟩] ++ stack (frame v) P
 
 /-- The tables and the sequences, as Go's `symbolTransform` and `seq` have them in memory. -/
 def Given.table (mem : Mem) (p : Part) : Table where

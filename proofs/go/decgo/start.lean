@@ -9,12 +9,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace decgo
-local macro "a!" : term => `((by with_reducible assumption))
-macro "s_ptr" b:ident : tactic => `(tactic| (
-  z_dead
-  all_goals rcases $b:ident with _ | $b:ident
-  all_goals z_ptr
-  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip))
 macro "s_num" : tactic => `(tactic| simp only [UInt8.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt, UInt8.le_iff_toNat_le, UInt64.le_iff_toNat_le, UInt8.reduceToNat, UInt64.reduceToNat, UInt8.toNat_ofNat, UInt64.toNat_ofNat, Nat.reduceMod, Nat.reducePow, Go2Lean.natCast_eq_cast,
   Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, len_int, Int64.reduceToInt] at *)
 
@@ -120,7 +114,7 @@ theorem bitReader.init.correct : bitReader.init.spec := by
     | with_reducible exact empty_of a!
     | with_reducible exact empty_last a! a!
     | with_reducible exact byte_ne a!
-    | with_reducible exact byte_lt _
+    | with_reducible exact byte_lt32 _
     | with_reducible exact begins_long a! a! a! a!
     | with_reducible exact begins_short a! a! a! a! a! a!
     | with_reducible exact reads_new _

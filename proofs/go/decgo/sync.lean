@@ -5,7 +5,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace decgo
-local macro "a!" : term => `((by with_reducible assumption))
 attribute [local irreducible] room spare good few syncs written rejected same start
 set_option maxRecDepth 8000 in
 theorem sequenceDecs.canUseDictAsHist.correct : sequenceDecs.canUseDictAsHist.spec := by

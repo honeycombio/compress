@@ -9,7 +9,7 @@ theorem bitReaderShifted.restoreFromAsm.correct : bitReaderShifted.restoreFromAs
   intro b
   vcgen [bitReaderShifted.restoreFromAsm, zeros]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   all_goals try simp only [neg_iff.1, neg_iff.2, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, UInt64.reduceToNat, UInt64.toNat_ofNat, Nat.reduceMod, Nat.reducePow, Int64.lt_iff_toInt_lt, Slice.toInt_len, Slice.size_eq, Go2Lean.natCast_eq_cast] at *
   all_goals have z0 : (conv (0 : Int64) : UInt64).toNat = 0 := by decide
   all_goals have e8 : Int64.toInt 8 = 8 := rfl

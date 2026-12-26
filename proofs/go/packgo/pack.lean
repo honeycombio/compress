@@ -5,12 +5,11 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace packgo
-local macro "a!" : term => `((by with_reducible assumption))
 theorem few {o : Slice UInt8} (h : (o.data.size : Int) = Int64.toInt 0 - Int64.toInt 0) : (o.data.size : Int) ≤ 129 := by rw [h]; decide
 theorem Scratch.compressReused.correct : Scratch.compressReused.spec := by
   intro s src four want
   vcgen [Scratch.compressReused]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first
     | with_reducible assumption
     | exact Int.le_refl _
@@ -27,7 +26,7 @@ theorem logs_as {d v e : Scratch} (h : logs d v) (e1 : e.TableLog = v.TableLog) 
 theorem Scratch.prepare.correct : Scratch.prepare.spec := by
   intro s src
   vcgen [Scratch.prepare]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first
     | with_reducible assumption
     | with_reducible exact encgo.up_low (by with_reducible assumption) (by with_reducible assumption)

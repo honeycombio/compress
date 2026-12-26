@@ -1,9 +1,8 @@
 import Go2Lean
+import TCB.Values
 /-! go2lean's slices as lists, and sums of its integers that do not overflow. -/
 open Go2Lean
 namespace Bridge
-/-- The bytes of a slice. -/
-abbrev nb (s : Slice UInt8) : List Nat := s.data.toList.map (·.toNat)
 theorem nb_len {s : Slice UInt8} : (nb s).length = s.data.size := by simp
 theorem nb_lt {s : Slice UInt8} : ∀ b ∈ nb s, b < 256 := by
   intro b hb; obtain ⟨x, -, rfl⟩ := List.mem_map.1 hb; exact x.toNat_lt

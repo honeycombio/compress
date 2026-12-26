@@ -1,8 +1,8 @@
-import Zstd.Spec.Enc
-import Zstd.Spec.Seq
-/-! **Decoding what the encoder writes gives the sequences back.** `Spec/Enc.lean` says what `encodeSeqs` writes, and `Spec/Seq.lean` how the format reads it. Both are
+import Zstd.TCB.Enc
+import Zstd.TCB.Seq
+/-! **Decoding what the encoder writes gives the sequences back.** `TCB/Enc.lean` says what `encodeSeqs` writes, and `TCB/Seq.lean` how the format reads it. Both are
 trusted, and this proves that they fit together, if each decoding table undoes its encoding table. That Go builds such a pair is not proved,
-nor that it gives each length the right code: what is read back is the base of the code that the encoder was given, and the extra bits. `Spec/EncTest.lean`
+nor that it gives each length the right code: what is read back is the base of the code that the encoder was given, and the extra bits. `Test/Enc.lean`
 checks it for the format's three predefined distributions. -/
 namespace Zstd.Enc
 open Zstd.Seq (Cell take nums states)

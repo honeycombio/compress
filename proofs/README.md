@@ -23,13 +23,29 @@ writes nothing but the memory it is given.
 
 ## What to trust
 
-A proof is worth no more than the statement it proves. Lean checks everything else, so these are the parts to read:
+A proof is worth no more than the statement it proves. Lean checks everything else, so what a reader has to trust is in files of its own: the folder
+`Zstd/TCB`, and for the Go code `go/TCB` and the files `contracts.go`. No other file can change what is claimed: `go/check.py` follows the
+statements to every definition that they use, and fails if one is somewhere else. It doesn't see what a `notation` or `macro` of another
+file makes of the text of a trusted one, so look out for a new one. In `Zstd/TCB`:
 
-- What the format says: `Zstd/Spec`. The files there whose names end in `Test` check it against the tables and examples that the RFC prints, and against Go's
-  encoding tables for the predefined distributions. The RFC contradicts itself in three places: in Tables 25 and 26, in the last rows of Table 18, and on whether an
-  FSE table may have only one symbol. `HuffTest.lean`, `SeqTest.lean` and `Fse.lean` say which reading we take.
-- What each function is given and promises, the same for both architectures: each `Contract.lean`, with `Dec/Source.lean`, `Dec/Cell.lean`, and the variants in
-  each `Fn.lean`. Each `Test.lean` beside a contract has a memory for which its assumptions hold.
+| File | What it says |
+|---|---|
+| `Fse`, `Huff`, `Seq`, `Exec`, `Predefined` | What RFC 8878 says of the format |
+| `Enc` | How the encoder writes sequences |
+| `Cell`, `Variants` | How Go keeps the cells of its tables, and which variants the functions have |
+| `Call`, `Memory` | Where each function finds what it is given, and what it may read and write |
+| `Run`, `AMD64`, `ARM64` | What it is to run code, and the instructions that Verified Garbage lacks |
+| `Xxh` | What is claimed of xxhash |
+
+`Zstd/Test` checks the format against the tables and examples that the RFC prints, and against Go's
+encoding tables for the predefined distributions. The RFC contradicts itself in three places: in Tables 25 and 26, in the last rows of Table 18, and on whether an
+FSE table may have only one symbol. `Test/Huff.lean`, `Test/Seq.lean` and `TCB/Fse.lean` say which reading we take.
+
+What each function promises about memory is in its `Contract.lean`, the same for both architectures. Nobody has to trust those, except for xxhash's: the Go
+proofs use them, and a wrong one would have broken them. Each `Test.lean` beside a contract has a memory for which its assumptions hold.
+
+These have to be trusted too:
+
 - What the contracts assume, which is not proved here: that the tables and the bit reader are valid (for most of them, [go/](go/README.md) proves it); that the memory that a function writes overlaps nothing else that
   it is given; and that addresses are below 2^48, as an operating system gives them to a program. They say nothing about what happens otherwise. Go code sees to
   most of this, but **callers of `DecodeAll` have to keep the input and the output apart**, up to the capacity of each, which Go does not check.
@@ -44,8 +60,7 @@ A proof is worth no more than the statement it proves. Lean checks everything el
   code for a length, in Go's tables would not break a proof of the assembly. [go/](go/README.md) proves the bases and extra bits of the decoding tables.
 - What the instructions do: the models of x86-64 and arm64 in
   [pyca/verified-garbage](https://github.com/pyca/verified-garbage), which `check.py` fetches at the commit that it names. The
-  instructions that they lack are ours, in each `Vg.lean`: prefetches, and reads of a Go variable (xxhash's `primes`). So are the rules for jumps, at the
-  top of `Zstd/Link.lean`.
+  instructions that they lack are ours: prefetches, and reads of a Go variable (xxhash's `primes`). So are the rules for jumps.
 - That the proved listings are the assembly: `check/`, which compares them byte for byte with the machine code that Go links for Linux,
   in Verified Garbage's encoding of each instruction. Go's assembler spells two x86-64 instructions in another way, which `spellings` in
   `check/match.py` has. Other systems build the same files, and `check.py` refuses conditions in them. The code that Go puts in front of `writeBlocks`, to grow the stack, is compared with
@@ -66,7 +81,7 @@ catches a proof that a compiler option let through. `check/gaps.py` fails if Lea
 declaration, not only a theorem of the table, uses another axiom, and if a theorem does not have the form that its contract asks for.
 It asks Lean itself, and does not trust what a file prints. [go/check.py](go/README.md) fetches go2lean and does the same
 for the Go code. That part allows more axioms: the contracts of the functions that go2lean cannot translate. It proves those of the
-assembly functions from the theorems here (`go/Bridge/Trusted.lean`).
+assembly functions from the theorems here (`go/Bridge/Contracts.lean`).
 
 The first run takes about half an hour, most of it for the Go code. Later runs only repeat what a change touches. Run `check.py`
 once before opening the proofs in an editor, and again after changing the assembly: the models and the listings are not in git.
@@ -75,7 +90,7 @@ once before opening the proofs in an editor, and again after changing the assemb
 
 `check.py` fails if zstd uses an assembly function that is neither proved nor named in `OTHERS`: add a proof, or a line to that list,
 which says in review that the function has none. It also fails when a change breaks a proof. Repair the proofs until Lean accepts them.
-The files to trust, above, stay as they are, so a change that only makes the code faster needs no review of its correctness beyond a
+The files in `TCB` stay as they are, so a change that only makes the code faster needs no review of its correctness beyond a
 passing `check.py`.
 
 The proofs are of steps on one small machine, `Zstd/Machine.lean`, that all functions share on both architectures: a step is what one
@@ -85,7 +100,7 @@ machine has to be trusted. A step that `asm.py` does not know needs a case there
 
 | Part of `Zstd/` | About |
 |---|---|
-| `Spec` | What the format needs |
+| `TCB`, `Test` | What has to be trusted, above, and what checks it against the RFC |
 | `Machine`, `Tac`, `Any`, `Link`, `Call` | The small machine, the tactics that run code on it, and how a run on it becomes one on another machine |
 | `Fse`, `Huff1`, `Huff4`, `Enc`, `Dec`, `Exe`, `Sync`, `Xxh` | One proof for each row of the table at the top, in its order, for all variants on both architectures |
 | `Huff`, `Copy` | What `Huff1` and `Huff4`, and `Exe` and `Sync`, share: the bit container, and the copies. `Sync` also uses the bit reader of `Dec` |

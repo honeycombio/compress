@@ -83,7 +83,7 @@ theorem fseDecoder.readNCount.correct_below (bound : Nat) : fseDecoder.readNCoun
         all_goals first
           | (z_copy
              z_num
-             z_use use_moved; z_use use_conv; z_ands
+             z_use use_moved; z_use Bridge.conv_i64; z_ands
              first | z_short | with_reducible assumption | ((try simp only [zeros_size] at *); first | with_reducible assumption | (z_noors; omega)))
           | (z_bits
              z_use use_moved

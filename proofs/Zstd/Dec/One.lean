@@ -1,5 +1,5 @@
 import Zstd.Dec.Next
-import Zstd.Dec.Cell
+import Zstd.TCB.Cell
 /-! The reads for one sequence, as the format has them. -/
 namespace Zstd.Dec
 open Zstd.Seq

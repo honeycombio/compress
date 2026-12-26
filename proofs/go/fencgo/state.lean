@@ -6,7 +6,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace fencgo
-local macro "a!" : term => `((by with_reducible assumption))
 theorem cState.init.correct : cState.init.spec := by
   intro c t f
   vcgen [cState.init]

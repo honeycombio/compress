@@ -1,20 +1,10 @@
 import Zstd.Dec.Source
 /-! What the sequence decoders `sequenceDecs_decode_…(s *sequenceDecs, br *bitReader, ctx *decodeAsmContext) int` are given and what they promise, the same
-for all six. **Trusted**, with `Source.lean` and `Cell.lean`: the theorems, `Zstd.AMD64.decode_vg` and `Zstd.ARM64.decode_vg`, say that `Pre` leads to `Post`. -/
+for all six. `Source.lean` is a part of it. The theorems, `Zstd.AMD64.decode_vg` and `Zstd.ARM64.decode_vg`, say that `Pre` leads to `Post`. -/
 namespace Zstd.Dec
 open VG Zstd.Seq
 
-/-- What `Source.lean` has, and the output. -/
-structure Given extends Src where
-  seqs : Addr
 variable (g : Given)
-
-/-- What a decoder may read, with its arguments at `P`. Go gives it all 512 cells of each table. -/
-def Given.rd (P : Addr) : List Region := [⟨P, 24⟩, ⟨g.dt .ll, 4096⟩, ⟨g.dt .ml, 4096⟩, ⟨g.dt .off, 4096⟩, ⟨g.inp, g.len⟩]
-/-- The amd64 functions keep five values in their stack frame. -/
-def frame : Huff.V → Nat × Nat | .arm64 => (72, 0) | _ => (56, 5)
-/-- What it may write, and read. `Post` says which of these bytes it leaves as they were. -/
-def Given.wr (v : Huff.V) (P : Addr) : List Region := [⟨g.s, 264⟩, ⟨g.br, 41⟩, ⟨g.ctx, 136⟩, ⟨g.seqs, 24 * g.cnt⟩] ++ (stack (frame v) P ++ [⟨P + 24, 8⟩])
 
 /-- What the format says, for the `ctx.litRemain` literals. -/
 def Given.result (mem : Mem) : Option (List Seq × State) := g.decoded mem (num mem g.ctx 128)

@@ -1,5 +1,5 @@
 import Zstd.Call
-import Zstd.Spec.Huff
+import Zstd.TCB.Huff
 /-! The arithmetic of huff0's bit container: a window of 64 bits of the stream, shifted left by the bits that are consumed. -/
 namespace Zstd.Huff
 open Zstd.Asm

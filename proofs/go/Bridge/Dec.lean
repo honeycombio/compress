@@ -3,51 +3,12 @@ import Zstd.AMD64.Dec
 import Zstd.ARM64.Dec
 import Zstd.Dec.Test
 import decgo.lemmas
+import TCB.Call.Dec
 /-! The contract that go2lean trusts for the functions `sequenceDecs_decode_…` is what the assembly does, on both processors: `gives` holds for what a decoder leaves in
 memory. Not proved: `At`, that `decode` sets the fields of the context as it should, and that Go's objects are apart. -/
 open Go2Lean Bridge Zstd Zstd.Asm Zstd.Seq
 open VG (Mem Addr Region InRegions)
 namespace decgo
-
-/-- Where the assembly of `decode` and `decodeSync` finds what it reads from. -/
-structure Source where
-  (s br ctx inn : Addr)
-  dt : Part → Addr
-/-- Where it finds what Go gives it. -/
-structure Where extends Source where
-  seqs : Addr
-/-- The word of a table that a part's `fse.dt` has. -/
-def word (s : sequenceDecs) (p : Part) (i : Nat) : Nat := ((inp s).tab p).getD i 0
-/-- A number of a sequence, of 64 bits. -/
-def vals (q : seqVals) : BitVec 64 × BitVec 64 × BitVec 64 := (q.ll.toBitVec, q.ml.toBitVec, q.mo.toBitVec)
-/-- The decoder `s`, with its reader and tables, is in memory. -/
-structure Reads (w : Source) (m : Mem) (s : sequenceDecs) : Prop where
-  inn : bn m w.inn (s.br.getD default).«in».data.size = (inp s).inn
-  value : m.readW (w.br + 24) 64 = (s.br.getD default).value.toBitVec
-  cursor : m.readW (w.br + 32) 64 = (s.br.getD default).cursor.toBitVec
-  bitsRead : m (w.br + 40) = (s.br.getD default).bitsRead.toBitVec
-  tab : ∀ p i, i < 512 → num m (w.dt p) (8 * i) = word s p i
-  prev : m.readW (w.s + 144) 64 = (s.prevOffset.data[0]!).toBitVec ∧ m.readW (w.s + 152) 64 = (s.prevOffset.data[1]!).toBitVec ∧ m.readW (w.s + 160) 64 = (s.prevOffset.data[2]!).toBitVec
-  seqSize : m.readW (w.s + 256) 64 = s.seqSize.toBitVec
-/-- So are the sequences `q`. -/
-structure Holds (w : Where) (m : Mem) (s : sequenceDecs) (q : Slice seqVals) : Prop extends Reads w.toSource m s where
-  seqs : ∀ i, i < q.data.size → (m.readW (w.seqs + BitVec.ofNat 64 (24 * i)) 64, m.readW (w.seqs + BitVec.ofNat 64 (24 * i + 8)) 64, m.readW (w.seqs + BitVec.ofNat 64 (24 * i + 16)) 64) = vals q.data[i]!
-
-/-- What the assembly's contracts call these. There are `n` sequences. -/
-def src (w : Source) (s : sequenceDecs) (n : Nat) : Dec.Src := ⟨w.s, w.br, w.ctx, w.inn, (s.br.getD default).«in».data.size, n, w.dt, fun p => 2 ^ (inp s).log p⟩
-def given (w : Where) (s : sequenceDecs) (q : Slice seqVals) : Dec.Given := ⟨src w.toSource s q.data.size, w.seqs⟩
-/-- What `decode` and `decodeSync` put at the start of their contexts. -/
-structure Starts (m : Mem) (w : Source) (s : sequenceDecs) (n : Nat) : Prop where
-  inn : m.readW w.br 64 = w.inn
-  tabs : ∀ p : Part, m.readW (w.ctx + BitVec.ofNat 64 (24 * p.n)) 64 = w.dt p
-  states : ∀ p : Part, num m w.ctx (72 + 8 * p.n) = (inp s).state p
-  iteration : num m w.ctx 96 + 1 = n
-/-- What `decode` puts in the context for the assembly, whose arguments are at `P`, and that Go's objects are apart. -/
-structure At (v : Huff.V) (P : Addr) (m : Mem) (w : Where) (s : sequenceDecs) (q : Slice seqVals) : Prop extends Starts m w.toSource s q.data.size where
-  args : m.readW P 64 = w.s ∧ m.readW (P + 8) 64 = w.br ∧ m.readW (P + 16) 64 = w.ctx
-  seqs : m.readW (w.ctx + 104) 64 = w.seqs
-  litRemain : num m w.ctx 128 = s.literals.data.size
-  places : Places ((given w s q).rd P) ((given w s q).wr v P)
 
 section
 variable {m m' : Mem} {w : Source} {s : sequenceDecs} {n : Nat} {z : Dec.Fills}
@@ -88,10 +49,6 @@ theorem good_eq (e : Starts m w s n) (h : Reads w m s) (g : good s) (hz : z = .o
     · rw [show num m (src w s n).s 152 = _ from h2]; exact ⟨b, b'⟩
     · rw [show num m (src w s n).s 160 = _ from h3]; exact ⟨c, c'⟩
 
-/-- The decoder that an assembly function leaves in memory: another reader, other repeated offsets and another size. -/
-def behind (w : Source) (m : Mem) (s : sequenceDecs) : sequenceDecs := { s with
-  br := some { (s.br.getD default) with value := ⟨m.readW (w.br + 24) 64⟩, cursor := int m (w.br + 32), bitsRead := ⟨m (w.br + 40)⟩ }
-  prevOffset := ⟨#[int m (w.s + 144), int m (w.s + 152), int m (w.s + 160)], by simp⟩, seqSize := int m (w.s + 256) }
 theorem reads_behind (h : Reads w m s) {rd wr : List Region} (pl : Places rd wr) (keep : ∀ r ∈ rd, ∀ a, r.Contains a 1 → m' a = m a)
     (hi : ⟨w.inn, (s.br.getD default).«in».data.size⟩ ∈ rd) (ht : ∀ p, ⟨w.dt p, 4096⟩ ∈ rd) : Reads w m' (behind w m' s) := by
   refine ⟨?_, rfl, rfl, rfl, fun p i hi => ?_, ⟨rfl, rfl, rfl⟩, rfl⟩
@@ -119,13 +76,7 @@ variable {v : Huff.V} {P : Addr} {m m' : Mem} {w : Where} {s : sequenceDecs} {q 
 theorem pre_of (e : At v P m w s q) (h : Holds w m s q) (g : good s) (hz : z = .one → few s) (hl : (s.literals.data.size : Int) < 1099511627776) : Dec.Pre (given w s q) v z P m :=
   ⟨e.args, good_eq e.toStarts h.toReads g hz, e.seqs, by rw [show num m (given w s q).ctx 128 = _ from e.litRemain]; omega, e.places⟩
 
-/-- The sequences that are in memory at `a`, as many as `q` has. -/
-def seqsOf (m : Mem) (a : Addr) (q : Slice seqVals) : Slice seqVals :=
-  ⟨((List.range q.data.size).map fun i => { ll := int m (a + BitVec.ofNat 64 (24 * i)), ml := int m (a + BitVec.ofNat 64 (24 * i + 8)), mo := int m (a + BitVec.ofNat 64 (24 * i + 16)) }).toArray, by simpa using q.size_lt⟩
 theorem seqsOf_size {a : Addr} : (seqsOf m a q).data.size = q.data.size := by simp [seqsOf]
-/-- What the function does not give back is as it was, also the fields of `s` and of its reader that `behind` takes from before the call. -/
-def Others (w : Where) (q : Slice seqVals) (v : Huff.V) (P : Addr) (m m' : Mem) : Prop := ∀ a, ¬ InRegions (⟨w.s + 144, 24⟩ :: ⟨w.s + 256, 8⟩ :: ⟨w.br + 24, 17⟩ :: ⟨w.ctx + 96, 8⟩ :: ⟨w.ctx + 128, 8⟩ ::
-  ⟨w.seqs, 24 * q.data.size⟩ :: (stack (Dec.frame v) P ++ [⟨P + 24, 8⟩])) a 1 → m' a = m a
 /-- What a decoder leaves in memory is what the contract says. -/
 theorem gives_of (e : At v P m w s q) (h : Holds w m s q) (g : good s) (h0 : s.seqSize = 0) (hn : (q.data.size : Int) < 1099511627776) (hl : (s.literals.data.size : Int) < 1099511627776)
     (p : Dec.Post (given w s q) v P m m') : (Holds w m' (behind w.toSource m' s) (seqsOf m' w.seqs q) ∧ Others w q v P m m') ∧

@@ -8,7 +8,6 @@ set_option experimental.vcgen true
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 namespace fsego
-local macro "a!" : term => `((by with_reducible assumption))
 attribute [local irreducible] valid table sole few read low6 decoded nothing weighs weightless behind
 theorem off_zero {r : Option byteReader} (h : (r.getD default).off.toInt = 0) : (r.getD default).off = 0 := Int64.toInt_inj.1 h
 theorem byteReader.init.correct : byteReader.init.spec := by

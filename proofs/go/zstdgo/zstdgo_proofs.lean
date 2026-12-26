@@ -13,10 +13,8 @@ set_option experimental.vcgen true
 namespace zstdgo
 
 /-! Conversions that go2lean has no lemma for. -/
-@[go_simp] theorem conv_uint8_uint64 (x : UInt8) : (conv x : UInt64).toNat = x.toNat := by
-  have := x.toNat_lt; simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt64.ofInt]; omega
-@[go_simp] theorem conv_uint8_uint16 (x : UInt8) : (conv x : UInt16).toNat = x.toNat := by
-  have := x.toNat_lt; simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt16.ofInt]; omega
+@[go_simp] theorem conv_uint8_uint64 (x : UInt8) : (conv x : UInt64).toNat = x.toNat := Bridge.conv8_64 x
+@[go_simp] theorem conv_uint8_uint16 (x : UInt8) : (conv x : UInt16).toNat = x.toNat := Bridge.conv8_16 x
 @[go_simp] theorem conv_uint32_uint16 (x : UInt32) : (conv x : UInt16).toNat = x.toNat % 65536 := by
   have := x.toNat_lt; simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt16.ofInt]; omega
 @[go_simp] theorem conv_uint32_int32 (x : UInt32) : (conv x : Int32).toInt = (x.toNat : Int).bmod (2 ^ 32) := by

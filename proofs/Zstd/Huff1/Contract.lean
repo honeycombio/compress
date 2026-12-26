@@ -1,24 +1,12 @@
-import Zstd.Spec.Huff
 import Zstd.Huff.Fn
-import Zstd.Spec.Call
+import Zstd.TCB.Memory
 /-! What the single-stream loops of huff0, `decompress1x_…main_loop_…(ctx *decompress1xContext)`, are given and what they promise, the same for all
-nine. **Trusted**: the theorems, `Zstd.AMD64.decompress1x_vg` and `Zstd.ARM64.decompress1x_vg`, say that `Pre` leads to `Post`. -/
+nine. The theorems, `Zstd.AMD64.decompress1x_vg` and `Zstd.ARM64.decompress1x_vg`, say that `Pre` leads to `Post`. -/
 namespace Zstd.Huff1
 open VG Zstd.Huff
 
-/-- The argument, the pointers in it, the sizes of the stream and of the output, the table, and where Go's bit reader is: at byte `o` of the stream,
-with `c` bits of the 8 bytes there consumed. -/
-structure Given where
-  (ctx br tbl out src : Addr)
-  (n cap : Nat)
-  T : Table
-  (o c : Nat)
 variable (g : Given)
 
-/-- What a loop may read, with its argument at `P`. -/
-def Given.rd (P : Addr) : List Region := [⟨P, 8⟩, ⟨g.tbl, 2 * 2 ^ g.T.L⟩, ⟨g.src, g.n⟩]
-/-- What it may write, and read. `Post` says which of these bytes it leaves as they were. -/
-def Given.wr : List Region := [⟨g.ctx, 64⟩, ⟨g.br, 48⟩, ⟨g.out, g.cap⟩]
 /-- The stream as a number, and the bit of it that Go's reader is at. -/
 def Given.N (mem : Mem) : Nat := (mem.read g.src g.n).toNat
 def Given.p : Nat := 8 * g.o + 64 - g.c

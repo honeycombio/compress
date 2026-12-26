@@ -111,7 +111,7 @@ weights. Given 2 to 256 symbols, codes of at most 11 bits, and `dst` below 2^45 
 - If it returns an error, the result is `dst`, and the table has more than 129 symbols.
 - It does not change the table, or `dst`, or the histogram, table logs and tables in the `Scratch`.
 
-`Bridge/WrittenSpec.lean` says what a header may be. It is stricter than what `ReadTable` takes, because other decoders
+`TCB/Written.lean` says what a header may be. It is stricter than what `ReadTable` takes, because other decoders
 refuse more than Go does: compressed weights have at most 12 codes and 64 states, use at least two codes, and end exactly
 where their stream does. A half byte that is left over is 0. If the lengths are those of a complete
 code, and the last symbol has a code, then a decoder can take only one list of weights from the header, whatever
@@ -131,7 +131,7 @@ of its output. No assembly is involved here.
 - If it returns an error, nothing is said of `s.Out`.
 - They do not change their input or the table.
 
-`Bridge/CodedSpec.lean` says this, and `streamgo/stream.lean` and `four.lean` prove it. No assembly is involved.
+`TCB/Coded.lean` says this, and `streamgo/stream.lean` and `four.lean` prove it. No assembly is involved.
 
 **Compressing with huff0.** `Compress1X` and `Compress4X` put this together. Given a `Scratch` that is new, or that such calls have used, and an input of at least one byte:
 
@@ -144,7 +144,7 @@ of its output. No assembly is involved here.
   `RestorePrevTable` also says whether there is a table, and `TransferCTable` takes that of another `Scratch`.
 - They do not change their input.
 
-`Bridge/PackedSpec.lean` says this, `packgo/call.lean` proves it of the calls, and `Bridge/PackedFacts.lean` proves what follows for a decoder. Nothing is claimed of how well they compress.
+`TCB/Packed.lean` says this, `packgo/call.lean` proves it of the calls, and `Bridge/PackedFacts.lean` proves what follows for a decoder. Nothing is claimed of how well they compress.
 No assembly is involved.
 
 None of these functions reads or writes outside its slices and arrays, and all of them end
@@ -156,7 +156,7 @@ None of these functions reads or writes outside its slices and arrays, and all o
 | The Go code before the call does its part | `zstdgo/main.lean`; `tables.lean`, the other tables | `huffgo/main.lean` and `main4.lean`, the bit reader; `readtable.lean`, the table; `fsego/main.lean`, compressed weights | `decgo/start.lean`, the reader and the states; `decode.lean`, `execute.lean`, `sync.lean` | `encgo/main.lean` |
 | That is all that the assembly asks for, and what it promises gives the result | `zstdgo/join.lean` | `huffgo/dec.lean` and `dec4.lean` | `decode.lean`, `execute.lean`, `sync.lean` | the same |
 | The assembly keeps that promise, on Verified Garbage's models of both processors | `Bridge/Fill.lean` | `Bridge/Huff1.lean` and `Huff4.lean` | `Bridge/Dec.lean`, `Exe.lean`, `Sync.lean` | `Bridge/Enc.lean` |
-| So the contract that the Go proofs use holds | `Bridge/Trusted.lean` | the same | the same | the same |
+| So the contract that the Go proofs use holds | `Bridge/Contracts.lean` | the same | the same | the same |
 
 The Go code is the library's own. `annotate.py` copies it from `zstd/`, `huff0/` and `fse/` each time,
 and adds contracts and loop invariants as comments.
@@ -166,9 +166,9 @@ and adds contracts and loop invariants as comments.
 
 - go2lean's translation of Go into Lean, and Verified Garbage's models of the processors.
 - That a Go call of an assembly function is a run of its machine code. go2lean sees only a contract for each of the
-  11 functions. `Bridge/Trusted.lean` proves each contract, `X.contract`, from the theorems about the assembly and one
-  assumption, `X.IsAsm`: that the call begins with Go's values in memory, at the pointers and sizes that the
-  `At…` and `Holds…` in the files of `Bridge/` say, in objects that do not overlap, and that it returns what the
+  11 functions. `Bridge/Contracts.lean` proves each contract, `X.contract`, from the theorems about the assembly and one
+  assumption, `X.IsAsm` in `TCB/Asm.lean`: that the call begins with Go's values in memory, at the pointers and sizes that the
+  `At…` and `Holds…` in `TCB/Call/` say, in objects that do not overlap, and that it returns what the
   code leaves there. It says this only if the input, the tables, the sequences, the history and the literals are in memory as they
   were, and all else that the result takes from before the call, such as the other fields of `sequenceDecs`. The proof of the
   contract shows that they are, from the machine code. So that no assembly function changes them is
@@ -184,11 +184,11 @@ and adds contracts and loop invariants as comments.
 - That `Load32` and `Load64` of `internal/le`, which use `unsafe`, and `Uint64` of `encoding/binary` in fse load what
   is at the index, and that `Store64` of `internal/le` writes its 8 bytes there, the lowest first, and nothing else. That the index is inside the slice is proved.
 - That `ReadTable`'s call of `fse.Decompress` is a run of the function that is proved in `fsego/`: `IsCall` in
-  `huffgo/weights.lean`. It says that the call sets the limit of 255, gives `s.huffWeight` for the output, and finds
+  `TCB/Call/Weights.lean`. It says that the call sets the limit of 255, gives `s.huffWeight` for the output, and finds
   up to 255 weights there. It speaks of any input, which is more than that call
   needs. `Scratch.fseWeights.possible` proves that some function is such a call, and `Scratch.fseWeights.contract` the rest.
 - That three calls in huff0's `compress` are runs of functions that are proved in packages of their own: those of `buildCTableLog` (`treego/`), of `cTable.write`, which calls `appendHeader`
-  (`fencgo/`), and of `compress1X` or `compress4X` (`streamgo/`). `packgo/calls.lean` has an `IsCall` for each. It says which fields of the `Scratch` the function gets, and that the call
+  (`fencgo/`), and of `compress1X` or `compress4X` (`streamgo/`). `TCB/Call/Pack.lean` has an `IsCall` for each. It says which fields of the `Scratch` the function gets, and that the call
   leaves the others: the `Scratch` of its package has only the fields that it uses, so its code could not be translated if it used another. `calls_possible` proves that some functions are
   such calls, and `X.contract` the rest.
 - That huff0's `estTableSize` and `minNewSize` return, and change nothing but the parts of the `Scratch` that `appendHeader` works in. They estimate sizes, to choose a table. Whatever they
@@ -204,7 +204,7 @@ and adds contracts and loop invariants as comments.
   that reads it or huff0's `estimateSize`, where go2lean refuses a write. That such a change is right is not proved.
 - For the decoders it rests on go2lean alone, with no copy. A reader keeps the caller's memory, and its field has `//lean:reads`: go2lean refuses a write through that
   field, and one by another name while the reader can still be read. It takes a later write as a change of the parameter, and then the contract is false.
-  For the calls of the assembly, the item on `Bridge/Trusted.lean` above is the proof.
+  For the calls of the assembly, the item on `Bridge/Contracts.lean` above is the proof.
 - That the output of fse, and the `dst` of `appendHeader`, share no memory with the arrays in huff0's `Scratch`, and that its `cTable` and `nodes` share none with each other,
   and `nodes` has room for 513, as `prepare` gives it.
 - That `cTable`, `prevTable` and `oldTable` share no memory with each other. `compress` can go back to `prevTable` after `buildCTableLog` has written `cTable`. In the model they are copies, so
@@ -212,10 +212,22 @@ and adds contracts and loop invariants as comments.
   uses the `Scratch` changes, and when the code of any other function gives one table a second name.
 - That the input of `compress1xDo` and `compress4X` shares no memory with the output or the room behind it, and that `cTable` has room for 256. A caller that
   compresses a part of the `Scratch`'s last output again breaks the first, and gets wrong data.
-- The words of what is proved: the contracts of the Go functions, and the definitions in `contracts.go` in `zstdgo/`, `huffgo/`, `fsego/`, `decgo/`, `encgo/`, `fencgo/`, `treego/`, `streamgo/` and `packgo/`;
-  `Spec.lean`, `InputSpec.lean`, `HuffSpec.lean`, `DecSpec.lean`, `ExeSpec.lean`, `SyncSpec.lean`, `EncSpec.lean`,
-  `StartSpec.lean`, `CodeSpec.lean`, `WeightSpec.lean`, `WrittenSpec.lean`, `TreeSpec.lean`, `CodedSpec.lean`, `PackedSpec.lean`, `policy`, `pk%` and `Pk.Ready` in `PackLoops.lean`, `Asked` in `TreeState.lean`, `upto` in `WrittenShare.lean`, `bytes` in `WrittenBits.lean`, `hist` in `TreeNode.lean`, `Sole` in `WeightTake.lean`, and `Codes`, `Taken` and `Bad` in `WeightInput.lean`, in `Bridge/`; `proofs/Zstd/Dec/Cell.lean`; and `Fse.lean`, `Huff.lean`, `Seq.lean`, `Exec.lean` and
-  `Enc.lean` in `proofs/Zstd/Spec/`.
+
+The words of what is proved are in `TCB/`, in the files `contracts.go`, and in what `annotate.py` puts in front of a function that this page makes a claim about:
+
+| File | What it says |
+|---|---|
+| `TCB/Input`, `Weight`, `Fse`, `Start` | Which tables the input describes, and where the sequences begin |
+| `TCB/Huff`, `Dec`, `Exe`, `Sync` | What it is to decode Huffman streams and sequences, in Go's terms |
+| `TCB/Written`, `Coded`, `Packed` | What huff0 may write, and when a decoder gets the input back |
+| `TCB/Enc`, `Code` | The same for sequences, and for their encoding tables |
+| `TCB/Asm`, `Call/`, `Values` | That a call is a run of the machine code, and where it finds Go's values |
+| `contracts.go` in each package | The same words for go2lean, and the contracts of the functions that it takes as given |
+
+`check.py` follows the claims to every definition that they use, and fails if one is in another file. `contracts.go` also has the few functions that a cut puts in the place of code. Their bodies must do what that code does, and `annotate.py` stops if one of
+them is anywhere else. `helpers.go` has what only the proofs need.
+The packages `fsego`, `fencgo`, `treego` and `streamgo` have no claims of their own in that check: what the proofs of `huffgo` and `packgo` take from them ends up in the claims
+there. So what this page says of `buildCTableLog`, `appendHeader`, `compress1xDo` and `compress4X` alone is in the files that it names, and not all of these are in `TCB/`.
 
 ## What is left out or changed
 
@@ -346,4 +358,5 @@ loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`
 one, and the condition that it cannot prove must be the one that the mistake breaks.
 It also plants thirty-five in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
 them, `annotate.py` must stop: at twenty-two. The other thirteen write to the input of a decoder, and go2lean must refuse to translate them.
+Four definitions that are not in the trusted files are put among the claims, and the check of these files must name each.
 `--all-mistakes` adds nine in `readNCount` and one in fse's `Decompress`, which take much longer.

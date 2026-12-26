@@ -150,8 +150,6 @@ theorem piece_snoc {a b : List Nat} {p m x : Nat} (hl : b.length = a.length) (hm
 
 /-! What `Decompress4X` keeps. `k` symbols of each stream come from the assembly. -/
 variable (T : Table) (src : List Nat) (n : Nat)
-/-- Nothing of `n` bytes is what the streams decode to. -/
-def Nothing4 : Prop := ∀ out, out.length = n → ¬ Decodes4 T src out
 /-- The streams are there, and none is empty. -/
 def Split : Prop := from4 src 3 < src.length ∧ ∀ j, j < 4 → (part src j).getLastD 0 ≠ 0
 /-- Stream `j` is at its symbol `k` in Go's form. -/

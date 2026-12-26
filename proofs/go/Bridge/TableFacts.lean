@@ -1,4 +1,5 @@
-import Bridge.StartSpec
+import Bridge.Spec
+import TCB.Start
 import Zstd.Fse.Table
 /-! The tables that `buildDtable` makes are what `initialize` and `decode` need. -/
 namespace Zstd.Dec

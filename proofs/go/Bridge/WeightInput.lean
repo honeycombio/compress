@@ -1,16 +1,9 @@
-import Bridge.InputSpec
+import TCB.Input
 import Bridge.WeightFacts
 import Bridge.WeightTake
 /-! What huff0's `ReadTable` reads: the weights that `InputSpec` says are written, and none if they don't make a table. -/
 namespace Zstd.Huff
 open Zstd.Input
-/-- The weights of all symbols make a table. The last weight isn't in the input: it is not 0, and fills the table. Some code has all `L` bits. -/
-def Codes (ws : List Nat) : Prop := ∃ L, Whole L ws ∧ 1 ∈ ws ∧ ws.getLast?.getD 0 ≠ 0
-/-- `ws` are the weights that `inp` begins with, and the last one, and `rest` is what comes behind them. -/
-def Taken (inp ws rest : List Nat) : Prop := ∃ h tl used, inp = h :: tl ∧ Codes ws ∧ Weights h tl ws.dropLast used ∧ rest = tl.drop used
-/-- `inp` doesn't begin with the weights of a table. -/
-def Bad (inp : List Nat) : Prop := ∀ h tl ws last used, inp = h :: tl → Weights h tl ws used → ¬ Codes (ws ++ [last])
-
 /-- Two weights from each byte. -/
 abbrev halves (inp : List Nat) : List Nat := inp.flatMap fun b => [b / 16, b % 16]
 theorem halves_get : ∀ (l : List Nat) (i : Nat), (halves l).getD i 0 = if i % 2 = 0 then l.getD (i / 2) 0 / 16 else l.getD (i / 2) 0 % 16
@@ -27,12 +20,6 @@ theorem halves_get : ∀ (l : List Nat) (i : Nat), (halves l).getD i 0 = if i % 
 theorem halves_length : ∀ l : List Nat, (halves l).length = 2 * l.length
   | [] => rfl
   | b :: l => by rw [show halves (b :: l) = b / 16 :: b % 16 :: halves l from rfl, List.length_cons, List.length_cons, halves_length l, List.length_cons]; omega
-theorem halves_lt {l : List Nat} (h : ∀ b ∈ l, b < 256) : ∀ v ∈ halves l, v < 16 := by
-  intro v hv
-  obtain ⟨b, h1, h2⟩ := List.mem_flatMap.1 hv
-  have := h b h1
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at h2
-  omega
 
 theorem weights_direct {h : Nat} {tl ws : List Nat} {used : Nat} (w : Weights h tl ws used) (hh : 128 ≤ h) : (h - 127 + 1) / 2 ≤ tl.length ∧ ws = (halves tl).take (h - 127) ∧ used = (h - 127 + 1) / 2 := by
   cases w with

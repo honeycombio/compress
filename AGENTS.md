@@ -20,6 +20,10 @@ README describes the packages themselves.
   `Decompress1X`, `Decompress4X` or `bitReaderShifted`: also
   `proofs/check/check.py`, which fails if a proof no longer holds or a new
   assembly function has none (see `proofs/README.md`).
+- What the proofs claim is in `proofs/Zstd/TCB`, `proofs/go/TCB`, the files
+  `proofs/go/*/contracts.go` and the contracts in `proofs/go/annotate.py`.
+  Never weaken one of these to make a proof pass: say in the pull request
+  what changed there and why.
 - gzhttp changes: also `go test ./...` in `gzhttp/_brotli`, a separate module
   that tests brotli with github.com/andybalholm/brotli, which `./...` skips.
 - Decoder changes: run the fuzzers CI runs (see `.github/workflows/go.yml`),

@@ -7,7 +7,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace fencgo
-local macro "a!" : term => `((by with_reducible assumption))
 open Lean Elab Tactic Meta in
 /-- `omega`, only for numbers: on another goal it would look at all cases of the context before it fails. -/
 elab "c_omega" : tactic => do

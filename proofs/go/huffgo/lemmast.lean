@@ -1,6 +1,7 @@
 import huffgo.huffgo_gen
 import Bridge.WeightFacts
 import Bridge.Num
+import Bridge.NumInt
 /-! `ReadTable`: what `vcgen` asks of `highBit32`, `fill` and `histogram`. -/
 open Go2Lean Std.WP Bridge
 set_option linter.unusedVariables false
@@ -8,22 +9,9 @@ namespace huffgo
 open Zstd.Huff
 abbrev ns (s : Slice UInt32) : List Nat := s.data.toList.map (·.toNat)
 theorem get_ns {t : Slice UInt32} {k : Nat} (h : k < t.data.size) : (ns t).getD k 0 = (t.data[k]!).toNat := by simp [List.getD_eq_getElem?_getD, h]
-theorem conv32_i (x : UInt32) : (conv x : Int64).toInt = x.toNat := by
-  have := x.toNat_lt
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt]
-  rw [Int64.toInt_ofInt_of_le] <;> simp <;> omega
-theorem next_lt {i n : Int64} (h : i < n) : (i + 1).toInt = i.toInt + 1 := by
-  rw [Int64.lt_iff_toInt_lt] at h
-  have := n.toInt_lt; have := i.le_toInt
-  rw [Int64.toInt_add, show Int64.toInt 1 = 1 from rfl, Int.bmod_eq_of_le (by omega) (by omega)]
 
-theorem convi_32 {x : Int64} (h0 : 0 ≤ x.toInt) (h : x.toInt < 65536) : (conv x : UInt32).toNat = x.toInt.toNat := by
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt32.ofInt]
-  generalize x.toInt = z at *
-  simp; omega
 
 /-! ### `highBit32` -/
-theorem tab8 : ∀ i : Fin 256, i.val ≠ 0 → (Go2Lean.Bits.len8tab.data[i.val]!).toNat = Nat.log2 i.val + 1 := by decide +kernel
 /-- The table for the byte at bit `k`, if no higher bit is set. -/
 theorem log_at {v : UInt32} {b : UInt8} {x : Int64} (k : Nat) (hk : k ≤ 24) (h0 : 2 ^ k ≤ v.toNat) (h1 : v.toNat < 2 ^ k * 256) (hb : b.toNat = v.toNat / 2 ^ k) (hx : x.toInt = k + (Go2Lean.Bits.len8tab.data[b.toNat]!).toNat - 1) : log2 v (conv x) := by
   have p := Nat.two_pow_pos k

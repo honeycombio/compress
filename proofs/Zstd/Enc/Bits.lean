@@ -1,5 +1,5 @@
 import Zstd.Tac
-import Zstd.Spec.Enc
+import Zstd.TCB.Enc
 /-! The arithmetic of the encoder's bit container, which holds the bits that are not yet in memory. -/
 namespace Zstd.Enc
 open Zstd.Asm

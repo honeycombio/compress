@@ -1,5 +1,5 @@
 import Zstd.Link
-import Zstd.Spec.Call
+import Zstd.TCB.Call
 /-! From what a contract says about the places in memory to the regions of the proof's machine. -/
 namespace Zstd.Asm
 open VG (Mem Addr Region InRegions)

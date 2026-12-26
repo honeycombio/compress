@@ -4,7 +4,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace encgo
-local macro "a!" : term => `((by with_reducible assumption))
 theorem highBit.correct : highBit.spec := by
   intro v
   vcgen [highBit, Go2Lean.Bits.Len32]

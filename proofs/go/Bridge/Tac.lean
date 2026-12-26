@@ -109,6 +109,22 @@ macro "z_ptr" : tactic => `(tactic| (
     Lean.Order.CompleteLattice.ofProp_prop_eq, true_implies, false_implies, true_and, and_true, Classical.not_not, ne_eq, not_true_eq_false,
     Bool.false_and, Bool.false_eq_true, not_false_eq_true] at *) <;>
   z_ands))
+/-- A condition for a function with a pointer receiver `b`: the cases of `b`, the first of which can't happen. -/
+macro "s_ptr" b:ident : tactic => `(tactic| (
+  z_dead
+  all_goals rcases $b:ident with _ | $b:ident
+  all_goals z_ptr
+  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip))
+/-- The same for a function that writes through `b`, whose local definitions are opened first. -/
+macro "w_ptr" b:ident : tactic => `(tactic| (
+  z_dead
+  all_goals go_zeta
+  all_goals rcases $b:ident with _ | $b:ident
+  all_goals z_ptr
+  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip
+  all_goals try simp only [Go2Lean.natCast_eq_cast] at *))
+/-- An argument that is a hypothesis. -/
+macro "a!" : term => `((by with_reducible assumption))
 
 open Lean Elab Tactic Meta in
 /-- Replace each variable that the context says is `none`. -/

@@ -95,7 +95,7 @@ theorem none_back (h : holds { v with prevTableLog := v.oldTableLog, prevTable :
 theorem Scratch.RestorePrevTable.correct : Scratch.RestorePrevTable.spec := by
   intro s
   vcgen [Scratch.RestorePrevTable]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first
     | with_reducible assumption
     | exact len_back (v := s) (by with_reducible assumption)
@@ -112,7 +112,7 @@ go_spec Scratch.RestorePrevTable.correct
 theorem Scratch.TransferCTable.correct : Scratch.TransferCTable.spec := by
   intro s src
   vcgen [Scratch.TransferCTable]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first
     | with_reducible assumption
     | exact .inl rfl

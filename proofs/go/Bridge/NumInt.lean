@@ -1,6 +1,6 @@
 import Bridge.Num
 import Go2Lean.Proofs.Bits
-import Zstd.Spec.Fse
+import Zstd.TCB.Fse
 /-! Go's signed integers as numbers, and the small functions with which fse and zstd build their tables. -/
 open Go2Lean
 namespace Bridge

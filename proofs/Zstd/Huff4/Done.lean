@@ -1,3 +1,4 @@
+import Zstd.Huff.Fn
 import Zstd.Huff4.Loop
 /-! What the function leaves, and its last block. -/
 set_option linter.unusedSimpArgs false

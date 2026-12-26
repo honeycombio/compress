@@ -272,7 +272,6 @@ theorem max_nat (x y : UInt8) : (max x y).toNat = max x.toNat y.toNat := by
 theorem up8 {x : UInt8} (h : x.toNat ≤ 11) : (x + 1).toNat = x.toNat + 1 := by
   rw [UInt8.toNat_add]; show (_ + 1) % 256 = _; omega
 variable {n : UInt32}
-theorem spelled_start : spelled s 0 0 := rfl
 theorem spelled_next (h : spelled s i n) (b : begins s.count c) (hc : (c.data.size : Int) = s.symbolLen.toNat) (hs : s.symbolLen.toNat ≤ 256) (hi : i < c.len) (h0 : 0 ≤ i.toInt) {n' : UInt32}
     (e : n' = if 0 < c.data[i.toInt.toNat]! then n + 1 else n) (sz : s.count.data.size = 256) : spelled s (i + 1) n' := by
   have h : n.toNat = usedTo (view s).counts i.toInt.toNat := h

@@ -15,7 +15,6 @@ theorem bitReader.close.correct : bitReader.close.spec := by
   all_goals omega
 go_spec bitReader.close.correct
 attribute [local irreducible] good few gives refused done'
-local macro "a!" : term => `((by with_reducible assumption))
 theorem sequenceDecs.decode.correct : sequenceDecs.decode.spec := by
   intro s seqs
   vcgen [sequenceDecs.decode]

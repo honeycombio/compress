@@ -1,23 +1,11 @@
-import Zstd.Spec.Fse
-import Zstd.Spec.Call
+import Zstd.TCB.Fse
+import Zstd.TCB.Memory
 /-! What `buildDtable_asm(s *fseDecoder, ctx *buildDtableAsmContext) int` is given and what it promises, the same for amd64 and arm64.
-**Trusted**: the theorems, `Zstd.AMD64.buildDtable_vg` and `Zstd.ARM64.buildDtable_vg`, say that `Pre` leads to `Post`. -/
+The theorems, `Zstd.AMD64.buildDtable_vg` and `Zstd.ARM64.buildDtable_vg`, say that `Pre` leads to `Post`. -/
 namespace Zstd.Fse
 open VG
 
-/-- The arguments, the pointers in `ctx`, the table's size as a power of 2, and the probabilities. -/
-structure Given where
-  (s ctx stateTable norm dt ext : Addr)
-  L : Nat
-  c : List Int
 variable (g : Given)
-
-/-- What the function may read, with its arguments at `P`: these, the four pointers in `ctx`, `s.symbolLen` and `s.actualTableLog`, and one
-entry for each symbol of `norm` and `ext`. -/
-def Given.rd (P : Addr) : List Region :=
-  [⟨P, 16⟩, ⟨g.ctx, 32⟩, ⟨g.s + 4096, 3⟩, ⟨g.norm, 2 * g.c.length⟩, ⟨g.ext, 8 * g.c.length⟩]
-/-- What it may write, and read: one entry of `stateTable` for each symbol, one of `dt` for each cell, and the result. -/
-def Given.wr (P : Addr) : List Region := [⟨g.stateTable, 2 * g.c.length⟩, ⟨g.dt, 8 * 2 ^ g.L⟩, ⟨P + 16, 8⟩]
 
 structure Pre (P : Addr) (mem : Mem) : Prop where
   /-- Go's `readNCount` checks this, or `initPredefined` has it. -/

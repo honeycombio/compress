@@ -6,11 +6,6 @@ set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace huffgo
 open Zstd.Huff
-macro "h_ptr" b:ident : tactic => `(tactic| (
-  z_dead
-  all_goals rcases $b:ident with _ | $b:ident
-  all_goals z_ptr
-  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip))
 
 /-- Comparisons of Go's integers, as numbers. -/
 macro "h_num" : tactic => `(tactic| simp only [UInt8.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt, UInt8.le_iff_toNat_le, UInt64.le_iff_toNat_le, UInt8.reduceToNat, UInt64.reduceToNat, UInt8.toNat_ofNat, UInt64.toNat_ofNat, Nat.reduceMod, Nat.reducePow, Go2Lean.natCast_eq_cast] at *)
@@ -30,7 +25,7 @@ theorem bitReaderShifted.fill.correct : bitReaderShifted.fill.spec := by
   intro b
   vcgen [bitReaderShifted.fill]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   all_goals try have hb : within b b.«in» ∨ (b.off.toNat : Int) = 0 := by with_reducible assumption
   case vc4.some => right; h_num; omega
   case vc11.some =>
@@ -64,7 +59,7 @@ theorem bitReaderShifted.remaining.correct : bitReaderShifted.remaining.spec := 
   intro b
   vcgen [bitReaderShifted.remaining]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   show UInt64.toNat _ = _
   rw [UInt64.toNat_add, UInt64.toNat_mul, conv8_64, UInt8.toNat_sub]
   have := b.bitsRead.toNat_lt
@@ -75,7 +70,7 @@ theorem bitReaderShifted.canUseAsm.correct : bitReaderShifted.canUseAsm.spec := 
   intro b
   vcgen [bitReaderShifted.canUseAsm]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   rw [decide_eq_true_iff]; h_num; omega
 go_spec bitReaderShifted.canUseAsm.correct
 
@@ -83,7 +78,7 @@ theorem bitReaderShifted.advance.correct : bitReaderShifted.advance.spec := by
   intro b n
   vcgen [bitReaderShifted.advance]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   refine ⟨rfl, rfl, rfl, fun q => ?_⟩
   have e : (n &&& 63).toNat = n.toNat := by rw [and63]; omega
   dsimp only; rw [e, ite_eq_left q, shl _ _ q]
@@ -93,7 +88,7 @@ theorem bitReaderShifted.peekBitsFast.correct : bitReaderShifted.peekBitsFast.sp
   intro b n
   vcgen [bitReaderShifted.peekBitsFast]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   intro h1 h2
   have e : (64 - n &&& 63).toNat = 64 - n.toNat := by
     rw [and63, UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le]; exact Nat.le_trans h2 (by decide))]
@@ -108,7 +103,7 @@ theorem bitReaderShifted.fillFastStart.correct : bitReaderShifted.fillFastStart.
   intro b
   vcgen [bitReaderShifted.fillFastStart]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   all_goals
     have hw : within b b.«in» := by assumption
     have hs := in_len (.inl hw)
@@ -125,7 +120,7 @@ theorem bitReaderShifted.prepareForAsm.correct : bitReaderShifted.prepareForAsm.
   intro b
   vcgen [bitReaderShifted.prepareForAsm]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   all_goals
     have hw : within b b.«in» := by assumption
     have hi : b.off.toNat + 8 ≤ b.«in».data.size := by assumption
@@ -145,7 +140,7 @@ theorem bitReaderShifted.close.correct : bitReaderShifted.close.spec := by
   intro b
   vcgen [bitReaderShifted.close]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   case vc3.some hl _ => have hd := done_eq (by assumption); have hl := left_eq hl; dsimp only at hl; h_num; omega
   case vc6.some => have hd := done_eq (by assumption); h_num; omega
   case vc8.some => have hl := left_eq (by assumption); dsimp only at hl; h_num; exact ⟨by omega, by omega⟩
@@ -155,7 +150,7 @@ theorem bitReaderShifted.init.correct : bitReaderShifted.init.spec := by
   intro b s
   vcgen [bitReaderShifted.init]
   all_goals go_zeta
-  all_goals h_ptr b
+  all_goals s_ptr b
   all_goals simp only [Go2Lean.natCast_eq_cast, Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, len_int, show (1 : Int64).toInt = 1 from rfl, show (8 : Int64).toInt = 8 from rfl] at *
   case vc5.some => exact last_none (by omega)
   all_goals have hs : 0 < s.data.size := by omega
@@ -170,7 +165,7 @@ theorem bitReaderShifted.init.correct : bitReaderShifted.init.spec := by
   all_goals first | with_reducible assumption | skip
   all_goals first
     | exact byte_ne (by with_reducible assumption)
-    | exact byte_lt _
+    | exact byte_lt32 _
     | exact not_bad hs (by with_reducible assumption)
     | exact .inl (within_new s)
     | exact .inl (filled_one (by with_reducible assumption)).1

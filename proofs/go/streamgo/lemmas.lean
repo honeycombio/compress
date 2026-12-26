@@ -39,21 +39,21 @@ theorem four_of {a b c d : cTableEntry} (ha : small a) (hb : small b) (hc : smal
   have e2 : n2.toNat = a.nBits.toNat + b.nBits.toNat := by rw [← e1, ← conv8_64 b.nBits]; exact add_nat (by rw [e1, conv8_64]; omega)
   have e3 : n3.toNat = a.nBits.toNat + b.nBits.toNat + c.nBits.toNat := by rw [← e2, ← conv8_64 c.nBits]; exact add_nat (by rw [e2, conv8_64]; omega)
   have e4 : n4.toNat = a.nBits.toNat + b.nBits.toNat + c.nBits.toNat + d.nBits.toNat := by rw [← e3, ← conv8_64 d.nBits]; exact add_nat (by rw [e3, conv8_64]; omega)
-  have v1 := or_shl (c := conv a.val) (x := conv b.val) (n := n1) (m := b.nBits.toNat) (by rw [and63 (by omega), e1]) (by rw [fencgo.conv16_64]; exact a2) (by rw [fencgo.conv16_64]; exact b2) (by omega) (by omega)
-  rw [fencgo.conv16_64, fencgo.conv16_64] at v1
+  have v1 := or_shl (c := conv a.val) (x := conv b.val) (n := n1) (m := b.nBits.toNat) (by rw [and63 (by omega), e1]) (by rw [conv16_64]; exact a2) (by rw [conv16_64]; exact b2) (by omega) (by omega)
+  rw [conv16_64, conv16_64] at v1
   have l1 := put_lt (v := b.val.toNat) (n := b.nBits.toNat) a2
   have v2 := or_shl (c := conv a.val ||| if (n1 &&& 63).toNat < 64 then conv b.val <<< UInt64.ofNat (n1 &&& 63).toNat else 0) (x := conv c.val) (n := n2) (m := c.nBits.toNat)
-    (by rw [and63 (by omega), e2]) (by rw [v1]; exact l1) (by rw [fencgo.conv16_64]; exact c2) (by omega) (by omega)
-  rw [v1, fencgo.conv16_64] at v2
+    (by rw [and63 (by omega), e2]) (by rw [v1]; exact l1) (by rw [conv16_64]; exact c2) (by omega) (by omega)
+  rw [v1, conv16_64] at v2
   have l2 := put_lt (v := c.val.toNat) (n := c.nBits.toNat) l1
   have v3 := or_shl (c := (conv a.val ||| if (n1 &&& 63).toNat < 64 then conv b.val <<< UInt64.ofNat (n1 &&& 63).toNat else 0) ||| if (n2 &&& 63).toNat < 64 then conv c.val <<< UInt64.ofNat (n2 &&& 63).toNat else 0)
-    (x := conv d.val) (n := n3) (m := d.nBits.toNat) (by rw [and63 (by omega), e3]) (by rw [v2]; exact l2) (by rw [fencgo.conv16_64]; exact d2) (by omega) (by omega)
-  rw [v2, fencgo.conv16_64] at v3
+    (x := conv d.val) (n := n3) (m := d.nBits.toNat) (by rw [and63 (by omega), e3]) (by rw [v2]; exact l2) (by rw [conv16_64]; exact d2) (by omega) (by omega)
+  rw [v2, conv16_64] at v3
   exact ⟨by omega, by show v.toNat < 2 ^ n4.toNat; rw [show v.toNat = _ from v3, e4]; exact put_lt l2, e4, v3⟩
 theorem sym_of {b : bitWriter} {e : cTableEntry} (cl : clean b) (h : (b.nBits.toNat : Int) ≤ 22) (s : small e) :
     let c := b.bitContainer ||| if (b.nBits &&& 63).toNat < 64 then conv e.val <<< UInt64.ofNat (b.nBits &&& 63).toNat else 0
     clean { bitContainer := c, nBits := b.nBits + e.nBits, out := b.out } ∧ added b { bitContainer := c, nBits := b.nBits + e.nBits, out := b.out } e.val e.nBits :=
-  fencgo.add_of (b := fse b) cl (by have := s.1; show (b.nBits.toNat : Int) + _ ≤ 64; omega) (by rw [fencgo.conv16_64, Nat.mod_eq_of_lt s.2])
+  fencgo.add_of (b := fse b) cl (by have := s.1; show (b.nBits.toNat : Int) + _ ≤ 64; omega) (by rw [conv16_64, Nat.mod_eq_of_lt s.2])
 theorem flush_nums : ∀ n : Fin 64, (UInt64.ofNat n.val &&& ~~~7 &&& 63).toNat = 8 * (n.val / 8) ∧ (UInt64.ofNat n.val &&& 7).toNat = n.val % 8 ∧ (UInt64.ofNat n.val >>> 3).toNat = n.val / 8 := by decide +kernel
 theorem take_bytes : ∀ (k m c : Nat), k ≤ m → (bytes c m).take k = bytes c k
   | 0, _, _, _ => by simp [bytes]

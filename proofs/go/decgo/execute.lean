@@ -6,7 +6,6 @@ set_option linter.unusedVariables false
 namespace decgo
 open Zstd.Exe Zstd.Seq
 attribute [local irreducible] able sized inside slack start runs fails nothing whole
-local macro "a!" : term => `((by with_reducible assumption))
 set_option Elab.async false
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 0 in

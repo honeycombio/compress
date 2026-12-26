@@ -734,6 +734,4 @@ theorem run_vg {Lab : Type} {code : Lab → List (Ln Lab)} (all : Whole (one L) 
       obtain ⟨v', e, r⟩ := sim X h o t'
       exact ⟨v', by simp only [many, e, Option.bind_some], r⟩) (fun h e t => csim h e t) all (r _ (funext fun k => by cases k <;> rfl)) h (all _)).mono
     fun t ⟨u, q, g⟩ => ⟨u, q, ⟨_, g.mr⟩, g.k.2.2⟩
-/-- The two kinds of processor. -/
-def kind (bmi2 : Bool) : Huff.V := if bmi2 then .bmi2 else .amd64
 end Zstd.AMD64

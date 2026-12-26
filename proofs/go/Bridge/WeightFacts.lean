@@ -1,4 +1,4 @@
-import Bridge.WeightSpec
+import TCB.Weight
 /-! Why the table that huff0's `ReadTable` makes from the weights is a Huffman table with entries for whole codes. -/
 namespace Zstd.Huff
 theorem acc_mono {R : Nat → Nat} {m n : Nat} (h : m ≤ n) : acc R m ≤ acc R n := by

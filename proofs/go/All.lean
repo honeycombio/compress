@@ -27,7 +27,7 @@ import packgo.calls
 import Bridge.WrittenFacts
 import Bridge.FitFacts
 import Bridge.Enc
-import Bridge.Trusted
+import Bridge.Contracts
 /-! Everything together. `readAndBuild` is the end of zstd's `readNCount`: if it returns no error, the table is the one of RFC 8878. It uses the
 contract `fillDtable.trusted`, which `fillDtable.contract` proves of the assembly. -/
 namespace zstdgo

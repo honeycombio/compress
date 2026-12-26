@@ -1,4 +1,4 @@
-import Bridge.InputSpec
+import TCB.Input
 /-! What `writeCount` has written so far, and what its next step adds: `Numbers` of `InputSpec`, from the front. -/
 namespace Zstd.Input
 open Zstd.Fse (cells)

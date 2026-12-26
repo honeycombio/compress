@@ -10,9 +10,9 @@ namespace fencgo
 /-- A loop over a list, which counts to its end. -/
 macro "h_loop" : tactic => `(tactic| first
   | with_reducible assumption
-  | with_reducible exact encgo.up_low t! t!
-  | with_reducible exact encgo.up_high t! t!
-  | with_reducible exact encgo.up_less t! t!
+  | with_reducible exact encgo.up_low a! a!
+  | with_reducible exact encgo.up_high a! a!
+  | with_reducible exact encgo.up_less a! a!
   | with_reducible exact Option.some_ne_none _)
 theorem Scratch.Histogram.correct : Scratch.Histogram.spec := by
   intro s
@@ -40,9 +40,9 @@ theorem Scratch.SetHistogram.correct : Scratch.SetHistogram.spec := by
   all_goals first
     | h_loop
     | exact ⟨Int.ofNat.inj (by with_reducible assumption : (Scratch.count _ |>.data.size : Int) = 256), fun k hk => absurd hk (Nat.not_lt_zero k), rfl⟩
-    | with_reducible exact holding.lt t! t! t! t! t!
-    | with_reducible exact holding.next t! t! t! t! t!
-    | with_reducible exact holding.done t! t! t! t! t!
+    | with_reducible exact holding.lt a! a! a! a! a!
+    | with_reducible exact holding.next a! a! a! a! a!
+    | with_reducible exact holding.done a! a! a! a! a!
     | c_num
     | trace_state
 go_spec Scratch.SetHistogram.correct
@@ -69,9 +69,9 @@ theorem huffScratch.setWeights.correct : huffScratch.setWeights.spec := by
   all_goals first
     | h_loop
     | exact ⟨rfl, fun k => rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-    | with_reducible exact restoring.lt t! t! t! t! t! t!
-    | with_reducible exact restoring.next t! t! t! t! t!
-    | with_reducible exact restoring.done t! t! t! t!
+    | with_reducible exact restoring.lt a! a! a! a! a! a!
+    | with_reducible exact restoring.next a! a! a! a! a!
+    | with_reducible exact restoring.done a! a! a! a!
     | c_num
     | trace_state
 go_spec huffScratch.setWeights.correct
@@ -85,63 +85,63 @@ theorem huffTable.appendHeader'.of (compress : Compress.spec) : huffTable.append
     all_goals z_ptr
     all_goals try subst_vars
     all_goals try simp only [Option.getD_some] at *
-    all_goals (try have A := back_able t! t! t! t! t! t!)
-    all_goals (try have O := back_others t! t! t!)
-    all_goals (try have W := back_weighed t! t! t!)
+    all_goals (try have A := back_able a! a! a! a! a! a!)
+    all_goals (try have O := back_others a! a! a!)
+    all_goals (try have W := back_weighed a! a! a!)
     all_goals first
       | h_loop
       | exact rfl
-      | with_reducible exact converts_start t! t!
-      | with_reducible exact converts_next t! t! t! t! t! t!
-      | with_reducible exact (able.some t!).1
-      | with_reducible exact (able.some t!).2.1
-      | with_reducible exact (able.some t!).2.2.2
-      | with_reducible exact byte0 _
-      | with_reducible exact word0 _
-      | with_reducible exact at_bits t! t! t!
-      | with_reducible exact (bits_count t! t!).1
-      | with_reducible exact (bits_count t! t!).2.1
-      | with_reducible exact (bits_count t! t!).2.2
-      | with_reducible exact emptied_start t!
-      | with_reducible exact emptied_next t! t! t! t! t!
+      | with_reducible exact converts_start a! a!
+      | with_reducible exact converts_next a! a! a! a! a! a!
+      | with_reducible exact (able.some a!).1
+      | with_reducible exact (able.some a!).2.1
+      | with_reducible exact (able.some a!).2.2.2
+      | with_reducible exact pos_u8 _
+      | with_reducible exact pos_u16 _
+      | with_reducible exact at_bits a! a! a!
+      | with_reducible exact (bits_count a! a!).1
+      | with_reducible exact (bits_count a! a!).2.1
+      | with_reducible exact (bits_count a! a!).2.2
+      | with_reducible exact emptied_start a!
+      | with_reducible exact emptied_next a! a! a! a! a!
       | with_reducible exact weighed_start
       | with_reducible exact others.refl
-      | with_reducible exact others.weights t!
-      | with_reducible exact tallied.size t!
-      | with_reducible exact tallied.lt t! t!
-      | with_reducible exact emptied.lt t! t!
-      | with_reducible exact absurd t! no_header
-      | with_reducible exact tallied_start t! t! t!
-      | with_reducible exact at_code t! t!
-      | with_reducible exact code_lt t! t! t!
-      | with_reducible exact hist_lt t! t! t! t! t!
-      | with_reducible exact (code_count t!).1
-      | with_reducible exact (code_count t!).2
-      | with_reducible exact weighed_next t! t! t! t! t! t!
-      | with_reducible exact tallied_next t! t! t! t! (able.size t!) t! t! t! t! t!
-      | with_reducible exact able_set t! t!
+      | with_reducible exact others.weights a!
+      | with_reducible exact tallied.size a!
+      | with_reducible exact tallied.lt a! a!
+      | with_reducible exact emptied.lt a! a!
+      | with_reducible exact absurd a! no_header
+      | with_reducible exact tallied_start a! a! a!
+      | with_reducible exact at_code a! a!
+      | with_reducible exact code_lt a! a! a!
+      | with_reducible exact hist_lt a! a! a! a! a!
+      | with_reducible exact (code_count a!).1
+      | with_reducible exact (code_count a!).2
+      | with_reducible exact weighed_next a! a! a! a! a! a!
+      | with_reducible exact tallied_next a! a! a! a! (able.size a!) a! a! a! a! a!
+      | with_reducible exact able_set a! a!
       | with_reducible exact topped_start
-      | with_reducible exact topped_none t! t! t! t!
-      | with_reducible exact topped_more t! t! t! t! t!
-      | with_reducible exact topped_less t! t! t! t! t!
-      | with_reducible exact gathered_of t! t! t! t! t! t! t! t! t! t! t! t! t! t!
-      | with_reducible exact (size_le t!).1
-      | with_reducible exact (size_le t!).2
-      | with_reducible exact grow t!
-      | with_reducible exact grow_by t! t! t!
-      | with_reducible exact packed.grow t! t!
-      | with_reducible exact too_many t! t!
+      | with_reducible exact topped_none a! a! a! a!
+      | with_reducible exact topped_more a! a! a! a! a!
+      | with_reducible exact topped_less a! a! a! a! a!
+      | with_reducible exact gathered_of a! a! a! a! a! a! a! a! a! a! a! a! a! a!
+      | with_reducible exact (size_le a!).1
+      | with_reducible exact (size_le a!).2
+      | with_reducible exact grow a!
+      | with_reducible exact grow_by a! a! a!
+      | with_reducible exact packed.grow a! a!
+      | with_reducible exact too_many a! a!
       | exact own_error
-      | with_reducible exact headed_fse t! t! t! t! t! t! t! t! t! t! t! t! t!
-      | with_reducible exact at_weight t! _
-      | with_reducible exact packed_start t! t! t! t!
-      | with_reducible exact packed_next t! t! t! t! (able.some t!).2.2.2 t! t! t! t! t! t! t! t!
-      | with_reducible exact headed_raw t! t! t! t! (able.some t!).2.2.2 t! t! t! t! t!
-      | with_reducible exact (at_pair t! t! t!).1
-      | with_reducible exact (at_pair t! t! t!).2
-      | with_reducible exact (pair_count t! t!).1
-      | with_reducible exact (pair_count t! t!).2.1
-      | with_reducible exact (pair_count t! t!).2.2
+      | with_reducible exact headed_fse a! a! a! a! a! a! a! a! a! a! a! a! a!
+      | with_reducible exact at_weight a! _
+      | with_reducible exact packed_start a! a! a! a!
+      | with_reducible exact packed_next a! a! a! a! (able.some a!).2.2.2 a! a! a! a! a! a! a! a!
+      | with_reducible exact headed_raw a! a! a! a! (able.some a!).2.2.2 a! a! a! a! a!
+      | with_reducible exact (at_pair a! a! a!).1
+      | with_reducible exact (at_pair a! a! a!).2
+      | with_reducible exact (pair_count a! a!).1
+      | with_reducible exact (pair_count a! a!).2.1
+      | with_reducible exact (pair_count a! a!).2.2
       | decide
       | c_num
       | skip

@@ -62,9 +62,6 @@ theorem conv64_s (x : UInt64) : (conv x : Int64).toInt = if x.toNat < 2 ^ 63 the
   have := x.toNat_lt
   simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, Int64.toInt_ofInt]
   rw [Int.bmod_def, show ((Int64.size : Nat) : Int) = 2 ^ 64 from rfl]; split <;> split <;> omega
-theorem conv_i64 {x : Int64} (h : 0 ≤ x.toInt) : ((conv x : UInt64).toNat : Int) = x.toInt := by
-  have := x.toInt_lt
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt64.ofInt]; simp; omega
 section
 variable {b : bitReaderShifted} {t : Int64} {N o c s : Nat}
 /-- The numbers of `restoreFromAsm`. -/
@@ -97,7 +94,6 @@ end
 /-! `Decompress4X`. -/
 abbrev ins (br : Slice bitReaderShifted) (i : Nat) : List Nat := nb (br.data[i]!).«in»
 abbrev rds (br : Slice bitReaderShifted) (i : Nat) : Rd := rd br.data[i]!
-theorem bytes {s : Slice UInt8} : ∀ b ∈ nb s, b < 256 := nb_lt
 theorem every_int {n : Int64} (h0 : 0 ≤ n.toInt) (h : n.toInt < 2 ^ 48) : ((n + 3) / 4).toInt = every n.toInt.toNat := by
   have e : (n + 3).toInt = n.toInt + 3 := by rw [Int64.toInt_add, show Int64.toInt 3 = 3 from rfl, Int.bmod_eq_of_le] <;> omega
   rw [Int64.toInt_div, e, show Int64.toInt 4 = 4 from rfl, Int.tdiv_eq_ediv_of_nonneg (by omega), Int.bmod_eq_of_le (by omega) (by omega), every]; omega
@@ -162,7 +158,7 @@ theorem not_long {d : Decoder} (h : src.len < 10) : nothing4 d src dst := by
   rw [Int64.lt_iff_toInt_lt, this, show Int64.toInt 10 = 10 from rfl] at h
   intro out _ q
   have s := q.sizes.1; rw [nb_len] at s
-  have key : ∀ j, j < 4 → 0 < (part (nb src) j).length := fun j hj => (start_le ((part_within q.sizes.1 hj).lt bytes) (q.streams j hj).1).2
+  have key : ∀ j, j < 4 → 0 < (part (nb src) j).length := fun j hj => (start_le ((part_within q.sizes.1 hj).lt nb_lt) (q.streams j hj).1).2
   have k0 := key 0 (by decide); have k1 := key 1 (by decide); have k2 := key 2 (by decide); have k3 := key 3 (by decide)
   simp only [part, List.length_take, List.length_drop] at k0 k1 k2 k3
   have z : from4 (nb src) 0 = 6 := rfl
@@ -344,7 +340,7 @@ theorem mid_step {b : Option bitReaderShifted} (hv : valid d) (hP : codes d) (h 
   rw [Int64.lt_iff_toInt_lt, Slice.toInt_len, Slice.size_eq] at hi
   have n := next_int c (by omega)
   refine ⟨by omega, b1, by omega, e, f, ?_⟩
-  have m := (g.restore (r' := rds br') hv.1 hP bytes (by rw [nb_len]; omega) (show i.toInt.toNat < 4 by omega)).1
+  have m := (g.restore (r' := rds br') hv.1 hP nb_lt (by rw [nb_len]; omega) (show i.toInt.toNat < 4 by omega)).1
     (by show Back (nb (br.data[i.toInt.toNat]!).«in») (rd br.data[i.toInt.toNat]!) (rd br'.data[i.toInt.toNat]!); rw [own hr]; exact e2) (fun j hj => (others hr j hj).2)
   have same : ∀ j, ins br' j = ins br j := fun j => by
     by_cases z : j = i.toInt.toNat
@@ -356,7 +352,7 @@ theorem mid_gone {dst0 : Slice UInt8} (hv : valid d) (hP : codes d) (h : mid4 d 
     (hz : (dst.data.size : Int) = Int64.toInt dst0.len) (e2 : gone br.data[i.toInt.toNat]!) : nothing4 d src dst0 := by
   obtain ⟨a, b1, c, e, f, g⟩ := mid_def h
   rw [Int64.lt_iff_toInt_lt, Slice.toInt_len, Slice.size_eq] at hi
-  have m := (g.restore (r' := rds br) hv.1 hP bytes (by rw [nb_len]; omega) (show i.toInt.toNat < 4 by omega)).2 e2
+  have m := (g.restore (r' := rds br) hv.1 hP nb_lt (by rw [nb_len]; omega) (show i.toInt.toNat < 4 by omega)).2 e2
   rw [nb_len, same_size hz] at m; exact m
 
 theorem outer_def (h : outer4 d src br dst ev base remain decoded i) : (br.data.size : Int) = 4 ∧ ev.toInt = every dst.data.size ∧ 0 ≤ i.toInt ∧ i.toInt ≤ 4 ∧ 0 ≤ base.toInt ∧ remain.toInt = ev.toInt - base.toInt ∧

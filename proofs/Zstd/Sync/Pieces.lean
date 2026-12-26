@@ -1,3 +1,4 @@
+import Zstd.Sync.Contract
 import Zstd.Copy.Seq
 import Zstd.Dec.Reads
 import Zstd.Sync.Code

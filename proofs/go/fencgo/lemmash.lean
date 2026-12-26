@@ -437,61 +437,61 @@ theorem len_sub {b : Slice UInt8} {o : Int64} (h0 : 0 ≤ o.toInt) (h : o.toInt 
 open encgo in
 /-- What is known where paths meet: some symbol waits. -/
 macro "s_facts" : tactic => `(tactic| (
-  (try (have S := half_of t! t! t! t! t! t! t! t!; z_ands))
-  (try have S := enough.some t! t! t! t! t! t! t!)
-  (try (exfalso; first | exact no_total t! | exact poor t! t! t!))))
+  (try (have S := half_of a! a! a! a! a! a! a! a!; z_ands))
+  (try have S := enough.some a! a! a! a! a! a! a!)
+  (try (exfalso; first | exact no_total a! | exact poor a! a! a!))))
 open encgo in
 /-- The lemmas about the loops of `normalizeCount2`, each for the conditions of its form. -/
 macro "s_loops" : tactic => `(tactic| first
   | with_reducible contradiction
   | with_reducible exact uncounted.refl
-  | with_reducible exact uncounted.norm t! t!
-  | with_reducible exact count_size t! t!
-  | with_reducible exact len_small t! t!
-  | with_reducible exact up_low t! t!
-  | with_reducible exact up_high t! t!
-  | with_reducible exact up_less t! t!
-  | with_reducible exact at_norm t! t! t! t! t! t! t! t!
-  | with_reducible exact at_norm t! t! t! t! t! t! uncounted.refl t!
-  | with_reducible exact rare_start t! t!
-  | with_reducible exact rare_none t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact rare_low t! t! t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact rare_one t! t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact rare_wait t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact left_ne1 t! t! t!
-  | with_reducible exact left_ne2 t! t! t!
-  | with_reducible exact conv_ne t!
-  | with_reducible exact enough_start t! t! t! t!
-  | with_reducible exact enough_skip t! t! t!
-  | with_reducible exact enough_take t! t! t! t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact half_next t! t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact rest_start t! t! t! t!
-  | with_reducible exact skip_next t! t! t! t!
-  | with_reducible exact give_next t! t! t! t! t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact rest_end t! t! t! t! t! t! t! t! t! t!)
+  | with_reducible exact uncounted.norm a! a!
+  | with_reducible exact count_size a! a!
+  | with_reducible exact len_small a! a!
+  | with_reducible exact up_low a! a!
+  | with_reducible exact up_high a! a!
+  | with_reducible exact up_less a! a!
+  | with_reducible exact at_norm a! a! a! a! a! a! a! a!
+  | with_reducible exact at_norm a! a! a! a! a! a! uncounted.refl a!
+  | with_reducible exact rare_start a! a!
+  | with_reducible exact rare_none a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact rare_low a! a! a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact rare_one a! a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact rare_wait a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact left_ne1 a! a! a!
+  | with_reducible exact left_ne2 a! a! a!
+  | with_reducible exact conv_ne a!
+  | with_reducible exact enough_start a! a! a! a!
+  | with_reducible exact enough_skip a! a! a!
+  | with_reducible exact enough_take a! a! a! a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact half_next a! a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact rest_start a! a! a! a!
+  | with_reducible exact skip_next a! a! a! a!
+  | with_reducible exact give_next a! a! a! a! a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact rest_end a! a! a! a! a! a! a! a! a! a!)
 open encgo in
 /-- The share of the symbol that the loop of `normalizeCount` is at. -/
 macro "s_share" : tactic => `(tactic| (
-  have C := at_first t! t! t! t! t! t!
-  have S := share_nums t! t! t! (by rw [C.1]; exact count_le t! t! C.2.1)))
+  have C := at_first a! a! a! a! a! a!
+  have S := share_nums a! a! a! (by rw [C.1]; exact count_le a! a! C.2.1)))
 open encgo in
 /-- The lemmas about the loop of `normalizeCount`, each for the conditions of its form. -/
 macro "s_first" : tactic => `(tactic| first
-  | with_reducible exact remain_ne t! t!
-  | with_reducible exact first_start t!
-  | with_reducible exact first_none t! t! t! t! t! t! t! t! t!
-  | with_reducible exact first_low t! t! t! t! t! t! t! t! t! t! t! t!
-  | with_reducible exact (share_index t! t! t!).1
-  | with_reducible exact (share_index t! t! t!).2
-  | with_reducible exact (first_share t! t! t! t! t! t! t! t! t! t! t! t!).1 t!
-  | with_reducible exact (first_share t! t! t! t! t! t! t! t! t! t! t! t!).2 t!
-  | with_reducible exact (first_up t! t! t! t! t! t! t! t! t! t! t! t!).1 t!
-  | with_reducible exact (first_up t! t! t! t! t! t! t! t! t! t! t! t!).2 t!
-  | with_reducible exact (first_most t! t! t! t! t! t! t!).1
-  | with_reducible exact (first_most t! t! t! t! t! t! t!).2.1
-  | with_reducible exact first_end t! t! t! t! t! t! t! t! t!
-  | with_reducible exact tally.to t! t!
-  | with_reducible exact uncounted.trans t! t!)
+  | with_reducible exact remain_ne a! a!
+  | with_reducible exact first_start a!
+  | with_reducible exact first_none a! a! a! a! a! a! a! a! a!
+  | with_reducible exact first_low a! a! a! a! a! a! a! a! a! a! a! a!
+  | with_reducible exact (share_index a! a! a!).1
+  | with_reducible exact (share_index a! a! a!).2
+  | with_reducible exact (first_share a! a! a! a! a! a! a! a! a! a! a! a!).1 a!
+  | with_reducible exact (first_share a! a! a! a! a! a! a! a! a! a! a! a!).2 a!
+  | with_reducible exact (first_up a! a! a! a! a! a! a! a! a! a! a! a!).1 a!
+  | with_reducible exact (first_up a! a! a! a! a! a! a! a! a! a! a! a!).2 a!
+  | with_reducible exact (first_most a! a! a! a! a! a! a!).1
+  | with_reducible exact (first_most a! a! a! a! a! a! a!).2.1
+  | with_reducible exact first_end a! a! a! a! a! a! a! a! a!
+  | with_reducible exact tally.to a! a!
+  | with_reducible exact uncounted.trans a! a!)
 open encgo in
 macro "s_nums" : tactic => `(tactic| (
   z_get fencgo.tally ht

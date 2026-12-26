@@ -1,6 +1,6 @@
 import Zstd.Call
 import Zstd.Xxh.Blocks
-import Zstd.Xxh.Contract
+import Zstd.TCB.Xxh
 /-! `SumPre` and `BlocksPre` of `Xxh/Contract.lean` as the regions of the proof's machine, runs there, and what they leave as `SumPost` and `BlocksPost`. -/
 namespace Zstd.Xxh
 open Zstd.Asm

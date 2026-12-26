@@ -1,3 +1,4 @@
+import Zstd.Huff.Fn
 import Zstd.Huff1.Symbol
 /-! The loops around the groups of symbols, and the blocks before and after them. -/
 set_option linter.unusedSimpArgs false

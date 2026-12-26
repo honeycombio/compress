@@ -14,9 +14,6 @@ theorem two16 : (2 : Int16).toInt = 2 := rfl
 theorem next16 (h0 : -1 ≤ x.toInt) (h : x.toInt < 1000) : (x + 1).toInt = x.toInt + 1 := by rw [add16] <;> rw [one16] <;> omega
 theorem back16 (h0 : -1 ≤ x.toInt) (h : x.toInt < 1000) : (x - 1).toInt = x.toInt - 1 := by rw [sub16] <;> rw [one16] <;> omega
 theorem at16 (x : Int16) : (conv x : Int64).toInt.toNat = x.toInt.toNat := by rw [conv16i_i]
-theorem at16u (x : UInt16) : (conv x : Int64).toInt.toNat = x.toNat := by rw [conv16_i]; rfl
-theorem low16u (x : UInt16) : 0 ≤ (conv x : Int64).toInt := by rw [conv16_i]; exact Int.natCast_nonneg _
-theorem low16 (h : 0 ≤ x.toInt) : 0 ≤ (conv x : Int64).toInt := by rw [conv16i_i]; exact h
 /-! ### What a write does to all nodes -/
 theorem counted {j : Nat} (g : putCount (a.data[j]!) w c) (h : ∀ q : Nat, a1.data[q]! = if q = j then w else a.data[q]!) :
     (∀ q, sy a1 q = sy a q) ∧ (∀ q, pa a1 q = pa a q) ∧ ∀ q, cs a1 q = if q = j then c.toNat else cs a q := by
@@ -82,7 +79,7 @@ theorem ending_at (E : ending v k) (A : asked d) (K : emptied d v) : (conv k : I
 theorem ending_at' (E : ending { v with cTable := ct } k) (A : asked d) (K : emptied d { v with cTable := ct }) : (conv k : Int64).toInt < v.nodes.data.size := ending_at (v := { v with cTable := ct }) E A K
 theorem get32 (x : UInt64) : (conv x : UInt32) = 0 ↔ nCount x = 0 := by rw [← UInt32.toNat_inj, Zstd.Written.get_count]; rfl
 theorem ending_next (E : ending v k) (A : asked d) (K : emptied d v) (t : (conv (v.nodes.data[(conv k : Int64).toInt.toNat]!) : UInt32) = 0) : 1 ≤ k.toNat ∧ ending v (k - 1) := by
-  rw [get32, at16u] at t
+  rw [get32, at_u16] at t
   obtain ⟨g, E'⟩ := E.2.next (A.by K).2 t
   exact ⟨g, E.1, by rw [pred16 g]; exact E'⟩
 theorem ending_less (h : 1 ≤ k.toNat) : ((k - 1).toNat : Int).toNat < (k.toNat : Int).toNat := by rw [pred16 h]; omega
@@ -90,7 +87,7 @@ theorem ending_less (h : 1 ≤ k.toNat) : ((k - 1).toNat : Int).toNat < (k.toNat
 def used (d v : Scratch) (k : UInt16) : Prop :=
   asked d ∧ v.count = d.count ∧ v.symbolLen = d.symbolLen ∧ v.nodes.data.size = 512 ∧ Leaves (hist v.count) v.symbolLen.toNat k.toNat (sy v.nodes) ∧ ∀ x, x < v.symbolLen.toNat → cs v.nodes x = hist v.count (sy v.nodes x)
 theorem used_of (t : ¬ (conv (v.nodes.data[(conv k : Int64).toInt.toNat]!) : UInt32) = 0) (E : ending { v with cTable := ct } k) (K : emptied d { v with cTable := ct }) (A : asked d) : used d v k := by
-  rw [get32, at16u] at t
+  rw [get32, at_u16] at t
   exact ⟨A, K.1, K.2.1, E.1, E.2.done (A.by K).2 t, fun x hx => (E.2.1.own x hx).2⟩
 theorem used.nums (U : used d v k) : 1 ≤ k.toNat ∧ k.toNat < v.symbolLen.toNat ∧ v.symbolLen.toNat ≤ 256 := U.2.2.2.2.1.size
 theorem used.ints (U : used d v k) : (conv v.symbolLen : Int16).toInt = v.symbolLen.toNat ∧ (conv k : Int16).toInt = k.toNat ∧ (conv k - 1 : Int16).toInt = k.toNat - 1 ∧ (conv k - 2 : Int16).toInt = k.toNat - 2 ∧

@@ -7,14 +7,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace packgo
-macro "p_ptr" b:ident : tactic => `(tactic| (
-  z_dead
-  all_goals go_zeta
-  all_goals rcases $b:ident with _ | $b:ident
-  all_goals z_ptr
-  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip
-  all_goals try simp only [Go2Lean.natCast_eq_cast] at *))
-local macro "a!" : term => `((by with_reducible assumption))
 /-- A loop over a list, which counts to its end. -/
 macro "p_loop" : tactic => `(tactic| first
   | with_reducible assumption
@@ -35,7 +27,7 @@ go_spec highBit32.correct
 theorem Scratch.countSimple.correct : Scratch.countSimple.spec := by
   intro s src
   vcgen [Scratch.countSimple]
-  all_goals p_ptr s
+  all_goals w_ptr s
   z_all
     first
     | p_loop
@@ -62,7 +54,7 @@ go_spec cTable.estimateSize'.correct
 theorem Scratch.canUseTable.correct : Scratch.canUseTable.spec := by
   intro s c
   vcgen [Scratch.canUseTable]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first | p_loop | skip
   all_goals simp only [Int64.lt_iff_toInt_lt, len_int, conv16_i] at *
   all_goals omega
@@ -70,7 +62,7 @@ go_spec Scratch.canUseTable.correct
 theorem Scratch.minTableLog.correct : Scratch.minTableLog.spec := by
   intro s src
   vcgen [Scratch.minTableLog]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first | p_loop | skip
   · exact fun q => src_some a! (Int.ofNat_inj.1 q)
   · exact fun q => syms_some a! (Int.ofNat_inj.1 q)
@@ -80,7 +72,7 @@ go_spec Scratch.minTableLog.correct
 theorem Scratch.optimalTableLog.correct : Scratch.optimalTableLog.spec := by
   intro s src
   vcgen [Scratch.optimalTableLog]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first | p_loop | skip
   · exact fun q => src1_some a! (Int.ofNat_inj.1 q)
   all_goals have n := two.nums a!
@@ -91,7 +83,7 @@ go_spec Scratch.optimalTableLog.correct
 theorem Scratch.optimalDepth.correct : Scratch.optimalDepth.spec := by
   intro s src
   vcgen [Scratch.optimalDepth]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first | p_loop | skip
   · exact congrArg Int.ofNat (c_len.symm.trans (two.tally256 a!))
   · exact Int.ofNat_le.2 (two.nums a!).2.2.2.2.1
@@ -121,7 +113,7 @@ go_spec Scratch.optimalDepth.correct
 theorem Scratch.buildCTable.correct : Scratch.buildCTable.spec := by
   intro s src
   vcgen [Scratch.buildCTable]
-  all_goals p_ptr s
+  all_goals w_ptr s
   all_goals first | p_loop | skip
   all_goals have g : limited _ _ := a!
   all_goals first

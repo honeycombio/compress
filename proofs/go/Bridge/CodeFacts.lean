@@ -1,4 +1,4 @@
-import Bridge.CodeSpec
+import TCB.Code
 import Zstd.Fse.Table
 /-! Why the table that `buildCTable` makes is one for the decoding table of RFC 8878. -/
 namespace Zstd.Fse

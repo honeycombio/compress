@@ -5,7 +5,6 @@ set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 /-! `decompress`, the loops: `fsego/lemmasd.lean` says what they keep. -/
 namespace fsego
-local macro "a!" : term => `((by with_reducible assumption))
 attribute [local irreducible] reads can got filled stepped starts empty valid table turned turning decoded nothing same
 set_option Elab.async false
 set_option maxRecDepth 8000 in

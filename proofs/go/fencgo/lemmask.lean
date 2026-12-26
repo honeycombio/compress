@@ -11,12 +11,9 @@ theorem fits.nums (h : fits c l n) : 1 ≤ l.toNat ∧ l.toNat ≤ 11 ∧ 2 ≤ 
   obtain ⟨a, b, c, d, e, -⟩ := h
   have : (n - 1).toNat = n.toNat - 1 := UInt16.toNat_sub_of_le _ _ (UInt16.le_iff_toNat_le.2 (by show 1 ≤ _; omega))
   exact ⟨a, b, c, d, e, by rw [conv16_8, this]; omega⟩
-theorem conv8_16 (x : UInt8) : (conv x : UInt16).toNat = x.toNat := by
-  have := x.toNat_lt; show (UInt16.ofInt (x.toNat : Int)).toNat = _; simp [UInt16.ofInt]; omega
 theorem next8 (h : i < j) : (i + 1).toNat = i.toNat + 1 := by
   rw [UInt8.lt_iff_toNat_lt] at h; have := j.toNat_lt; rw [UInt8.toNat_add]; show (_ + 1) % 256 = _; omega
 theorem even {k : Nat} : (k : Int).tmod 2 = 0 ↔ k % 2 = 0 := by rw [Int.tmod_eq_emod_of_nonneg (by omega)]; omega
-theorem at8 (x : UInt8) : (conv x : Int64).toInt.toNat = x.toNat := byte_i x
 /-! ### The functions that write back a copy -/
 theorem finished_of {m : UInt8} {x : Int64} : finished f { f with maxCount := x, symbolLen := conv m + 1, clearCount := decide ¬x = 0 } m x := by
   refine ⟨rfl, rfl, rfl, ?_⟩
@@ -65,8 +62,6 @@ theorem emptied.lt (h : emptied hist k) (lt : k < 16) : k.toInt < (hist.data.siz
   have := h.1; rw [Int64.lt_iff_toInt_lt] at lt; have lt : k.toInt < 16 := lt; omega
 theorem tallied.lt (h : tallied hist w i) (lt : k < 16) : k.toInt < (hist.data.size : Int) := by
   have := h.1; rw [Int64.lt_iff_toInt_lt] at lt; have lt : k.toInt < 16 := lt; omega
-theorem byte0 (x : UInt8) : 0 ≤ (conv x : Int64).toInt := by rw [conv8_i]; omega
-theorem word0 (x : UInt16) : 0 ≤ (conv x : Int64).toInt := by rw [conv16_i]; omega
 theorem at_weight (h : able d) (x : UInt8) : (conv x : Int64).toInt < (d.huffWeight.data.size : Int) := by have := x.toNat_lt; have := h.1; rw [conv8_i]; omega
 theorem at_code (h : fits c l n) (lt : j < top(n)) : (conv j : Int64).toInt < (c.data.size : Int) := by
   have := h.nums; rw [UInt8.lt_iff_toNat_lt] at lt; rw [conv8_i]; omega
@@ -115,7 +110,7 @@ theorem converts_next (h : fits c l n) (g : converts b l i) (h1 : 1 ≤ (i.toNat
   obtain ⟨l1, l2, -⟩ := h.nums
   have hl : (l + 1).toNat = l.toNat + 1 := by rw [UInt8.toNat_add]; show (_ + 1) % 256 = _; omega
   refine ⟨hs.trans g.1, fun k hk => ?_⟩
-  rw [next8 lt] at hk; rw [e, at8]
+  rw [next8 lt] at hk; rw [e, at_u8]
   have le := UInt8.lt_iff_toNat_lt.1 lt
   by_cases x : k = i.toNat
   · rw [ite_eq_left x, UInt8.toNat_sub_of_le _ _ (UInt8.le_iff_toNat_le.2 (by omega)), hl, x]; unfold weight; rw [ite_eq_right (by omega)]
@@ -127,14 +122,14 @@ theorem value_of (h : fits c l n) (g : converts b l i) (en : ¬ i < l + 1) {k : 
   have hl : (l + 1).toNat = l.toNat + 1 := by rw [UInt8.toNat_add]; show (_ + 1) % 256 = _; omega
   have y := h.2.2.2.2.2 k hk
   rw [UInt8.lt_iff_toNat_lt, hl] at en
-  rw [UInt8.toNat_and, at8, g.2 _ (by omega), show (15 : UInt8).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  rw [UInt8.toNat_and, at_u8, g.2 _ (by omega), show (15 : UInt8).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   have := weight_le (x := (c.data[k]!).nBits.toNat) l2; omega
 theorem code_lt (h : fits c l n) (g : converts b l i) (lt : j < top(n)) : (conv (c.data[(conv j : Int64).toInt.toNat]!).nBits : Int64).toInt < (b.data.size : Int) := by
   obtain ⟨l1, l2, _, _, _, t⟩ := h.nums
   rw [UInt8.lt_iff_toNat_lt] at lt
   have y := h.2.2.2.2.2 j.toNat (by omega)
   have := g.1
-  rw [conv8_i, at8]; omega
+  rw [conv8_i, at_u8]; omega
 /-! ### The weights and their histogram -/
 theorem emptied_start (h : (hist.data.size : Int) = 256) : emptied hist 0 := ⟨by omega, fun k hk => absurd hk (Nat.not_lt_zero k)⟩
 theorem emptied_next (h : emptied hist k) (lt : k < 16) (h0 : 0 ≤ k.toInt) (hs : h'.data.size = hist.data.size) (e : ∀ j : Nat, h'.data[j]! = if j = k.toInt.toNat then 0 else hist.data[j]!) : emptied h' (k + 1) := by
@@ -167,7 +162,7 @@ theorem hist_lt (t : tallied hist w j) : (conv (b.data[(conv (c.data[(conv j : I
   obtain ⟨l1, l2, _, _, _, tp⟩ := h.nums
   rw [UInt8.lt_iff_toNat_lt] at lt
   have vl := value_of (k := j.toNat) h cv en (by omega)
-  rw [conv8_i, at8 j, vl, t.1]
+  rw [conv8_i, at_u8 j, vl, t.1]
   have := weight_le (x := (c.data[j.toNat]!).nBits.toNat) l2; omega
 include ew
 theorem weighed_next (o : weighed c l w j) : weighed c l w' (j + 1) := by
@@ -175,7 +170,7 @@ theorem weighed_next (o : weighed c l w j) : weighed c l w' (j + 1) := by
   intro k hk
   rw [next8 lt] at hk
   rw [UInt8.lt_iff_toNat_lt] at lt
-  rw [ew, at8]; split
+  rw [ew, at_u8]; split
   · rename_i x; subst x; exact value_of h cv en (by omega)
   · exact o k (by omega)
 include hw sz
@@ -187,12 +182,12 @@ theorem tallied_next (t : tallied hist w j) (hs : h'.data.size = hist.data.size)
   rw [UInt8.lt_iff_toNat_lt] at lt
   have vl := value_of (k := j.toNat) h cv en (by omega)
   have x := ew j.toNat
-  rw [at8 j] at x eh; rw [ite_eq_left rfl] at x
+  rw [at_u8 j] at x eh; rw [ite_eq_left rfl] at x
   rw [← x] at eh vl
-  rw [at8] at eh
+  rw [at_u8] at eh
   have hj : (w'.data[j.toNat]!).toNat < 16 := by have := weight_le (x := (c.data[j.toNat]!).nBits.toNat) l2; omega
   refine ⟨hs.trans t.1, fun k hk => ?_⟩
-  rw [nx, take_next (by omega), take_same hw fun k hk => by rw [ew, at8, ite_eq_right (by omega)], List.count_append, List.count_singleton, eh]
+  rw [nx, take_next (by omega), take_same hw fun k hk => by rw [ew, at_u8, ite_eq_right (by omega)], List.count_append, List.count_singleton, eh]
   have cnt : (hist.data[k]!).toNat = ((nats w).take j.toNat).count k := t.2 k hk
   by_cases y : k = (w'.data[j.toNat]!).toNat
   · rw [ite_eq_left y, ← y, UInt32.toNat_add, cnt]
@@ -309,7 +304,7 @@ theorem back {x : Option Scratch} (u : restored { d with fse := x } e a) (s : st
   obtain ⟨a, b, c, r⟩ := u
   refine ⟨a, fun k => ?_, c, r⟩
   rw [b]; split
-  · exact s k t!
+  · exact s k a!
   · rfl
 theorem back_able {x : Option Scratch} (u : restored { d with fse := x } e a) (s : starts d.huffWeight a) (h : able d) (hx : ¬ x = none) (h1 : ((x.getD default).count.data.size : Int) = 256) (h2 : ((x.getD default).norm.data.size : Int) = 256) : able e := by
   obtain ⟨a, -, c, -⟩ := back u s
@@ -393,7 +388,7 @@ theorem same_front : (nats w').take top(n).toNat = (nats w).take i.toNat := by
   have hi := at_top h en le
   obtain ⟨_, _, n1, n2, _, tn⟩ := h.nums
   rw [show i.toNat = top(n).toNat by omega]
-  exact take_same hw fun k hk => by rw [ew, at8, ite_eq_right (by omega)]
+  exact take_same hw fun k hk => by rw [ew, at_u8, ite_eq_right (by omega)]
 theorem packed_next {x : UInt16} {op' : Slice UInt8} (p : packed dst op w' top(n) x) (ev : ((x.toNat : Int)).tmod 2 = 0) (lt : x < (conv top(n) : UInt16)) (h1 : op'.data.size = op.data.size + 1)
     (e1 : ∀ k : Nat, op'.data[k]! = if k = op.data.size then w'.data[(conv x : Int64).toInt.toNat]! <<< 4 ||| w'.data[(conv (x + 1) : Int64).toInt.toNat]! else op.data[k]!) : packed dst op' w' top(n) (x + 2) := by
   have hi := at_top h en le
@@ -409,7 +404,7 @@ theorem packed_next {x : UInt16} {op' : Slice UInt8} (p : packed dst op w' top(n
   have len : ((nats w').take top(n).toNat).length = top(n).toNat := by simp; omega
   have get (k : Nat) (hk : k ≤ top(n).toNat) : (w'.data[k]!).toNat = ((nats w').take top(n).toNat).getD k 0 := by
     by_cases y : k = top(n).toNat
-    · rw [ew, at8, ite_eq_left y, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
+    · rw [ew, at_u8, ite_eq_left y, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
     · rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt (by omega), ← List.getD_eq_getElem?_getD, nats_get (by omega)]
   have le11 (k : Nat) (hk : k ≤ top(n).toNat) : (w'.data[k]!).toNat ≤ 11 := by
     rw [get k hk]

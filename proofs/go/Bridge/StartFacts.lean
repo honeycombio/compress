@@ -1,6 +1,6 @@
-import Bridge.StartSpec
+import TCB.Start
 import Bridge.DecFacts
-/-! Facts about `Bridge/StartSpec.lean`: the 64 bits that `value` has, and the first states. -/
+/-! Facts about `TCB/Start.lean`: the 64 bits that `value` has, and the first states. -/
 namespace Zstd.Dec
 open Zstd.Seq
 /-- Shift in `k` more bits from below. -/
@@ -78,6 +78,11 @@ theorem good_of {g : In} {max : Nat} (hv : g.value = Huff.stream g.inn / 2 ^ (8 
   max := ⟨hm, by have := (ht .ll).most; have := (ht .off).most; have := (ht .ml).most; simp at *; omega⟩
   prev := hp
 
+/-- The bytes `inn` as the bitstream of `n` sequences, for `lits` literals. -/
+def sequences (T : Part → Nat → Cell) (log : Part → Nat) (prev : Prev) (inn : List Nat) (n lits : Nat) : Option (List Seq × State) :=
+  if inn.getLastD 0 = 0 then none else do
+    let (s, p) ← begin' T (Huff.stream inn) log (Huff.start inn)
+    all T (Huff.stream inn) n ⟨p, s, prev, lits⟩
 /-- From the bytes of the stream to what `decode` decodes: `bitReader.init` finds the start, and `initialize` the states. -/
 theorem In.Begun.sequences {g : In} (h : g.Begun (Huff.start g.inn)) (h0 : g.inn.getLastD 0 ≠ 0) (n lits : Nat) :
     g.decoded n lits = Dec.sequences g.table g.log g.prev g.inn n lits := by

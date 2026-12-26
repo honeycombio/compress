@@ -3,7 +3,6 @@ import Bridge.Split
 /-! What `vcgen +jp` knows behind the two `if`s and the `switch` of fse's `compress`, in one line each. -/
 open Go2Lean Bridge Zstd.Written
 namespace fencgo
-local macro "a!" : term => `((by with_reducible assumption))
 set_option hygiene false in
 local notation "sym(" d ", " i ")" => (Scratch.ct d).symbolTT.data[(conv src.data[Int.toNat (Int64.toInt i)]! : Int64).toInt.toNat]!
 variable {s : Scratch} {src : Slice UInt8} {r x3 y3 : Option bitWriter} {x2 x1 y2 y1 : cState} {x y : Int64}

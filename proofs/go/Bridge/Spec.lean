@@ -1,18 +1,6 @@
-import Zstd.Spec.Fse
-/-! What Go must give each assembly function, and what it gets back, in Go's terms: its slices and arrays are lists and its integers
-numbers, with no memory or addresses. `Call.lean` proves that this follows from the contracts, given only where the arguments are and
-that Go's objects are apart: `At`. -/
+import TCB.Fse
+/-! What `buildDtable_asm` asks for and promises, in Go's terms. -/
 namespace Zstd.Fse
-/-- The fields of a `fseDecoder`. -/
-structure Vars where
-  dt : List Nat
-  symbolLen : Nat
-  log : Nat
-  maxBits : Nat
-  stateTable : List Nat
-  norm : List Int
-  preDefined : Nat
-def Vars.probs (g : Vars) : List Int := g.norm.take g.symbolLen
 /-- What `buildDtable_asm(s, ctx)` asks for. `ext` is the array that `ctx.ext` points into. -/
 structure Vars.Ok (g : Vars) (ext : List Nat) : Prop where
   valid : Valid g.log g.probs

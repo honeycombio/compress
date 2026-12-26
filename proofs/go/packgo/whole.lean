@@ -6,7 +6,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace packgo
-local macro "a!" : term => `((by with_reducible assumption))
 macro "p_state" : tactic => `(tactic| (
   z_dead
   all_goals go_zeta

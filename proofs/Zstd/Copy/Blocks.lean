@@ -1,5 +1,5 @@
 import Zstd.Machine
-import Zstd.Copy.Fn
+import Zstd.TCB.Variants
 /-! The code that copies the bytes of sequences, which `executeSimple` and `decodeSync` share. The two, and the kinds of processor, keep things in
 different registers. That these blocks are the ones of a function is for its own proof to say. -/
 namespace Zstd.Copy

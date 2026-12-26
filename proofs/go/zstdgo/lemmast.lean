@@ -237,7 +237,6 @@ theorem no_less {i : UInt8} {t : Slice baseOffset} {j : Int64} (h : means i t) (
   rw [← k _ (by omega), ← k _ (by omega)] at m
   rw [UInt8.lt_iff_toNat_lt]; omega
 /-! The predefined tables. -/
-theorem same_size {α : Type} {n : Nat} {a : α} {h : (List.replicate n a).length < 2 ^ 63} : (Slice.ofList (List.replicate n a) h).data.size = n := by simp [Slice.ofList]
 /-- What `copy` leaves in `norm`. -/
 theorem norm_of {z b c : Slice Int16} {l : List Int16} (hz : z.data.size = 256) (hb : b.data.size = z.data.size) (h : ∀ k : Nat, k < z.data.size → b.data[k]! = if k < c.data.size then c.data[k]! else z.data[k]!)
     (hc : c.data.toList = l) (hl : l.length ≤ 256) : b.data.toList.take l.length = l := by

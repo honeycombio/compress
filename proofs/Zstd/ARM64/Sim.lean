@@ -945,8 +945,6 @@ def absSt (v : State) (rt : Nat) (sl : Nat → Nat) : St where
   m8 := flat v.mem
   m9 := flat v.mem
   rt := rt
-/-- What Go needs of the registers when a function returns: the stack pointer, `g`, the frame pointer and the return address are as they were. -/
-def Kept (v t : State) : Prop := t.sp = v.sp ∧ t.gpr .x28 = v.gpr .x28 ∧ t.gpr .x29 = v.gpr .x29 ∧ t.gpr .x30 = v.gpr .x30
 /-- **A run of the proof's machine is one of Verified Garbage's**, that starts with the arguments and the regions of `W` in memory. -/
 theorem run_vg {Lab : Type} {code : Lab → List (Ln Lab)} (all : Whole (multi L) ctrans code) {l : Lab} {Q : St → Prop} {v : State}
     (hP : v.sp.toNat + L.sp = P) (X : Fixed W L P v.rd v.wr)

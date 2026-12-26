@@ -1,5 +1,5 @@
-import Bridge.CodeSpec
-import Bridge.EncSpec
+import TCB.Code
+import TCB.Enc
 /-! From what `buildCTable` promises to `In.Fits`, which the proof of the loop of `encode` assumes. -/
 namespace Zstd.Enc
 /-- Tables as `buildCTable` makes them are good for sequences whose codes all have a cell, if the extra bits are not too many, from any states of the tables. -/

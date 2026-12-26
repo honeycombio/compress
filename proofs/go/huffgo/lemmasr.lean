@@ -16,12 +16,6 @@ theorem i14 : Int64.toInt 14 = 14 := rfl
 theorem i15 : Int64.toInt 15 = 15 := rfl
 theorem i2048 : Int64.toInt 2048 = 2048 := rfl
 theorem conv32_i' {x : UInt32} : (conv x : Int64).toInt = x.toNat := conv32_i x
-theorem conv8_16 (x : UInt8) : (conv x : UInt16).toNat = x.toNat := by
-  have := x.toNat_lt; simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt16.ofInt]; omega
-theorem convi_16 {x : Int64} (h0 : 0 ≤ x.toInt) (h : x.toInt < 65536) : (conv x : UInt16).toNat = x.toInt.toNat := by
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt16.ofInt]
-  generalize x.toInt = z at *
-  simp; omega
 theorem shl1 {n : UInt32} (h : n.toNat < 32) : (if n.toNat < 32 then (1 : UInt32) <<< UInt32.ofNat n.toNat else 0).toNat = 2 ^ n.toNat := by
   rw [ite_eq_left h, UInt32.toNat_shiftLeft, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (a := n.toNat) (by omega), Nat.mod_eq_of_lt h, Nat.shiftLeft_eq, show (1 : UInt32).toNat = 1 from rfl, Nat.one_mul, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) h)]
 theorem or4 {a b c d : UInt32} (h : (a ||| b ||| c ||| d) = 0) : a.toNat = 0 ∧ b.toNat = 0 ∧ c.toNat = 0 ∧ d.toNat = 0 := by

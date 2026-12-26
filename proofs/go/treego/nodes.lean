@@ -95,7 +95,7 @@ theorem nodeElt.setParent'.correct : nodeElt.setParent'.spec := by
   all_goals first
     | with_reducible assumption
     | exact Option.some_ne_none _
-    | (have h := conv_pos t!; have a := Zstd.Written.set_parent ‹UInt64› (conv p : UInt16); exact ⟨a.1, by rw [a.2.1]; exact h, a.2.2⟩)
+    | (have h := conv_pos a!; have a := Zstd.Written.set_parent ‹UInt64› (conv p : UInt16); exact ⟨a.1, by rw [a.2.1]; exact h, a.2.2⟩)
     | trace_state
 go_spec nodeElt.setParent'.correct
 theorem nodeElt.setNbBits'.correct : nodeElt.setNbBits'.spec := by
@@ -141,7 +141,7 @@ theorem «at».correct : «at».spec := by
   all_goals z_dead
   all_goals go_zeta
   all_goals z_ptr
-  all_goals first | with_reducible assumption | exact Option.some_ne_none _ | exact peeks_low t! t! | exact peeks_at t! t! | c_num | trace_state
+  all_goals first | with_reducible assumption | exact Option.some_ne_none _ | exact peeks_low a! a! | exact peeks_at a! a! | c_num | trace_state
 go_spec «at».correct
 theorem highBit32.correct : highBit32.spec := by
   intro v
@@ -150,10 +150,10 @@ theorem highBit32.correct : highBit32.spec := by
   all_goals go_zeta
   all_goals z_ptr
   all_goals first
-    | with_reducible exact log_0 t! t!
-    | with_reducible exact log_8 t! t!
-    | with_reducible exact log_16 t! t!
-    | with_reducible exact log_24 t!
+    | with_reducible exact log_0 a! a!
+    | with_reducible exact log_8 a! a!
+    | with_reducible exact log_16 a! a!
+    | with_reducible exact log_24 a!
     | (rw [conv8_i]; with_reducible exact Int.natCast_nonneg _)
     | (refine Int.lt_of_lt_of_le (byte_lt _) ?_; rw [Go2Lean.Bits.len8tab.size_eq]; decide)
     | trace_state

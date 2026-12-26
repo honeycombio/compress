@@ -3,47 +3,12 @@ import Zstd.AMD64.Enc
 import Zstd.ARM64.Enc
 import Zstd.Enc.Test
 import encgo.lemmas
+import TCB.Call.Enc
 /-! The contract that go2lean trusts for `encodeSeqsChunk` is what the functions `encodeSeqs_…` do, on both processors. Not proved: `At`, that `encodeSeqsChunk` sets the fields of
 the context as it should, and that Go's objects are apart. -/
 open Go2Lean Bridge Zstd Zstd.Asm Zstd.Enc
 open VG (Mem Addr Region InRegions)
 namespace encgo
-/-- The slices that the loop only reads. -/
-structure Given where
-  seqs : Slice seq
-  tt : Part → Slice symbolTransform
-  tb : Part → Slice UInt16
-/-- Where the assembly finds what Go gives it. -/
-structure Where where
-  (ctx out seqs : Addr)
-  (tt tb : Part → Addr)
-/-- The number and the code of a sequence's part. -/
-def num (q : seq) : Part → BitVec 32 | .off => q.offset.toBitVec | .ml => q.matchLen.toBitVec | .ll => q.litLen.toBitVec
-def code (q : seq) : Part → BitVec 8 | .off => q.ofCode.toBitVec | .ml => q.mlCode.toBitVec | .ll => q.llCode.toBitVec
-/-- They are in memory, and so is the output. -/
-structure Holds (w : Where) (m : Mem) (g : Given) (out : Slice UInt8) : Prop where
-  seqs : ∀ i, i < g.seqs.data.size → ∀ p : Part, m.readW (w.seqs + BitVec.ofNat 64 (16 * i + (8 - 4 * p.n))) 32 = num g.seqs.data[i]! p ∧ m (w.seqs + BitVec.ofNat 64 (16 * i + (14 - p.n))) = code g.seqs.data[i]! p
-  tt : ∀ p c, c < (g.tt p).data.size → m.readW (w.tt p + BitVec.ofNat 64 (c * 8)) 32 = ((g.tt p).data[c]!).deltaNbBits.toBitVec ∧
-    m.readW (w.tt p + BitVec.ofNat 64 (c * 8 + 4)) 16 = ((g.tt p).data[c]!).deltaFindState.toBitVec ∧ m (w.tt p + BitVec.ofNat 64 (c * 8 + 6)) = ((g.tt p).data[c]!).outBits.toBitVec
-  tb : ∀ p i, i < (g.tb p).data.size → m.readW (w.tb p + BitVec.ofNat 64 (i * 2)) 16 = ((g.tb p).data[i]!).toBitVec
-  out : bn m w.out out.data.size = nb out
-/-- What the assembly's contract calls these, for the sequences behind number `stop` up to number `last`. -/
-def given (w : Where) (g : Given) (stop last : Int64) (cap : Nat) (b : bitState) : Enc.Given :=
-  ⟨w.ctx, w.out, w.seqs + BitVec.ofNat 64 (16 * (stop.toInt + 1).toNat), w.tt, w.tb, (last.toInt - stop.toInt).toNat, b.pos.toInt.toNat, cap, b.nb.toNat, fun p => (g.tb p).data.size⟩
-/-- What `encodeSeqsChunk` puts in the context for the assembly, whose argument is at `P`, and that Go's objects are apart. `places` has only the sequences to write, and `whole`
-says it of all. -/
-structure At (v : Huff.V) (P : Addr) (m : Mem) (w : Where) (g : Given) (stop last : Int64) (cap : Nat) (b : bitState) (s : Part → UInt16) : Prop where
-  arg : m.readW P 64 = w.ctx
-  seqs : m.readW w.ctx 64 = w.seqs + BitVec.ofNat 64 (16 * last.toInt.toNat)
-  count : (m.readW (w.ctx + 8) 64).toNat = (last.toInt - stop.toInt).toNat
-  out : m.readW (w.ctx + 16) 64 = w.out
-  wait : (m.readW (w.ctx + 40) 64).toNat = b.pos.toInt.toNat ∧ (m.readW (w.ctx + 48) 64).toNat = b.c.toNat ∧ (m.readW (w.ctx + 56) 64).toNat = b.nb.toNat
-  tt : ∀ p : Part, m.readW (w.ctx + BitVec.ofNat 64 (64 + 8 * p.n)) 64 = w.tt p
-  tb : ∀ p : Part, m.readW (w.ctx + BitVec.ofNat 64 (88 + 8 * p.n)) 64 = w.tb p
-  states : ∀ p : Part, m.readW (w.ctx + BitVec.ofNat 64 (112 + 2 * p.n)) 16 = (s p).toBitVec
-  places : Places ((given w g stop last cap b).rd P) ((given w g stop last cap b).wr v P)
-  whole : w.seqs.toNat + 16 * g.seqs.data.size < 2 ^ 48 ∧ ∀ r ∈ (given w g stop last cap b).wr v P, r.Disjoint ⟨w.seqs, 16 * g.seqs.data.size⟩
-
 /-- What the contracts call these. -/
 abbrev inp (g : Given) : In := ⟨fun | .off => (g.tt .off).data.toList.map (·.deltaNbBits.toNat) | .ml => (g.tt .ml).data.toList.map (·.deltaNbBits.toNat) | .ll => (g.tt .ll).data.toList.map (·.deltaNbBits.toNat),
   fun | .off => (g.tt .off).data.toList.map (·.deltaFindState.toInt) | .ml => (g.tt .ml).data.toList.map (·.deltaFindState.toInt) | .ll => (g.tt .ll).data.toList.map (·.deltaFindState.toInt),
@@ -152,9 +117,6 @@ theorem seqs_eq {cap : Nat} (e : At v P m w g stop last cap b s) (h : Holds w m 
   · obtain ⟨⟨-, -, -, k, -⟩, a1, a2, a3⟩ := o2 p x j a c
     exact ⟨k, a1, a2, a3⟩
 
-/-- The bits that wait and the states that are in memory. -/
-def waits (w : Where) (m : Mem) : bitState := { c := ⟨m.readW (w.ctx + 48) 64⟩, nb := ⟨m.readW (w.ctx + 56) 64⟩, pos := int m (w.ctx + 40) }
-def states (w : Where) (m : Mem) (p : Part) : UInt16 := ⟨m.readW (w.ctx + BitVec.ofNat 64 (112 + 2 * p.n)) 16⟩
 /-- What a function leaves in memory is what the contract says. -/
 theorem wrote_of (e : At v P m w g stop last out.data.size b s) (h : Holds w m g out) (h1 : -1 ≤ stop.toInt) (h2 : last.toInt < g.seqs.data.size)
     (h256 : ∀ p, (g.tt p).data.size = 256) (f : fitsP g stop last s) (r : Enc.Post (given w g stop last out.data.size b) v P m m') :

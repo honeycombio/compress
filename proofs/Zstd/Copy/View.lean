@@ -1,5 +1,5 @@
 import Zstd.Tac
-import Zstd.Spec.Exec
+import Zstd.TCB.Exec
 /-! Copies in memory, and what they are in the output that the format defines. -/
 namespace Zstd.Copy
 open Zstd.Asm Zstd.Seq

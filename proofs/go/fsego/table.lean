@@ -5,7 +5,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace fsego
-local macro "a!" : term => `((by with_reducible assumption))
 macro "c_num" : tactic => `(tactic| (
   simp only [Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, UInt32.lt_iff_toNat_lt, UInt32.le_iff_toNat_le, len_int, conv8_i, conv16_i, conv32_i, Int64.reduceToInt, UInt32.reduceToNat, UInt32.toNat_ofNat, Nat.reduceMod, Nat.reducePow, shr32,
     Go2Lean.natCast_eq_cast] at *
@@ -72,7 +71,7 @@ theorem Scratch.buildDtable.correct : Scratch.buildDtable.spec := by
       | with_reducible exact kept_zero a!
       | with_reducible exact shift_pos a!
       | with_reducible exact ts_le a!
-      | with_reducible exact byte_pos _
+      | with_reducible exact pos_u8 _
       | with_reducible exact word_pos _
       | with_reducible exact lows_start a! a!
       | with_reducible exact counts_start a!

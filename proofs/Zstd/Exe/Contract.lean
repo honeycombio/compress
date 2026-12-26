@@ -1,24 +1,11 @@
-import Zstd.Copy.Fn
-import Zstd.Spec.Call
-import Zstd.Spec.Exec
-/-! What the functions `sequenceDecs_executeSimple_…(ctx *executeAsmContext) bool` are given and what they promise, the same for all four. **Trusted**:
-the theorems, `Zstd.AMD64.execute_vg` and `Zstd.ARM64.execute_vg`, say that `Pre` leads to `Post`. -/
+import Zstd.TCB.Memory
+import Zstd.TCB.Exec
+/-! What the functions `sequenceDecs_executeSimple_…(ctx *executeAsmContext) bool` are given and what they promise, the same for all four. The
+theorems, `Zstd.AMD64.execute_vg` and `Zstd.ARM64.execute_vg`, say that `Pre` leads to `Post`. -/
 namespace Zstd.Exe
 open VG Zstd.Seq Zstd.Copy
 
-/-- The argument, the `cnt` sequences, the output, the `hlen` bytes that come before it, and the `llen` literals. Of the output, `pos` bytes are there. It
-has `room` bytes in all. -/
-structure Given where
-  (ctx seqs out his lit : Addr)
-  (cnt pos room hlen llen : Nat)
 variable (g : Given)
-
-/-- What a function may read, with its argument at `P`. -/
-def Given.rd (z : Slack) (P : Addr) : List Region := [⟨P, 8⟩, ⟨g.seqs, 24 * g.cnt⟩, ⟨g.his, g.hlen⟩, ⟨g.lit, g.llen + z.n⟩]
-/-- The amd64 functions keep four values in their stack frame. -/
-def frame : Asm.Arch → Nat × Nat | .amd64 => (48, 4) | .arm64 => (56, 0)
-/-- What it may write, and read. The result is one byte. -/
-def Given.wr (v : Asm.Arch) (P : Addr) : List Region := [⟨g.ctx, 136⟩, ⟨g.out, g.room⟩] ++ (stack (frame v) P ++ [⟨P + 8, 1⟩])
 
 /-- The sequences in memory. -/
 def Given.seq (mem : Mem) (i : Nat) : Seq := ⟨num mem g.seqs (24 * i), num mem g.seqs (24 * i + 8), num mem g.seqs (24 * i + 16)⟩

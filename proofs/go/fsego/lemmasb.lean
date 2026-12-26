@@ -39,7 +39,6 @@ theorem got_none (h : reads b) (k : can b n) (z : n = 0 ∨ 64 ≤ b.bitsRead) :
     rw [p, value_short (Nat.zero_le _), Nat.pow_zero, Nat.mod_one, Nat.zero_mul]
 /-- `fillFast`, and the first half of `fill`. -/
 theorem filled_self (h : reads b) (q : b.bitsRead < 32) : filled b b := ⟨rfl, h, rfl, .inr (by have := lt32 q; omega), by omega, .inl ⟨rfl, lt32 q⟩⟩
-theorem or_shift {x : UInt64} {y : UInt64} {k : Nat} (hk : k < 64) : (x <<< UInt64.ofNat k ||| y).toNat = x.toNat * 2 ^ k % 2 ^ 64 ||| y.toNat := by rw [UInt64.toNat_or, shl _ _ hk]
 theorem back_int (h : reads b) (h4 : (4 : Int) ≤ b.off.toNat) : (conv (b.off - 4) : Int64).toInt = b.off.toNat - 4 := by
   have := off_lt h
   have e : (b.off - 4).toNat = b.off.toNat - 4 := sub64 (k := 4) (by decide) (by omega)
@@ -127,22 +126,18 @@ theorem last_at (h : ¬ s.len < 1) : (nb s).getLastD 0 = (s.data[(s.len - 1).toI
 theorem empty_last (h : ¬ s.len < 1) (h0 : s.data[(s.len - 1).toInt.toNat]! = 0) : empty s := by
   show (nb s).getLastD 0 = 0
   rw [last_at h, h0]; rfl
-theorem byte_ne {x : UInt8} (h : ¬ x = 0) : ¬ ((conv x : UInt32).toNat : Int) = 0 := by rw [conv8_32]; exact fun q => h (UInt8.toNat_inj.1 (Int.ofNat.inj q))
 theorem byte_16 (x : UInt8) : ((conv x : UInt32).toNat : Int) < 65536 := by rw [conv8_32]; have := x.toNat_lt; omega
-theorem len_off (s : Slice UInt8) : (conv s.len : UInt64).toNat = s.data.size := by
-  have := size_lt s
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, len_int, UInt64.ofInt]; simp; omega
 /-- The empty reader that `init` starts from. -/
 theorem reads_new (s : Slice UInt8) : reads { «in» := s, off := conv s.len, value := 0, bitsRead := 64 } := by
-  refine ⟨?_, by dsimp only; rw [len_off, nb_len]; omega, .inl (Nat.le_refl _)⟩
+  refine ⟨?_, by dsimp only; rw [conv_len, nb_len]; omega, .inl (Nat.le_refl _)⟩
   show 0 = Zstd.Huff.stream (nb s) / 2 ^ (8 * (conv s.len : UInt64).toNat) % 2 ^ 64
   have := Zstd.Huff.stream_lt (l := nb s) nb_lt
   rw [nb_len] at this
-  rw [len_off, Nat.div_eq_of_lt this]
+  rw [conv_len, Nat.div_eq_of_lt this]
 theorem long_ok (h : 8 ≤ s.len) : (8 : Int) ≤ (conv s.len : UInt64).toNat := by
   have h : 8 ≤ s.len.toInt := Int64.le_iff_toInt_le.1 h
-  rw [len_off]; rwa [len_int] at h
-theorem within_new (s : Slice UInt8) : within { «in» := s, off := conv s.len, value := 0, bitsRead := 64 } := Nat.le_of_eq (len_off s)
+  rw [conv_len]; rwa [len_int] at h
+theorem within_new (s : Slice UInt8) : within { «in» := s, off := conv s.len, value := 0, bitsRead := 64 } := Nat.le_of_eq (conv_len s)
 theorem starts_of {m : UInt32} (e : b.«in» = s) (h : reads b) (hp : 8 * b.off.toNat + 64 = 8 * s.data.size + b.bitsRead.toNat) (hf : b.off.toNat = 0 ∧ b.bitsRead.toNat ≤ 56 ∨ b.bitsRead.toNat = 0)
     (h1 : ¬ s.len < 1) (hl : ¬ s.data[(s.len - 1).toInt.toNat]! = 0) (hn : log2 (conv s.data[(s.len - 1).toInt.toNat]!) m) :
     starts { «in» := b.«in», off := b.off, value := b.value, bitsRead := b.bitsRead + (8 - conv m) } s := by
@@ -164,7 +159,7 @@ theorem starts_of {m : UInt32} (e : b.«in» = s) (h : reads b) (hp : 8 * b.off.
 theorem starts_long {m : UInt32} (h : first64 { «in» := s, off := conv s.len, value := 0, bitsRead := 64 } b) (h1 : ¬ s.len < 1) (hl : ¬ s.data[(s.len - 1).toInt.toNat]! = 0)
     (hn : log2 (conv s.data[(s.len - 1).toInt.toNat]!) m) : starts { «in» := b.«in», off := b.off, value := b.value, bitsRead := b.bitsRead + (8 - conv m) } s := by
   obtain ⟨e, o, c, z⟩ := h
-  dsimp only at e c o; rw [len_off] at c
+  dsimp only at e c o; rw [conv_len] at c
   have z : b.bitsRead.toNat = 0 := by rw [z]; rfl
   exact starts_of e (show Bits.Ok _ (nb b.«in») by rw [e]; exact o) (by omega) (.inr z) h1 hl hn
 theorem starts_short {m : UInt32} (h : filled { «in» := s, off := conv s.len, value := 0, bitsRead := 64 } b) (h' : filled b c) (h1 : ¬ s.len < 1) (h8 : ¬ 8 ≤ s.len) (hl : ¬ s.data[(s.len - 1).toInt.toNat]! = 0)
@@ -175,7 +170,7 @@ theorem starts_short {m : UInt32} (h : filled { «in» := s, off := conv s.len, 
   have q := size_pos h1
   have h8 : ¬ 8 ≤ s.len.toInt := fun q => h8 (Int64.le_iff_toInt_le.2 q)
   rw [len_int] at h8
-  dsimp only at e p a1 a2 a3; rw [len_off] at p a2 a3
+  dsimp only at e p a1 a2 a3; rw [conv_len] at p a2 a3
   have z : (64 : UInt8).toNat = 64 := rfl
   rw [z] at p a3
   exact starts_of (e'.trans e) r (by omega) (by omega) h1 hl hn

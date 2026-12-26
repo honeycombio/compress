@@ -1,4 +1,4 @@
-import Bridge.InputSpec
+import TCB.Input
 import Bridge.HuffLoop4
 /-! Reading what `InputSpec` says is written. A reader goes through the numbers and keeps one fact: the input begins with a table exactly if
 the rest of it is a rest of one. -/
@@ -133,7 +133,6 @@ theorem Rest.ne {N most p c e} (h : 1 < most) (r : Rest N most p c e) : c ≠ []
   | count => exact List.cons_ne_nil _ _
   | zeros => exact List.cons_ne_nil _ _
 
-theorem number_length {most v : Nat} : (number most v).length ≤ width most := by unfold number width; dsimp only; split <;> (try split) <;> rw [low_length] <;> omega
 
 /-- Read one number. -/
 theorem Rest.step {N p P most w e : Nat} {c : List Int} (h : 1 < most) (he : e ≤ P)

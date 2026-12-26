@@ -5,7 +5,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace huffgo
-local macro "a!" : term => `((by with_reducible assumption))
 /-- Numbers, once each conversion is gone. -/
 local macro "zc" : tactic => `(tactic| ((try simp only [Go2Lean.natCast_eq_cast, conv8_i, conv16_i, conv32_i, i12, i13, i14, i15, i2048, Int.toNat_natCast, show UInt16.toNat 1 = 1 from rfl] at *) <;> zi))
 attribute [local irreducible] made laid ranked counted firsts all fours log2 halves taken unfit behind front low6 weighs weightless

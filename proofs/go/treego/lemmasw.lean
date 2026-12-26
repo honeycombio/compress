@@ -31,7 +31,7 @@ theorem falling_parent (F : falling v k x) (U : used d v0 k) (K : emptied d v) (
 theorem falling_next (F : falling v k x) (U : used d v0 k) (K : emptied d v) (h : conv v0.symbolLen ≤ x) (g : isParent (v.nodes.data[(conv x : Int64).toInt.toNat]!) p) (g' : isBits (v.nodes.data[(conv p : Int64).toInt.toNat]!) z) (c : putBits (v.nodes.data[(conv x : Int64).toInt.toNat]!) w (z + 1)) (s : a.data.size = v.nodes.data.size) (hk : ∀ q : Nat, a.data[q]! = if q = (conv x : Int64).toInt.toNat then w else v.nodes.data[q]!) : falling { v with nodes := a } k (x - 1) := by
   obtain ⟨b1, b2, b3, b4, b5⟩ := falling_at F U K h
   have g : p.toNat = pa v.nodes x.toInt.toNat := by rw [at16] at g; exact g
-  have g' : z.toNat = bs v.nodes p.toNat := by rw [at16u] at g'; exact g'
+  have g' : z.toNat = bs v.nodes p.toNat := by rw [at_u16] at g'; exact g'
   obtain ⟨C1, C2, C3⟩ := lengthened c hk
   obtain ⟨-, f2, S⟩ := F
   have N := S.leaves.size
@@ -55,27 +55,27 @@ theorem landing_at (F : landing v k q) (h : q ≤ k) : (conv q : Int64).toInt < 
 theorem landing_less (F : landing v k q) (h : q ≤ k) : ((k.toNat : Int) + 1 - (q + 1).toNat).toNat < ((k.toNat : Int) + 1 - q.toNat).toNat := by have := landing_at F h; omega
 theorem landing_parent (F : landing v k q) (h : q ≤ k) (g : isParent (v.nodes.data[(conv q : Int64).toInt.toNat]!) p) : (conv p : Int64).toInt < v.nodes.data.size := by
   have B := landing_at F h
-  have g : p.toNat = pa v.nodes q.toNat := by rw [at16u] at g; exact g
+  have g : p.toNat = pa v.nodes q.toNat := by rw [at_u16] at g; exact g
   have N := F.2.leaves.size; have u := F.2.up q.toNat (.inl B.2.1)
   rw [conv16_i, g, F.2.size]; omega
 theorem landing_next (F : landing v k q) (h : q ≤ k) (g : isParent (v.nodes.data[(conv q : Int64).toInt.toNat]!) p) (g' : isBits (v.nodes.data[(conv p : Int64).toInt.toNat]!) z)
     (c : putBits (v.nodes.data[(conv q : Int64).toInt.toNat]!) w (z + 1)) (s : a.data.size = v.nodes.data.size) (hk : ∀ j : Nat, a.data[j]! = if j = (conv q : Int64).toInt.toNat then w else v.nodes.data[j]!) : landing { v with nodes := a } k (q + 1) := by
   obtain ⟨b1, b2, b3⟩ := landing_at F h
-  have g : p.toNat = pa v.nodes q.toNat := by rw [at16u] at g; exact g
-  have g' : z.toNat = bs v.nodes p.toNat := by rw [at16u] at g'; exact g'
+  have g : p.toNat = pa v.nodes q.toNat := by rw [at_u16] at g; exact g
+  have g' : z.toNat = bs v.nodes p.toNat := by rw [at_u16] at g'; exact g'
   obtain ⟨C1, C2, C3⟩ := lengthened c hk
   obtain ⟨-, S⟩ := F
   have sm := S.small (x := q.toNat) (.inl b2) (S.up _ (.inl b2)).1
   rw [← g, ← g'] at sm
   have z1 : (z + 1).toNat = z.toNat + 1 := by rw [UInt8.toNat_add]; show (_ + 1) % 256 = _; omega
   refine ⟨by omega, ?_⟩
-  rw [b3]; exact S.leaf b2 (s.trans S.size) C1 C2 fun j => by rw [C3, at16u, z1, g', g]
+  rw [b3]; exact S.leaf b2 (s.trans S.size) C1 C2 fun j => by rw [C3, at_u16, z1, g', g]
 theorem landed (F : landing v k q) (h : ¬ q ≤ k) : q.toNat = k.toNat + 1 := by rw [UInt16.le_iff_toNat_le] at h; have := F.1; omega
 theorem uneven_of (A : asked d) (K : emptied d v) (F : landing v k q) (h : ¬ q ≤ k) : uneven v (conv k) := by
   have S := F.2; rw [landed F h] at S
   have N := S.leaves.size; have A := (A.by K).2; have f := S.filled
   refine ⟨S.size, A.2.2.2.2.2.1, A.2.2.2.2.2.2.1, by rw [conv16_i]; omega, by rw [conv16_i]; omega, ?_⟩
-  rw [at16u]; exact ⟨S.leaves.room A, f.1, f.2⟩
+  rw [at_u16]; exact ⟨S.leaves.room A, f.1, f.2⟩
 /-! ### What `setMaxHeight` leaves -/
 theorem levelled_log (V : levelled e v i z) (K : emptied d e) (A : asked d) : z.toNat ≤ d.actualTableLog.toNat ∧ z.toNat ≤ 11 := by
   have a := V.2.1; have b := A.2.2.2.2.2.2.2.1; rw [K.2.2.1] at a; omega
@@ -85,7 +85,7 @@ theorem coding_of (V : levelled e v i z) (K' : kept e v) (K : emptied d e) (A : 
 theorem limited_of (V : levelled e v (conv k) z) (K' : kept e v) (F : landing e k q) (K : emptied d e) (A : asked d) : limited { v with actualTableLog := z } k := by
   have L := levelled_log V K A
   obtain ⟨R, -, V⟩ := V
-  rw [at16u] at V
+  rw [at_u16] at V
   have E : sy v.nodes = sy e.nodes := funext fun x => (R.2 x).2
   refine ⟨R.1, ?_, ?_, V⟩
   · show Leaves (hist v.count) v.symbolLen.toNat k.toNat (sy v.nodes); rw [K'.1, K'.2.1, E]; exact F.2.leaves
@@ -117,7 +117,7 @@ theorem ranking_next (M : limited v k) (R : ranking v t i) (h : i < conv k + 1) 
   refine ⟨s.trans R.1, fun w hw => ?_⟩
   have T := R.2 w hw
   have le : upto (fun x => if bs v.nodes x = w then 1 else 0) i.toInt.toNat ≤ i.toInt.toNat * 1 := upto_le fun j _ => by show (if _ then _ else _) ≤ 1; split <;> omega
-  rw [hk, idx8, b.2]
+  rw [hk, at_u8, b.2]
   show _ = upto _ _ + if bs v.nodes i.toInt.toNat = w then 1 else 0
   by_cases c : w = z.toNat
   · rw [ite_eq_left c, ← c, up16 (by omega), T, ite_eq_left (by omega)]
@@ -138,8 +138,8 @@ theorem starting_next (M : limited v k) (S : starting v k t z q) (h : 0 < z) (R 
   have pw : 2 ^ z.toNat ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) b
   refine ⟨s.trans S.1, ?_⟩
   have z1 : (z - 1).toNat = z.toNat - 1 := sub8_nat (show 1 ≤ _ from p)
-  rw [half16, idx8, UInt16.toNat_add, c, z1, Nat.mod_eq_of_lt (by omega)]
-  exact S.2.next M.filled p fun l => by rw [hk, idx8]; split <;> rfl
+  rw [half16, at_u8, UInt16.toNat_add, c, z1, Nat.mod_eq_of_lt (by omega)]
+  exact S.2.next M.filled p fun l => by rw [hk, at_u8]; split <;> rfl
 theorem started_of (S : starting v k t z q) (h : ¬ 0 < z) : started v k t := by
   rw [UInt8.lt_iff_toNat_lt, show (0 : UInt8).toNat = 0 from rfl] at h
   exact ⟨S.1, fun l h1 h2 => S.2.behind l (by omega) h2⟩
@@ -177,7 +177,7 @@ theorem given_next (M : limited v k) (G : given v i) (h : i < conv k + 1) (h0 : 
   refine ⟨s.trans G.1, ?_⟩
   show Given _ _ _ _ (lens ct)
   have e : lens ct = (lens v.cTable).set (sy v.nodes i.toInt.toNat) (bs v.nodes i.toInt.toNat) := list_eq (by rw [List.length_set, lens_len, lens_len, s]) fun j => by
-    rw [lens_at, hk, idx8, List.getD_eq_getElem?_getD, List.getElem?_set, lens_len]
+    rw [lens_at, hk, at_u8, List.getD_eq_getElem?_getD, List.getElem?_set, lens_len]
     by_cases c : j = z.toNat
     · rw [ite_eq_left c, ite_eq_left (by omega), ite_eq_left (by omega)]; exact g2
     · rw [ite_eq_right c, ite_eq_right (by omega), ← List.getD_eq_getElem?_getD, lens_at]
@@ -205,7 +205,7 @@ theorem valued_next (A : asked d) (C : coding d v) (M : limited v k) (V : valued
   have le : (T.data[j.toInt.toNat]!).nBits.toNat ≤ 11 := by
     have : (lens T).getD j.toInt.toNat 0 ≤ v.actualTableLog.toNat := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hn]; exact W.2.2.1 _ (List.getElem_mem _)
     rw [lens_at] at this; omega
-  have ix : (conv ((T.data[j.toInt.toNat]!).nBits &&& 15) : Int64).toInt.toNat = (lens T).getD j.toInt.toNat 0 := by rw [idx8, and15, lens_at]; omega
+  have ix : (conv ((T.data[j.toInt.toNat]!).nBits &&& 15) : Int64).toInt.toNat = (lens T).getD j.toInt.toNat 0 := by rw [at_u8, and15, lens_at]; omega
   rw [ix] at hk hk'
   refine ⟨s'.trans V1, V2, s.trans V3, fun q => ?_, V5, ?_⟩
   · show (ct.data[q]!).nBits = _

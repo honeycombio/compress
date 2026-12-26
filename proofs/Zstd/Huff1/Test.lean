@@ -1,5 +1,5 @@
 import Zstd.Huff1.Contract
-import Zstd.Spec.HuffTest
+import Zstd.Test.Huff
 import Zstd.Fse.Test
 /-! `Pre` can hold: a memory with the RFC's table. Without one, the theorems could be about nothing. -/
 namespace Zstd.Huff1

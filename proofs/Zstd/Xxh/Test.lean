@@ -1,4 +1,4 @@
-import Zstd.Xxh.Contract
+import Zstd.TCB.Xxh
 import Zstd.Fse.Test
 /-! `SumPre` and `BlocksPre` can hold: a memory with 33 bytes to hash, and one with none for `Sum64`, whose pointer is then 0. Without one, the theorems could be about nothing. -/
 namespace Zstd.Xxh

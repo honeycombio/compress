@@ -6,14 +6,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace fencgo
-macro "w_ptr" b:ident : tactic => `(tactic| (
-  z_dead
-  all_goals go_zeta
-  all_goals rcases $b:ident with _ | $b:ident
-  all_goals z_ptr
-  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip
-  all_goals try simp only [Go2Lean.natCast_eq_cast] at *))
-local macro "a!" : term => `((by with_reducible assumption))
 theorem bitWriter.addBits16NC.correct : bitWriter.addBits16NC.spec := by
   intro b v n
   vcgen [bitWriter.addBits16NC]

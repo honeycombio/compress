@@ -12,7 +12,6 @@ theorem slt_nn {a b : Nat} (ha : a < 9223372036854775808) (hb : b < 922337203685
   rw [slt_def]; exact decide_eq_decide.mpr (by omega)
 
 theorem sx16_mod {v : Nat} (h : v < 65536) : sx16 v % 65536 = v := by unfold sx16; split <;> omega
-theorem sx16_lt {v : Nat} (h : v < 65536) : sx16 v < W64 := by unfold sx16; split <;> omega
 theorem and_ffff (v : Nat) : v &&& 65535 = v % 65536 := Nat.and_two_pow_sub_one_eq_mod v 16
 /-! ### Bytes -/
 theorem le_lt (m : Nat → Byte) (a w : Nat) : le m a w < 256 ^ w := by

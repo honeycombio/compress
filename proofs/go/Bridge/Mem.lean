@@ -1,19 +1,15 @@
 import Zstd.Call
 import Bridge.HuffSpec
+import TCB.Values
 /-! Memory as Go's values: lists of numbers. -/
 namespace Zstd
 open Zstd.Asm
 open VG (Mem Addr Region InRegions)
 
-/-- `n` numbers of `w` bytes each from `a`. -/
-def nums (w : Nat) (m : Mem) (a : Addr) (n : Nat) : List Nat := (List.range n).map fun i => (m.read (a + BitVec.ofNat 64 (w * i)) w).toNat
 theorem nums_length {w m a n} : (nums w m a n).length = n := by simp [nums]
 theorem nums_getD {w m a n i} (h : i < n) : (nums w m a n).getD i 0 = (m.read (a + BitVec.ofNat 64 (w * i)) w).toNat := by
   simp [nums, List.getD_eq_getElem?_getD, h]
 theorem nums_out {w m a n i} (h : n ≤ i) : (nums w m a n).getD i 0 = 0 := by simp [nums, List.getD_eq_getElem?_getD, h]
-/-- `n` numbers of 16 bits with a sign. -/
-def ints (m : Mem) (a : Addr) (n : Nat) : List Int := (List.range n).map fun i => (m.readW (a + BitVec.ofNat 64 (2 * i)) 16).toInt
-
 theorem apart_of {a b : Addr} {n m : Nat} (ha : a.toNat + n < 2 ^ 48) (hb : b.toNat + m < 2 ^ 48) (h : a.toNat + n ≤ b.toNat ∨ b.toNat + m ≤ a.toNat) :
     Region.Disjoint ⟨a, n⟩ ⟨b, m⟩ := by intro x; simp only [Region.Contains]; bv_omega
 theorem read_same {m m' : Mem} {a : Addr} {w : Nat} (h : ∀ i, i < w → m' (a + BitVec.ofNat 64 i) = m (a + BitVec.ofNat 64 i)) : (m'.read a w).toNat = (m.read a w).toNat := by
@@ -32,8 +28,6 @@ theorem keep_of {rd wr l : List Region} {m m' : Mem} (p : Places rd wr) (same : 
   obtain ⟨w, hw, s⟩ := sub r' hr'
   exact p.apart.2 w hw r hr a (s a c) ha
 
-/-- `n` bytes from `a`, as numbers. -/
-def bn (m : Mem) (a : Addr) (n : Nat) : List Nat := (List.range n).map fun i => (m (a + BitVec.ofNat 64 i)).toNat
 theorem bn_get {m a n i} (h : i < n) : (bn m a n).getD i 0 = (m (a + BitVec.ofNat 64 i)).toNat := by simp [bn, List.getD_eq_getElem?_getD, h]
 theorem bn_same {m m' : Mem} {a n} (h : ∀ i, i < n → m' (a + BitVec.ofNat 64 i) = m (a + BitVec.ofNat 64 i)) : bn m' a n = bn m a n :=
   List.map_congr_left fun i hi => by rw [h i (List.mem_range.1 hi)]

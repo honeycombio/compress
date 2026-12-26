@@ -73,8 +73,6 @@ theorem add_of {b : bitWriter} {v : UInt16} {n : UInt8} {x : UInt64} (cl : clean
       rw [x0, n0, Nat.pow_zero, Nat.mod_one, Nat.zero_mul, Nat.add_zero]
       split <;> simp
   exact ⟨⟨by show (b.nBits + n).toNat ≤ 64; omega, by show c.toNat < 2 ^ (b.nBits + n).toNat; rw [e, hn]; exact put_lt cl.2⟩, rfl, hn, e⟩
-theorem conv16_64 (x : UInt16) : (conv x : UInt64).toNat = x.toNat := by
-  have := x.toNat_lt; simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt64.ofInt]; omega
 theorem mask_val {v : UInt16} {n : UInt8} (h : (n.toNat : Int) ≤ 16) : (conv (v &&& bitMask16.data[(conv (n &&& 31) : Int64).toInt.toNat]!) : UInt64).toNat = v.toNat % 2 ^ n.toNat := by
   rw [conv16_64, UInt16.toNat_and, (mask_at h).1, Nat.and_two_pow_sub_one_eq_mod]
 theorem cut_val {v : UInt16} {n : UInt8} (h : (n.toNat : Int) ≤ 16) (h0 : ¬ n = 0) : (conv (if (16 - n &&& 15).toNat < 16 then (if (16 - n &&& 15).toNat < 16 then v <<< UInt16.ofNat (16 - n &&& 15).toNat else 0) >>>

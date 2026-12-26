@@ -1,21 +1,12 @@
-import Zstd.Dec.Cell
-import Zstd.Dec.Fn
-import Zstd.Spec.Call
-/-! What `decode` and `decodeSync` read sequences from, and what they assume of it. **Trusted**, with `Cell.lean`: it is a part of the contracts of both. -/
+import Zstd.TCB.Memory
+import Zstd.TCB.Cell
+import Zstd.TCB.Variants
+import Zstd.TCB.Call
+/-! What `decode` and `decodeSync` read sequences from, and what they assume of it. It is a part of the contracts of both. -/
 namespace Zstd.Dec
 open VG Zstd.Seq
 
-/-- Two of the arguments, `sequenceDecs` and `bitReader`; the context, whose first 104 bytes are the same for both functions; the stream and its length; how many
-sequences there are; and the tables and how many cells they have. -/
-structure Src where
-  (s br ctx inp : Addr)
-  (len cnt : Nat)
-  dt : Part → Addr
-  size : Part → Nat
 variable (g : Src)
-/-- The order in which Go has the three parts in the context and in a sequence. -/
-def _root_.Zstd.Seq.Part.n : Part → Nat | .ll => 0 | .ml => 1 | .off => 2
-
 /-! Go's bit reader has a number of 8 bytes, `value`, which lie `cursor` bytes behind the start of the stream. Of their bits, the highest `bitsRead` are used.
 If the stream has less than 8 bytes, `value` has zeros above it, and `cursor` is 0. -/
 def Src.stream (mem : Mem) : Nat := (mem.read g.inp g.len).toNat

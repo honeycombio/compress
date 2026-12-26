@@ -1,4 +1,4 @@
-import Bridge.CodedSpec
+import TCB.Coded
 /-! A symbol that `compress1xDo` adds to a stream is the first that a decoder gets, and the others come after it as before. -/
 namespace Zstd.Written
 open Zstd.Huff

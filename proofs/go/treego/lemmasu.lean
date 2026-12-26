@@ -27,12 +27,12 @@ theorem pred8 (h : 1 < nb) : (nb - 1).toNat = nb.toNat - 1 := sub8_nat (Nat.le_o
 theorem picked_low (h : ¬ 1 < nb) (a1 : 1 ≤ (nb.toNat : Int)) (a2 : (nb.toNat : Int) ≤ b.toNat) : picked r b nb := by
   rw [UInt8.lt_iff_toNat_lt, show (1 : UInt8).toNat = 1 from rfl] at h; exact ⟨by omega, by omega, .inr (by omega)⟩
 theorem picked_here (h : ¬ r.data[(conv nb : Int64).toInt.toNat]! = 4042322160) (a1 : 1 ≤ (nb.toNat : Int)) (a2 : (nb.toNat : Int) ≤ b.toNat) : picked r b nb := by
-  rw [idx8, hist_none] at h; exact ⟨by omega, by omega, .inl h⟩
+  rw [at_u8, hist_none] at h; exact ⟨by omega, by omega, .inl h⟩
 theorem ranked.high (z : ranked a r) (a2 : (nb.toNat : Int) ≤ b.toNat) (a3 : (b.toNat : Int) ≤ 12) : (conv nb : Int64).toInt < r.data.size := by rw [conv8_i, z.1]; omega
 theorem ranked.high1 (z : ranked a r) (h : 1 < nb) (a2 : (nb.toNat : Int) ≤ b.toNat) (a3 : (b.toNat : Int) ≤ 12) : (conv (nb - 1) : Int64).toInt < r.data.size := by rw [conv8_i, z.1, pred8 h]; omega
 theorem ranked.node (z : ranked a r) (h : ¬ r.data[(conv nb : Int64).toInt.toNat]! = 4042322160) (a1 : 1 ≤ (nb.toNat : Int)) (a2 : (nb.toNat : Int) ≤ b.toNat) (a3 : (b.toNat : Int) ≤ 12) :
     (conv (r.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt < a.data.size := by
-  rw [idx8] at h ⊢; rw [hist_none] at h; rw [conv32_i, z.2.1]
+  rw [at_u8] at h ⊢; rw [hist_none] at h; rw [conv32_i, z.2.1]
   have := (z.2.2 nb.toNat (by omega) (by omega)).resolve_left h
   show ((hist r nb.toNat : Nat) : Int) < _; omega
 theorem ranked.node1 (z : ranked a r) (h : ¬ r.data[(conv (nb - 1) : Int64).toInt.toNat]! = 4042322160) (g : 1 < nb) (a2 : (nb.toNat : Int) ≤ b.toNat) (a3 : (b.toNat : Int) ≤ 12) :
@@ -78,7 +78,7 @@ theorem next8 (h : nb ≤ 11) : (nb + 1).toNat = nb.toNat + 1 := by rw [UInt8.le
 theorem seeking_less (h : nb ≤ 11) : (13 - ((nb + 1).toNat : Int)).toNat < (13 - (nb.toNat : Int)).toNat := by
   rw [next8 h]; rw [UInt8.le_iff_toNat_le, show (11 : UInt8).toNat = 11 from rfl] at h; omega
 theorem seeking_next (S : seeking r nb cost) (h : nb ≤ 11) (g : decide (r.data[(conv nb : Int64).toInt.toNat]! = 4042322160) = true) : seeking r (nb + 1) cost := by
-  have g := of_decide_eq_true g; rw [idx8, hist_none] at g
+  have g := of_decide_eq_true g; rw [at_u8, hist_none] at g
   obtain ⟨s1, s2, s3⟩ := S
   unfold seeking; rw [next8 h]; rw [UInt8.le_iff_toNat_le, show (11 : UInt8).toNat = 11 from rfl] at h
   refine ⟨by omega, by omega, .inr fun j a b => ?_⟩
@@ -97,8 +97,8 @@ theorem chosen_same (P : paying e r k n cost) (h : uneven d k) (K : kept d e) (R
     (g : ¬ r.data[(conv (nb - 1) : Int64).toInt.toNat]! = 4042322160) : Chosen e r r k n nb cost := by
   have N := h.nums; have c0 := pos_cost c0
   obtain ⟨s1, s2, s3⟩ := S
-  rw [idx8, hist_none, UInt8.le_iff_toNat_le, show (11 : UInt8).toNat = 11 from rfl] at stop
-  rw [idx8, sub8_nat (by show 1 ≤ _; omega), hist_none] at g
+  rw [at_u8, hist_none, UInt8.le_iff_toNat_le, show (11 : UInt8).toNat = 11 from rfl] at stop
+  rw [at_u8, sub8_nat (by show 1 ≤ _; omega), hist_none] at g
   have kn : k.toInt.toNat < none' := Nat.lt_of_lt_of_le (show _ < 256 by omega) (by decide)
   obtain ⟨j, j1, j2, j3⟩ := P.2.1.short (by rw [K.log]; exact N.2.2.2.2.2.1) kn c0
   rw [K.log] at j2
@@ -116,7 +116,7 @@ theorem chosen_set (P : paying e r k n cost) (h : uneven d k) (K : kept d e) (R 
     (hk : ∀ q : Nat, r1.data[q]! = if q = (conv (nb - 1) : Int64).toInt.toNat then r.data[(conv nb : Int64).toInt.toNat]! else r.data[q]!) : Chosen e r r1 k n nb cost := by
   have N := h.nums; have c0 := pos_cost c0
   obtain ⟨s1, s2, s3⟩ := S
-  rw [idx8, hist_none, UInt8.le_iff_toNat_le, show (11 : UInt8).toNat = 11 from rfl] at stop
+  rw [at_u8, hist_none, UInt8.le_iff_toNat_le, show (11 : UInt8).toNat = 11 from rfl] at stop
   have kn : k.toInt.toNat < none' := Nat.lt_of_lt_of_le (show _ < 256 by omega) (by decide)
   obtain ⟨j, j1, j2, j3⟩ := P.2.1.short (by rw [K.log]; exact N.2.2.2.2.2.1) kn c0
   rw [K.log] at j2
@@ -126,10 +126,10 @@ theorem chosen_set (P : paying e r k n cost) (h : uneven d k) (K : kept d e) (R 
     · have : nb.toNat ≤ j := Classical.byContradiction fun g => j3 (s3 j j1 (by omega))
       exact fun g => stop ⟨by omega, g⟩
   have q := (ranks h P nb.toNat s1 (by omega)).resolve_left rn
-  have e1 : (conv (nb - 1) : Int64).toInt.toNat = nb.toNat - 1 := by rw [idx8, sub8_nat (by show 1 ≤ _; omega)]; rfl
+  have e1 : (conv (nb - 1) : Int64).toInt.toNat = nb.toNat - 1 := by rw [at_u8, sub8_nat (by show 1 ≤ _; omega)]; rfl
   rw [e1, hist_none] at g
   refine ⟨P, c0, by omega, by rw [K.log]; omega, R.1, hs.trans P.1, s1, q.1, q.2, s3.imp (·.2) id, fun j => ?_⟩
-  rw [hist_set hk, e1, idx8]
+  rw [hist_set hk, e1, at_u8]
   by_cases t : j = nb.toNat - 1
   · subst t; rw [ite_eq_left rfl, ite_eq_left ⟨by omega, g⟩]
   · rw [ite_eq_right t, ite_eq_right fun t' => t (by omega)]
@@ -138,7 +138,7 @@ theorem Chosen.rank (C : Chosen e r r1 k n nb cost) : (conv nb : Int64).toInt < 
   obtain ⟨-, -, -, h1, -, h2, -, h3, -⟩ := C; rw [conv8_i, h2]; omega
 theorem Chosen.rank2 (C : Chosen e r r1 k n nb cost) (hs : r2.data.size = r1.data.size) : (conv nb : Int64).toInt < r2.data.size := by rw [hs]; exact C.rank
 theorem Chosen.node (C : Chosen e r r1 k n nb cost) : (conv (r1.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt < e.nodes.data.size := by
-  rw [conv32_i, idx8]; have := C.at; obtain ⟨-, -, h1, -, h2, -, -, -, h3, -⟩ := C; rw [h2]; show ((hist r1 nb.toNat : Nat) : Int) < _; omega
+  rw [conv32_i, at_u8]; have := C.at; obtain ⟨-, -, h1, -, h2, -, -, -, h3, -⟩ := C; rw [h2]; show ((hist r1 nb.toNat : Nat) : Int) < _; omega
 theorem Chosen.low (C : Chosen e r r1 k n nb cost) (z : ¬ r1.data[(conv nb : Int64).toInt.toNat]! = 0) (sz : a.data.size = e.nodes.data.size)
     (hk : ∀ q : Nat, r2.data[q]! = if q = (conv nb : Int64).toInt.toNat then r1.data[(conv nb : Int64).toInt.toNat]! - 1 else r1.data[q]!) :
     (conv (r2.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt < a.data.size := by
@@ -168,7 +168,7 @@ theorem Chosen.pay (C : Chosen e r r1 k n nb cost) (g : isBits (e.nodes.data[(co
   have c := C.left; have A := C.at
   obtain ⟨⟨P1, O, P2, P3⟩, c0, h1, h2, -, h3, h4, h5, h6, h7, h8⟩ := C
   have B := bs_set p ha
-  rw [idx32', idx8] at B g
+  rw [idx32', at_u8] at B g
   have A' : (r1.data[nb.toNat]!).toNat = hist r nb.toNat := A
   rw [A'] at B g
   have g : x.toNat = bs e.nodes (hist r nb.toNat) := g
@@ -192,10 +192,10 @@ theorem Chosen.pay_first (C : Chosen e r r1 k n nb cost) (z0 : r1.data[(conv nb 
     (ha : ∀ q : Nat, a.data[q]! = if q = (conv (r1.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt.toNat then w else e.nodes.data[q]!)
     (z : r2.data.size = r1.data.size) (hk : ∀ q : Nat, r2.data[q]! = if q = (conv nb : Int64).toInt.toNat then 4042322160 else r1.data[q]!) :
     paying { e with nodes := a } r2 k n (cost - if (nb - 1).toNat < 64 then (1 : Int64) <<< Int64.ofNat (nb - 1).toNat else 0) := by
-  have A := C.at; rw [idx8] at z0
+  have A := C.at; rw [at_u8] at z0
   have A' : (r1.data[nb.toNat]!).toNat = hist r nb.toNat := A
   rw [z0] at A'
-  refine C.pay g p ha z (fun j hj => ?_) (.inr ⟨?_, .inl A'.symm⟩) <;> rw [hist_set hk, idx8]
+  refine C.pay g p ha z (fun j hj => ?_) (.inr ⟨?_, .inl A'.symm⟩) <;> rw [hist_set hk, at_u8]
   · rw [ite_eq_right hj]
   · rw [ite_eq_left rfl]; rfl
 theorem Chosen.before (C : Chosen e r r1 k n nb cost) (z0 : ¬ r1.data[(conv nb : Int64).toInt.toNat]! = 0) (ha : ∀ q : Nat, a.data[q]! = if q = (conv (r1.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt.toNat then w else e.nodes.data[q]!)
@@ -203,7 +203,7 @@ theorem Chosen.before (C : Chosen e r r1 k n nb cost) (z0 : ¬ r1.data[(conv nb 
     1 ≤ hist r nb.toNat ∧ hist r2 nb.toNat = hist r nb.toNat - 1 ∧ b.toNat = bs e.nodes (hist r nb.toNat - 1) := by
   have A := C.at
   have A' : (r1.data[nb.toNat]!).toNat = hist r nb.toNat := A
-  rw [idx8] at z0 ha hk g'
+  rw [at_u8] at z0 ha hk g'
   have z' : 0 < (r1.data[nb.toNat]!).toNat := Nat.pos_of_ne_zero fun g => z0 (UInt32.toNat_inj.1 g)
   have h2 : (r2.data[nb.toNat]!).toNat = hist r nb.toNat - 1 := by rw [hk, ite_eq_left rfl, prev32 z', A']
   rw [idx32', h2] at g'
@@ -220,7 +220,7 @@ theorem Chosen.pay_on (C : Chosen e r r1 k n nb cost) (z0 : ¬ r1.data[(conv nb 
   obtain ⟨b1, b2, b3⟩ := C.before z0 ha hk g'
   have lt : nb.toNat < e.actualTableLog.toNat := C.2.2.2.2.2.2.2.1
   rw [t, ← K.log, sub8_nat (by omega)] at b3
-  exact C.pay g p ha z (fun j hj => by rw [hist_set hk, idx8, ite_eq_right hj]) (.inl ⟨b2, b1, b3.symm⟩)
+  exact C.pay g p ha z (fun j hj => by rw [hist_set hk, at_u8, ite_eq_right hj]) (.inl ⟨b2, b1, b3.symm⟩)
 theorem Chosen.pay_last {r3 : Slice UInt32} (C : Chosen e r r1 k n nb cost) (z0 : ¬ r1.data[(conv nb : Int64).toInt.toNat]! = 0) (g : isBits (e.nodes.data[(conv (r1.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt.toNat]!) x)
     (p : putBits (e.nodes.data[(conv (r1.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt.toNat]!) w (1 + x))
     (ha : ∀ q : Nat, a.data[q]! = if q = (conv (r1.data[(conv nb : Int64).toInt.toNat]!) : Int64).toInt.toNat then w else e.nodes.data[q]!)
@@ -230,7 +230,7 @@ theorem Chosen.pay_last {r3 : Slice UInt32} (C : Chosen e r r1 k n nb cost) (z0 
     paying { e with nodes := a } r3 k n (cost - if (nb - 1).toNat < 64 then (1 : Int64) <<< Int64.ofNat (nb - 1).toNat else 0) := by
   obtain ⟨b1, b2, b3⟩ := C.before z0 ha hk g'
   have lt : nb.toNat < e.actualTableLog.toNat := C.2.2.2.2.2.2.2.1
-  refine C.pay g p ha (z3.trans z) (fun j hj => by rw [hist_set hk3, idx8, ite_eq_right hj, hist_set hk, idx8, ite_eq_right hj]) (.inr ⟨by rw [hist_set hk3, idx8, ite_eq_left rfl]; rfl, .inr fun q => t ?_⟩)
+  refine C.pay g p ha (z3.trans z) (fun j hj => by rw [hist_set hk3, at_u8, ite_eq_right hj, hist_set hk, at_u8, ite_eq_right hj]) (.inr ⟨by rw [hist_set hk3, at_u8, ite_eq_left rfl]; rfl, .inr fun q => t ?_⟩)
   rw [← UInt8.toNat_inj, b3, q, ← K.log, sub8_nat (by omega)]
 /-! ### The loop that takes back -/
 theorem one_index : ((1 : Int64).toInt).toNat = 1 := rfl

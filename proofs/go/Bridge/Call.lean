@@ -1,28 +1,14 @@
 import Zstd.Fse.Core
 import Bridge.Spec
 import Bridge.Mem
-/-! From the contract of `Fse/Contract.lean`, about memory, to that of `Spec/Go.lean`, about Go's values. -/
+import TCB.Call.Fse
+/-! From the contract of `Fse/Contract.lean`, about memory, to that of `Bridge/Spec.lean`, about Go's values. -/
 namespace Zstd
 open Zstd.Asm
 open VG (Mem Addr Region InRegions)
 
 namespace Fse
-/-- Where the arguments of `buildDtable_asm(s, ctx)` at `P` are, that `ctx` points to the fields of `s`, and that memory is as Go lays it out. A `fseDecoder` has
-5128 bytes, and a `buildDtableAsmContext` 48. `ext` has `n` entries. -/
-structure At (P : Addr) (m : Mem) (s ctx ext : Addr) (n : Nat) : Prop where
-  args : m.readW P 64 = s ∧ m.readW (P + 8) 64 = ctx
-  ptrs : m.readW ctx 64 = s + 4100 ∧ m.readW (ctx + 8) 64 = s + 4612 ∧ m.readW (ctx + 16) 64 = s ∧ m.readW (ctx + 24) 64 = ext
-  low : s.toNat + 5128 < 2 ^ 48 ∧ ctx.toNat + 48 < 2 ^ 48 ∧ ext.toNat + 8 * n < 2 ^ 48 ∧ P.toNat + 24 < 2 ^ 48
-  /-- Four objects of Go's: the decoder, the context, `ext`, and the arguments with the result. -/
-  apart : [⟨s, 5128⟩, ⟨ctx, 48⟩, ⟨ext, 8 * n⟩, ⟨P, 24⟩].Pairwise Region.Disjoint
-
-/-- The fields of `s` in memory. -/
-def vars (m : Mem) (s : Addr) : Vars :=
-  ⟨nums 8 m s 512, (m.readW (s + 4096) 16).toNat, (m (s + 4098)).toNat, (m (s + 4099)).toNat, nums 2 m (s + 4100) 256, ints m (s + 4612) 256, (m (s + 5124)).toNat⟩
 theorem vars_dt {m : Mem} {s : Addr} : (vars m s).dt = nums 8 m s 512 := by rw [vars]
-/-- The pointers that `fillDtable` sets. -/
-def given (m : Mem) (s ctx ext : Addr) : Given := ⟨s, ctx, s + 4100, s + 4612, s, ext, (vars m s).log, (vars m s).probs⟩
-
 variable {P s ctx ext : Addr} {m m' : Mem} {n : Nat}
 theorem Vars.Ok.sizes {e : List Nat} (ok : (vars m s).Ok e) : (vars m s).probs.length = (vars m s).symbolLen ∧ (vars m s).symbolLen ≤ 256 ∧ 2 ^ (vars m s).log ≤ 512 ∧
     0 < (vars m s).symbolLen := by

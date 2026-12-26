@@ -350,9 +350,6 @@ theorem ret_some {α : Type} {o : Option α} (h : o.isSome = true) : ¬ o = none
 /-! Inputs with less than 4 bytes left: `readNCount` reads a copy of 4 bytes. -/
 theorem zeros_size {n : Nat} (h : (List.replicate n (0 : UInt8)).length < 2 ^ 63) : (Slice.ofList (List.replicate n (0 : UInt8)) h).data.size = n := by
   simp [Slice.ofList]
-theorem use_conv {x : Int64} (h : 0 ≤ x.toInt) : ((conv x : UInt64).toNat : Int) = x.toInt := by
-  have := x.toInt_lt
-  simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt64.ofInt]; omega
 /-- The other inputs have 4 bytes. -/
 theorem use_long {r : Int64} {b : byteReader} (h : r.toInt = (b.b.data.size : Int) - b.off.toInt) (h4 : 4 ≤ r.toInt) :
     4 ≤ (b.b.data.size : Int) - b.off.toInt := h ▸ h4

@@ -5,7 +5,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace zstdgo
-local macro "a!" : term => `((by with_reducible assumption))
 macro "t_num" : tactic => `(tactic| (
   simp only [Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, UInt8.le_iff_toNat_le, len_int, conv8_i, Int64.reduceToInt, Go2Lean.natCast_eq_cast] at *
   try omega
@@ -150,16 +149,16 @@ theorem meanings.correct : meanings.spec := by
 go_spec meanings.correct
 macro "t_pre" "[" l:term,* "]" : tactic => `(tactic| first
   | with_reducible assumption
-  | exact congrArg Int.ofNat same_size
-  | exact pre_valid (Eq.trans a! same_size) (norm_of (l := [$l,*]) same_size a! a! rfl (by decide)) rfl (by decide +kernel)
+  | exact congrArg Int.ofNat replicate_size
+  | exact pre_valid (Eq.trans a! replicate_size) (norm_of (l := [$l,*]) replicate_size a! a! rfl (by decide)) rfl (by decide +kernel)
   | with_reducible exact (a! : _ → _ = none) (by decide)
   | (have e := (show _ ≤ (53 : Int) → _ = none by assumption) (by decide)
      first
      | exact ((show _ = none → (¬ _ = none ∧ _) ∧ _ by assumption) e).1.1
      | (refine pre_good a! e a! a! ?_ ?_
-        · dsimp only; exact pre_valid (Eq.trans a! same_size) (norm_of (l := [$l,*]) same_size a! a! rfl (by decide)) rfl (by decide +kernel)
+        · dsimp only; exact pre_valid (Eq.trans a! replicate_size) (norm_of (l := [$l,*]) replicate_size a! a! rfl (by decide)) rfl (by decide +kernel)
         · dsimp only; unfold known; decide)
-     | exact pre_standard a! e (norm_of (l := [$l,*]) same_size a! a! rfl (by decide)) rfl ⟨rfl, by decide +kernel⟩
+     | exact pre_standard a! e (norm_of (l := [$l,*]) replicate_size a! a! rfl (by decide)) rfl ⟨rfl, by decide +kernel⟩
      | skip)
   | skip)
 theorem predefined.correct : predefined.spec := by

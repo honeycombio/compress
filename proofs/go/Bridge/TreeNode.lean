@@ -38,11 +38,9 @@ theorem shl64 (x : UInt64) (n : Nat) (h : n < 64) (hx : x.toNat < 2 ^ (64 - n)) 
   rw [Bridge.shl x n h, Nat.shiftLeft_eq, Nat.mod_eq_of_lt]
   have := (Nat.mul_lt_mul_right (Nat.two_pow_pos n)).2 hx
   rwa [← Nat.pow_add, show 64 - n + n = 64 by omega] at this
-theorem conv16_64 (x : UInt16) : (conv x : UInt64).toNat = x.toNat := by
-  have := x.toNat_lt; simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt64.ofInt]; omega
 theorem set_parent (e : UInt64) (p : UInt16) : let v : UInt64 := (e &&& (0xffff0000ffffffff : UInt64)) ||| ((conv p : UInt64) <<< (32 : UInt64)); nCount v = nCount e ∧ nParent v = p.toNat ∧ nSym v = nSym e ∧ nBits v = nBits e := by
   intro v
-  have a := conv16_64 p; have b := p.toNat_lt
+  have a := Bridge.conv16_64 p; have b := p.toNat_lt
   have h := put_field (e := e) (v := v) (x := p.toNat) (s := 32) (w := 16) b (by decide) mask_parent (by
     rw [UInt64.toNat_or, UInt64.toNat_and, show (32 : UInt64) = UInt64.ofNat 32 from rfl, shl64 _ _ (by decide) (by omega), a])
   exact ⟨by simpa [nCount] using h.2 0 32 (by decide) (by decide), h.1, h.2 48 8 (by decide) (by decide), by rw [← bits_mod, ← bits_mod]; exact h.2 56 8 (by decide) (by decide)⟩

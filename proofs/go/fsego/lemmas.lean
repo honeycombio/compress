@@ -386,7 +386,6 @@ theorem same_len (g : built v nx u) (g' : going d i 0 h 0) (q' : kept d0 v) (q :
   rw [g.at.1, len_int, sz, q.log, q'.log]
 theorem shift_pos (hv : valid d) : 0 ≤ (if d.actualTableLog.toNat < 64 then (1 : Int64) <<< Int64.ofNat d.actualTableLog.toNat else 0).toInt := by
   have := hv.nums; rw [shift_int (by omega)]; exact Int.natCast_nonneg _
-theorem byte_pos (x : UInt8) : 0 ≤ (conv x : Int64).toInt := by rw [conv8_i]; exact Int.natCast_nonneg _
 theorem word_pos (x : UInt32) : 0 ≤ (conv x : Int64).toInt := by rw [conv32_i]; exact Int.natCast_nonneg _
 /-- The argument of `highBits`. -/
 theorem high_arg {n : Int64} (g : built v nx u) (hv : valid d0) (q' : kept d0 v) (h0 : 0 ≤ u.toInt) (hu : u < n) (hn : (v.decTable.data.size : Int) = n.toInt) :

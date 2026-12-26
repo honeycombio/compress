@@ -1,5 +1,5 @@
 import Zstd.Dec.Bits
-import Zstd.Dec.Fn
+import Zstd.TCB.Variants
 /-! The code that `decode` and `decodeSync` share, for each kind of processor: the reads from the stream. The two keep some things in different
 registers. -/
 set_option linter.unusedSimpArgs false

@@ -6,12 +6,6 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace fsego
-local macro "a!" : term => `((by with_reducible assumption))
-macro "s_ptr" b:ident : tactic => `(tactic| (
-  z_dead
-  all_goals rcases $b:ident with _ | $b:ident
-  all_goals z_ptr
-  all_goals first | exact absurd True.intro (by assumption) | exact rfl | with_reducible contradiction | skip))
 attribute [local irreducible] reads starts empty first64 filled filling can got loaded64 within log2
 theorem bitReader.getBitsFast.correct : bitReader.getBitsFast.spec := by
   intro b n

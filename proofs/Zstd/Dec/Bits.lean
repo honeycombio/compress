@@ -1,5 +1,5 @@
 import Zstd.Tac
-import Zstd.Spec.Seq
+import Zstd.TCB.Seq
 /-! The arithmetic of Go's bit reader: 8 bytes of the stream from byte `c` on, of which `r` bits are used. -/
 namespace Zstd.Dec
 open Zstd.Asm Zstd.Seq
@@ -61,8 +61,6 @@ theorem word_byte {N c : Nat} (h : 1 ≤ c) : word N c * 2 ^ 8 % W64 ||| N / 2 ^
 /-- A read that `take` allows is one that the reader has the bits for. -/
 theorem Got.take {N c r b g : Nat} (h : Got N c r b g) (hr : r + b ≤ 64) : take N (8 * c + 64 - r) b = some (g, 8 * c + 64 - (r + b)) := by
   rw [Seq.take, ite_eq_left (by omega), h.eq hr, show 8 * c + 64 - r - b = 8 * c + 64 - (r + b) by omega]
-/-- At the start of the stream, a read of more bits than there are is one that `take` does not allow. -/
-theorem take_none {N r b : Nat} (hr : r ≤ 64) (h : 64 < r + b) : take N (8 * 0 + 64 - r) b = none := by rw [Seq.take, ite_eq_right (by omega)]
 /-- BMI2 reads the bits of all three states at once. What it takes for each is in range, and is right if there are enough for all three. -/
 theorem Got.split {N c r a b d g : Nat} (h : Got N c r (a + b + d) g) :
     (g / 2 ^ d / 2 ^ b < 2 ^ a ∧ g / 2 ^ d % 2 ^ b < 2 ^ b ∧ g % 2 ^ d < 2 ^ d) ∧

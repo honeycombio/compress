@@ -1,5 +1,5 @@
 import Zstd.Fse.Contract
-import Zstd.Spec.Test
+import Zstd.Test.Fse
 /-! `Pre` can hold: a memory with the RFC's distribution of literal lengths. Without one, the theorems could be about nothing. -/
 namespace Zstd.Fse
 open VG

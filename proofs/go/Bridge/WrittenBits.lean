@@ -45,10 +45,6 @@ theorem Bits.Then.all (h : w.Then v n w') (k : w.Ok) : w'.Ok ∧ w'.at = w.at + 
   obtain ⟨k2, a2, e2⟩ := h2.all k1
   obtain ⟨k3, a3, e3⟩ := h3.all k2
   exact ⟨k3, by omega, by rw [e3, e2, e1, a1]⟩
-/-- The bytes of a number, the lowest first. -/
-def bytes (c : Nat) : Nat → List Nat
-  | 0 => []
-  | k + 1 => c % 256 :: bytes (c / 256) k
 theorem bytes_length {c : Nat} : ∀ {k : Nat}, (bytes c k).length = k
   | 0 => rfl
   | k + 1 => by rw [bytes, List.length_cons, bytes_length]

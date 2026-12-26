@@ -10,7 +10,6 @@ abbrev sy (d : fseEncoder) : List Nat := d.ct.tableSymbol.data.toList.map (·.to
 
 /-! ### Numbers -/
 theorem get_nat {t : Slice UInt8} {k : Nat} (h : k < t.data.size) : (t.data.toList.map (·.toNat)).getD k 0 = (t.data[k]!).toNat := by simp [List.getD_eq_getElem?_getD, h]
-theorem get_nat16 {t : Slice UInt16} {k : Nat} (h : k < t.data.size) : (t.data.toList.map (·.toNat)).getD k 0 = (t.data[k]!).toNat := by simp [List.getD_eq_getElem?_getD, h]
 theorem get_int {t : Slice Int16} {k : Nat} (h : k < t.data.size) : (t.data.toList.map (·.toInt)).getD k 0 = (t.data[k]!).toInt := by simp [List.getD_eq_getElem?_getD, h]
 theorem valid.nums {d : fseEncoder} (h : valid d) : d.norm.data.size = 256 ∧ 1 ≤ d.symbolLen.toNat ∧ d.symbolLen.toNat ≤ 255 ∧ 5 ≤ d.actualTableLog.toNat ∧ d.actualTableLog.toNat ≤ 9 ∧ (pr d).length = d.symbolLen.toNat := by
   obtain ⟨h1, h2, h3⟩ := h
@@ -383,7 +382,6 @@ theorem encodes_of {d : fseEncoder} {i : Int64} {n : Int16} (v : valid d) (f : f
     exact this
 
 theorem valid_same {d : fseEncoder} (v : valid d) : ∀ ⦃e : fseEncoder⦄, same d e → valid e := fun _ h => h.valid v
-theorem same_size {α : Type} {n : Nat} {a : α} {h : (List.replicate n a).length < 2 ^ 63} : (Slice.ofList (List.replicate n a) h).data.size = n := by simp [Slice.ofList]
 theorem sums.size {d : fseEncoder} {a : Slice Int16} {i : Int64} (g : sums d a i) : 256 ≤ a.data.size := g.1
 theorem placed.size {d : fseEncoder} {a : Slice Int16} {i : Int64} (g : placed d a i) : 256 ≤ a.data.size := g.1
 theorem sized.size {d : fseEncoder} (g : sized d) : d.ct.tableSymbol.data.size = 2 ^ d.actualTableLog.toNat ∧ d.ct.stateTable.data.size = 2 ^ d.actualTableLog.toNat ∧ d.ct.symbolTT.data.size = 256 := g
