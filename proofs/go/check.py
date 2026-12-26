@@ -12,7 +12,7 @@ sys.dont_write_bytecode=True; sys.stdout.reconfigure(line_buffering=True)
 HERE=os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
 PROOFS=os.path.join(HERE,'..'); sys.path.insert(0,PROOFS+'/check')
 import gaps
-REPO='https://github.com/lizthegrey/go2lean'; COMMIT='61e00232afcffdd2240deb06ed24b7e70eba29cc'
+REPO='https://github.com/lizthegrey/go2lean'; COMMIT='0fec6cbf5ff9501979f2fb83280990fe36feb570'
 STD=['propext','Classical.choice','Quot.sound']
 # What go2lean takes as given: the contracts of the functions that are //lean:trusted.
 TRUSTED={'zstdgo':['fseDecoder.fillDtable'],'huffgo':['load32','load64','Decoder.decompress4X8bit']+[f'Decoder.decompress{n}x_{b}main_loop_asm' for n in '14' for b in ('4b_','8b_','')]+['Scratch.fseWeights'],'fsego':['load64'],'decgo':['load32','load64','sequenceDecs.decodeAsm','executeSimpleAsm','sequenceDecs.decodeSyncAsm'],'encgo':['encodeSeqsChunk'],'fencgo':[],'treego':[],'streamgo':['store64'],'packgo':['Scratch.'+t for t in ('buildCTableLog','write','compressor','estTableSize','minNewSize')]}
