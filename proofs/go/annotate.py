@@ -11,6 +11,9 @@ def die(*a): print('FAIL: annotate.py:',*a); sys.exit(1)
 def lean(s,ind=''): return ''.join(f'{ind}//lean:{l}\n' for l in s.split('\n'))
 # A file that Go always builds, or always for assembly on amd64 and arm64: no other file can then have the same function for some system or tag.
 BUILT=(None,'//go:build (amd64 || arm64) && !noasm && gc')
+# What gives the model a copy, where Go has a second name for the memory: a cut that puts in a new helper of this kind must name it here. Left out are the uses that only read: a loop
+# over the copy, because the loop's invariant says that the memory itself stays as it is, and estimateSize, because go2lean refuses a write to what it gets.
+COPIES=re.compile(r'(?<!range )(?<!estimateSize\()\b(?:lone|clone|front|weights|head|headCount|counts|table|slices\.Clone)\(')
 class Package:
     """The code of a package in `dir`, for the package `name` here.
     cuts: (a piece of the code, what stands in its place, why)
@@ -36,7 +39,7 @@ class Package:
     def decl(p,x):
         """A declaration with a body, and its doc comment. If a cut gives it a copy of memory, SHARED or TRUSTED must have it."""
         t=p.find(r'^(?://.*\n)*'+re.escape(x)+r'(?:.*\{\n(?:.*\n)*?\}|.*)$',x).group(0)+'\n'; c=p.cut(t); has=[k for f,s in p.src if t in s for k in (*SHARED.get(f'{p.dir}/{f}',()),*TRUSTED.get(f'{p.dir}/{f}',()))]
-        if c.count('lone(')>t.count('lone(') and x not in has and '' not in has: die(p.dir,f'has memory with two names in "{x}", where the model gets a copy. Read it, and list it in SHARED.')
+        if len(COPIES.findall(c))>len(COPIES.findall(t)) and x not in has and '' not in has: die(p.dir,f'has memory with two names in "{x}", where the model gets a copy. Read it, and list it in SHARED.')
         return c
     def fn(p,x):
         t=p.decl(x)
@@ -1363,7 +1366,7 @@ PACKCUTS=[
 ('	for _, v := range in {\n','	for i, v := range in {\n		_ = i\n','the invariant needs the index'),
 ('range s.count[:] {','range s.count {','go2lean has no range over a part of an array'),
 ('	for _, v := range s.count[:s.symbolLen] {\n','	for i, v := range front(s.count, s.symbolLen) {\n		_ = i\n',HALF+'; the invariant needs the index'),
-('s.count[:s.symbolLen]','front(s.count, s.symbolLen)',HALF),
+('range s.count[:s.symbolLen] {','range front(s.count, s.symbolLen) {',HALF),('estimateSize(s.count[:s.symbolLen])','estimateSize(front(s.count, s.symbolLen))',HALF+', which estimateSize only reads: go2lean refuses a write to it'),
 ('math.MaxInt-1','1<<63-2','go2lean has no math.MaxInt: this is what it is on 64-bit systems'),
 ('(s *Scratch) prepare(in []byte) (*Scratch, error)','(s *Scratch) prepare(in []byte) error','go2lean has no pointer that a function returns: s is not nil here, and prepare returns it'),
 ('		return nil, ErrTooBig\n','		return ErrTooBig\n','as before'),('		return nil, errors.New("invalid','		return errors.New("invalid','as before'),

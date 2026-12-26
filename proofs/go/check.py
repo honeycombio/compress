@@ -268,7 +268,7 @@ SOURCE={
  'the buildDtable of fse changes a probability while it reads them':('fse/decompress.go','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n\t\t\tif ss > 0 {\n\t\t\t\ts.norm[ss]--\n\t\t\t}\n\t\t\tif ss+1 < int(s.symbolLen) {\n\t\t\t\ts.norm[ss+1]++\n\t\t\t}\n'),
  'fse.Decompress skips the first byte of its input':('fse/fse.go','\ts.br.init(in)\n','\ts.br.init(in[1:])\n'),
 }
-# Writes to the input of a decoder: (a file, its code, what is there instead, the package that go2lean must refuse).
+# Writes to the input of a decoder, or to huff0's histogram through a second name: (a file, its code, what is there instead, the package that go2lean must refuse).
 CLOSE='func (b *%s) close() error {\n'
 WIPES={
  'Decompress1X wipes its input when the last loop ends':('huff0/bitreader.go',CLOSE%'bitReaderShifted',CLOSE%'bitReaderShifted'+'\tclear(b.in)\n','huffgo'),
@@ -283,6 +283,8 @@ WIPES={
  'the bit reader of fse wipes its input when it is done':('fse/bitreader.go',CLOSE%'bitReader',CLOSE%'bitReader'+'\tclear(b.in)\n','fsego'),
  'the bit reader of zstd wipes its input when it is done':('zstd/bitreader.go',CLOSE%'bitReader',CLOSE%'bitReader'+'\tclear(b.in)\n','decgo'),
  'the bit reader of zstd changes its input when it starts':('zstd/bitreader.go','\tb.cursor = len(in)\n','\tb.cursor = len(in)\n\tin[0] = 0\n','decgo'),
+ 'buildCTable forgets a symbol through a second name for the histogram':('huff0/compress.go','	return s.buildCTableLog()\n}','	h := s.count[:s.symbolLen]\n	h[0] = 0\n	return s.buildCTableLog()\n}','packgo'),
+ 'estimateSize changes the histogram that it gets':('huff0/huff0.go','func (c cTable) estimateSize(hist []uint32) int {\n','func (c cTable) estimateSize(hist []uint32) int {\n	h := hist\n	h[0] = 0\n','packgo'),
  'decode wipes the literals, which can be the input':('zstd/seqdec_asm.go','\tif ctx.litRemain < 0 {\n','\tclear(s.literals)\n\tif ctx.litRemain < 0 {\n','decgo'),
 }
 def planted(f,a,b,pkg=None):

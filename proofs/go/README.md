@@ -200,7 +200,8 @@ and adds contracts and loop invariants as comments.
   and `compress` changes nothing in the `Scratch`. `compress1xDo` has two names for its output, and `compress4X` has them for its input: there too `annotate.py` stops at anything new.
   A contract speaks only of the start and the end, so a change that is undone in between would get past it. That is why `annotate.py` also has, for each function that uses
   shared memory where the model has a copy, the names of that memory and a hash of the lines that say them (`SHARED`). It stops when one of these lines changes or a new one
-  comes, so that somebody reads them again. It also stops when a function that is not in `SHARED` would get such a copy. That such a change is right is not proved.
+  comes, so that somebody reads them again. It also stops when a function that is not in `SHARED` would get such a copy for more than a loop
+  that reads it or huff0's `estimateSize`, where go2lean refuses a write. That such a change is right is not proved.
 - For the decoders it rests on go2lean alone, with no copy. A reader keeps the caller's memory, and its field has `//lean:reads`: go2lean refuses a write through that
   field, and one by another name while the reader can still be read. It takes a later write as a change of the parameter, and then the contract is false.
   For the calls of the assembly, the item on `Bridge/Trusted.lean` above is the proof.
