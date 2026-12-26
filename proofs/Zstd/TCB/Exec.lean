@@ -1,4 +1,5 @@
 import Zstd.TCB.Seq
+set_option autoImplicit false
 /-! What sequences make: RFC 8878, 3.1.1.4. `Zstd/Test/Exec.lean` runs it on small examples. -/
 namespace Zstd.Seq
 local notation "Byte" => BitVec 8

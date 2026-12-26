@@ -87,6 +87,7 @@ run_cmd
       match kind with
       | "spec" => return !(spec && xs.isEmpty)
       | "contract" => return !(spec && xs.size == 1 && (← xs.allM fun x => do let a ← Meta.inferType x; return [`IsAsm, `IsCall].any fun h => a == mkConst (n.getPrefix ++ h)))
+      | "is" => return !(xs.isEmpty && is.any fun x => t == mkConst x)
       | "run" => return !(← isRun n.getPrefix is off xs t)
       | _ => return false
     if bad then logError m!"{n} states something else: {c.type}"
@@ -97,7 +98,8 @@ run_cmd
 '''
 def audit(mods,allowed,claims):
     """Whether every declaration of these modules uses only these axioms, and what Lean says. claims: theorem -> (what it must state, its axioms, names, a number). It must state
-    'spec', the contract that go2lean wrote, 'contract', the same if the function is a run of the assembly, or 'run', the names say of what: see `isRun`. '' is anything."""
+    'spec', the contract that go2lean wrote, 'contract', the same if the function is a run of the assembly, 'is', the definition that has the one name, or 'run', the names
+    say of what: see `isRun`. '' is anything."""
     name=lambda x:'`'+x; names=lambda xs:'['+', '.join(map(name,xs))+']'
     t='import Lean\n'+''.join(f'import {m}\n' for m in mods)+f'def mods : List Lean.Name := {names(mods)}\ndef allowed : List Lean.Name := {names(allowed)}\n'+\
       'def claims : List (Lean.Name × String × List Lean.Name × Nat × List Lean.Name) := ['+',\n'.join(f'({name(n)}, "{k}", {names(i)}, {o}, {names(a)})' for n,(k,a,i,o) in claims.items())+']\n'+LEAN
@@ -108,14 +110,15 @@ TRUST='''open Lean Elab
 /-- What a definition says something with: what its type, its value and its constructors use. -/
 def uses (c : ConstantInfo) : Array Name := c.type.getUsedConstants ++ (c.value? (allowOpaque := true)).elim #[] (·.getUsedConstants) ++
   match c with | .inductInfo v => v.ctors.toArray | _ => #[]
-/-- What a file outside a folder TCB can have: what Lean notes about the definitions of the file itself, or uses only for proofs or to compile, and four that are looked at below. Anything else could change
+/-- What a file outside a folder TCB can have: what Lean notes about the definitions of the file itself, or uses only for proofs or to compile, and four that are looked at below. A function in the place of
+one of another file (`csimp`) is not here, because `audit` runs what these files import. Anything else could change
 what the text of another file means, such as a second name for a definition (`export`), so a kind that is not here has to be read about first. -/
-def known (e : Name) : Bool := [`Lean.Compiler, `Lean.IR, `Lean.Linter, `Lean.Meta.Grind].any (·.isPrefixOf (privateToUserName e)) || ((toString e).splitOn "._@.Go2Lean.SimpAttr.").length > 1 ||
+def known (e : Name) : Bool := privateToUserName e != `Lean.Compiler.CSimp.ext && ([`Lean.Compiler, `Lean.IR, `Lean.Linter, `Lean.Meta.Grind].any (·.isPrefixOf (privateToUserName e)) || ((toString e).splitOn "._@.Go2Lean.SimpAttr.").length > 1 ||
   [`Lean.Parser.parserExtension, `Lean.Elab.macroAttribute, `Lean.Elab.Tactic.tacticElabAttribute, `Lean.Meta.instanceExtension, `Lean.Meta.instanceExtension.moduleSummary,
    `Lean.declRangeExt, `Lean.docStringExt, `Lean.moduleDocExt, `Lean.modPkgExt, `Lean.extraModUses, `Lean.indirectModUseExt, `Lean.deprecatedModuleExt, `Lean.metaExt, `Lean.namespacesExt, `Lean.protectedExt, `Lean.exportedAxiomsExt,
    `Lean.structureExt, `Lean.projectionFnInfoExt, `Lean.auxRecExt, `Lean.noConfusionExt, `Lean.sparseCasesOnExt, `Lean.Meta.sparseCasesOnInfoExt, `Lean.Meta.Match.Extension.extension, `recExt, `reducibilityCore,
    `Lean.Elab.Structural.eqnInfoExt, `Lean.Elab.WF.eqnInfoExt, `Lean.Meta.structuralRecArgPosExt, `Lean.Elab.Term.elabAsElim, `Lean.Meta.completionBlackListExt,
-   `Lean.Meta.simpExtension, `Lean.Meta.simpExtension.moduleSummary, `Lean.Meta.congrKindsExt, `Lean.backwardDefeqAttr, `Lean.defeqAttr, `internalSpecMap].contains (privateToUserName e)
+   `Lean.Meta.simpExtension, `Lean.Meta.simpExtension.moduleSummary, `Lean.Meta.congrKindsExt, `Lean.backwardDefeqAttr, `Lean.defeqAttr, `internalSpecMap].contains (privateToUserName e))
 /-- The classes that such a file can have instances of. If a claim uses one of these instances, it has its name. One of a coercion would leave no name behind. -/
 def classes : List Name := [`Decidable, `DecidableEq, `Repr, `Inhabited, `SizeOf]
 /-- What module `i` adds to `x`. -/

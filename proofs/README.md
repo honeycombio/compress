@@ -27,7 +27,8 @@ A proof is worth no more than the statement it proves. Lean checks everything el
 `Zstd/TCB`, and for the Go code `go/TCB` and the files `contracts.go`. `go/check.py` follows the statements to every definition that they
 use, and fails if one is somewhere else. It also fails if another file has something that can change what the text of a trusted one means: a second
 name for a definition (`export`), a coercion, or a `notation` or `macro` for anything but tactics. It has a list of what such a file may have, and
-stops at any other kind of thing that Lean keeps about a file. In `Zstd/TCB`:
+stops at any other kind of thing that Lean keeps about a file. This finds mistakes. It is no defence against a tactic that is written to
+change a trusted file or the check while Lean runs, so read a new `elab` or `run_cmd` before you run it. In `Zstd/TCB`:
 
 | File | What it says |
 |---|---|

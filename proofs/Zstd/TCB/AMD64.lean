@@ -1,5 +1,6 @@
 import Zstd.TCB.Variants
 import VerifiedGarbage.TCB.X86_64.Isa
+set_option autoImplicit false
 /-! The instructions that Verified Garbage's x86-64 machine does not have, quoted from the Intel SDM, Vol. 2. -/
 namespace Zstd.AMD64
 open VG.X86_64 hiding Src Cond

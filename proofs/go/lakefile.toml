@@ -111,6 +111,7 @@ roots = [
   "TCB.Input",
   "TCB.Packed",
   "TCB.Start",
+  "TCB.Steps",
   "TCB.Sync",
   "TCB.Values",
   "TCB.Weight",

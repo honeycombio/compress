@@ -1,4 +1,5 @@
 import VerifiedGarbage.TCB.AArch64.Isa
+set_option autoImplicit false
 /-! The instructions that Verified Garbage's arm64 machine does not have, from the Arm Architecture Reference Manual (DDI 0487, C6.2). -/
 namespace Zstd.ARM64
 open VG.AArch64 hiding Cond

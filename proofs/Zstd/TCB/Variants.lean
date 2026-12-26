@@ -1,3 +1,4 @@
+set_option autoImplicit false
 /-! The variants that the assembly functions have. -/
 namespace Zstd.Asm
 inductive Arch | amd64 | arm64

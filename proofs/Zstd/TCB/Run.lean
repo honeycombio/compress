@@ -1,3 +1,4 @@
+set_option autoImplicit false
 /-! How code runs: the rules for jumps, and what it is to return. -/
 namespace Zstd.Asm
 /-- A line of code whose instructions are `J` and whose conditions are `C`. -/

@@ -1,4 +1,5 @@
 import Zstd.TCB.Seq
+set_option autoImplicit false
 /-! How Go has the cells of its decoding tables in memory, and which are good. `decode` and `decodeSync` share it. -/
 namespace Zstd.Dec
 open Zstd.Seq

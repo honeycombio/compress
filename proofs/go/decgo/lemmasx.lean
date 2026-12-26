@@ -1,5 +1,6 @@
 import decgo.lemmas
 import Bridge.ExeFacts
+import TCB.Steps
 open Go2Lean Std.WP Bridge
 set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
@@ -97,8 +98,8 @@ theorem extend.correct : extend.spec := by
   · omega
   · exact start_of (by omega) (by with_reducible assumption) (by with_reducible assumption)
 go_spec extend.correct
-/-- What `decode` leaves, if it returns no error, is what `executeSimple` needs. -/
-theorem executes {t : sequenceDecs} (g : good s) (h : done' s t seqs) : able seqs t.literals ∧ sized seqs t.literals t.seqSize := by
+theorem executes : Executes := by
+  intro s t seqs g h
   obtain ⟨⟨x, e, -, -, z, -⟩, l⟩ := h
   have l : t.literals = s.literals := by rw [l]
   have a := (g.1.size_le e).2; have b := (g.1.small e).2

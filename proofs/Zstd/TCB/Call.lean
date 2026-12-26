@@ -1,4 +1,5 @@
 import VerifiedGarbage.TCB.Mem
+set_option autoImplicit false
 /-! What all contracts say about where things are. -/
 namespace Zstd
 open VG

@@ -1,3 +1,4 @@
+set_option autoImplicit false
 /-! How zstd's encoder writes sequences, the other way around from RFC 8878, 3.1.1.3.2.1: with FSE tables that take a state and a code to the bits that
 leave the state and to the next state, into a stream that grows at its high end. -/
 namespace Zstd.Enc

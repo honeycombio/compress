@@ -1,4 +1,5 @@
 import Zstd.TCB.Call
+set_option autoImplicit false
 /-! What xxhash's two functions, `Sum64(b []byte) uint64` and `writeBlocks(s *Digest, b []byte) int`, are given and what they promise, the same for both architectures.
 The theorems, `sum64_vg` and `writeBlocks_vg` in `AMD64/Xxh.lean` and `ARM64/Xxh.lean`, say that `Pre` leads to `Post`.
 

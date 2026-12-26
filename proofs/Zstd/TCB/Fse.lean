@@ -1,3 +1,4 @@
+set_option autoImplicit false
 /-! What an FSE decoding table must hold: RFC 8878, 4.1.1. The theorems about `buildDtable_asm` say that it builds this
 table. `Zstd/Test/Fse.lean` checks it against the three tables that the RFC prints in its Appendix A.
 

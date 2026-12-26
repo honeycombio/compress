@@ -1,3 +1,4 @@
+set_option autoImplicit false
 /-! How zstd's sequences are decoded: RFC 8878, 3.1.1.3.2.1.2 and 3.1.1.5. `Zstd/Test/Seq.lean` checks the rule for repeated offsets
 against the RFC's Table 18.
 

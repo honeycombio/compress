@@ -58,7 +58,7 @@ bytes (the stream, the history or dictionary, and the capacities of the literals
   error, the format has no such block of that many sequences.
 - If `executeSimple` returns no error, the output is the old output, what the sequences make, and the
   literals left over. If it returns an error, an offset reaches back further than the format allows.
-  It needs of the sequences what `decode` ensures, which `executes` in `decgo/lemmasx.lean` proves.
+  It needs of the sequences what `decode` ensures, as `Executes` says.
 - If `decodeSyncSimple` returns true and no error, all of this holds of its output and repeated
   offsets, and the output is not above its limit either. If it returns an error, the format has no
   such block that fits: in the maximum size, in the limit, and, if the frame gives its size, in the
@@ -90,7 +90,7 @@ gives the sequences back is proved in `proofs/Zstd/Enc/Inverse.lean`.
 same probabilities: from the state and bits that they give for a symbol, a decoder gets that symbol
 and the state before it. `encgo/ctable.lean` and `Bridge/CodeFacts.lean` prove this. No assembly is
 involved. Such tables are what the loop in `encode` needs, for codes with a probability above 0, not too many
-extra bits, and a first state that is in the table: `fits_of` in `Bridge/FitFacts.lean`.
+extra bits, and a first state that is in the table: `FitsOf` says this.
 
 **Making a Huffman code.** huff0's `buildCTableLog` chooses the code from how often each symbol comes. Given 2 to 256 symbols of which the last
 and at least one other are used, counts that add up to at most 2^19 - 2, and a limit of 1 to 11 bits that is enough for that many used symbols:
@@ -221,6 +221,7 @@ The words of what is proved are in `TCB/`, in the files `contracts.go`, and in w
 | `TCB/Huff`, `Dec`, `Exe`, `Sync` | What it is to decode Huffman streams and sequences, in Go's terms |
 | `TCB/Written`, `Coded`, `Packed` | What huff0 may write, and when a decoder gets the input back |
 | `TCB/Enc`, `Code` | The same for sequences, and for their encoding tables |
+| `TCB/Steps` | What one claim gives the next |
 | `TCB/Asm`, `Call/`, `Values` | That a call is a run of the machine code, and where it finds Go's values |
 | `contracts.go` in each package | The same words for go2lean, and the contracts of the functions that it takes as given |
 

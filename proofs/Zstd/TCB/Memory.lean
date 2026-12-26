@@ -3,6 +3,7 @@ import Zstd.TCB.Enc
 import Zstd.TCB.Huff
 import Zstd.TCB.Seq
 import Zstd.TCB.Variants
+set_option autoImplicit false
 /-! Where the things are that each function is given, and what it may read and write: `rd` and `wr`, with its arguments at `P`. A function whose name begins with `buildDtable`
 has them in `Zstd.Fse`, `decompress1x` in `Zstd.Huff1`, `decompress4x` in `Zstd.Huff4`, `encodeSeqs` in `Zstd.Enc`, `sequenceDecs_decode_` in `Zstd.Dec`,
 `sequenceDecs_executeSimple` in `Zstd.Exe`, and `sequenceDecs_decodeSync` in `Zstd.Sync`. `Contract.lean` in the folder of that name says what each promises, which nobody has to trust. -/

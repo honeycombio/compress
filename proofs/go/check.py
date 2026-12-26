@@ -29,8 +29,10 @@ AXIOMS={**{a+'.contract':STD for a in ASM},**{'zstdgo.'+n:STD for n in ('fillDta
  'packgo.Compress1X.correct':of('packgo',''),'packgo.Compress4X.correct':of('packgo',''),'packgo.Scratch.RestorePrevTable.correct':STD,'packgo.Scratch.TransferCTable.correct':STD,'packgo.calls_possible':STD,
  'packgo.Scratch.buildCTableLog.contract':STD,'packgo.Scratch.write.contract':STD,'packgo.Scratch.compressor.contract':of('streamgo','store'),'Zstd.Written.packedBack':STD,'Zstd.Written.chain':['propext','Classical.choice']}
 MODULES=sorted({f[:-len('.lean')].replace(os.sep,'.') for p in ('Bridge','TCB','TCB/Call',*PACKAGES) for f in glob.glob(p+'/*.lean')}|{f'{p}.{p}_gen' for p in PACKAGES}|{'All'})
+# What the theorems state that are not about one function.
+STATES={'decgo.executes':'decgo.Executes','Zstd.Enc.fits_of':'Zstd.Enc.FitsOf','Zstd.Written.packedBack':'Zstd.Written.PackedBack','Zstd.Written.chain':'Zstd.Written.Chain'}
 # What the README claims. The proofs of the packages that are not here only serve these.
-CLAIMED=[n for n in AXIOMS if n.endswith('.correct') and n.split('.')[0] not in ('fsego','fencgo','treego','streamgo')]+['decgo.executes','Zstd.Enc.fits_of','Zstd.Written.packedBack','Zstd.Written.chain']+[f'Zstd.{a}.{x}' for a in ('AMD64','ARM64') for x in ('sum64_vg','writeBlocks_vg')]
+CLAIMED=[n for n in AXIOMS if n.endswith('.correct') and n.split('.')[0] not in ('fsego','fencgo','treego','streamgo')]+[*STATES]+[f'Zstd.{a}.{x}' for a in ('AMD64','ARM64') for x in ('sum64_vg','writeBlocks_vg')]
 # What is trusted for that in the place of a proof: that a call is a run of a function that is proved, and the contracts of the others.
 CALLS=[a[:-len('contract')]+('IsAsm' if a[:-len('.contract')] in ASM else 'IsCall') for a in AXIOMS if a.endswith('.contract')]
 GIVEN=[f'{p}.{t}.trusted' for p in PACKAGES for t in TRUSTED[p] if f'{p}.{t}.contract' not in AXIOMS]
@@ -85,11 +87,11 @@ def proofs():
         s=open(m.replace('.','/')+'.lean').read()
         if x:=re.search(r'\b(sorry|sorryAx|admit|native_decide|skipKernelTC)\b|^\s*axiom\b',s,re.M):
             if not m.endswith('_gen') or s.count('\naxiom ')!=len(TRUSTED[m.split('.')[0]]) or re.search(r'\b(sorry|sorryAx|admit|native_decide|skipKernelTC)\b',s): die(m,'has',x.group(0).strip())
-    kind=lambda n:'contract' if n.endswith('.contract') else 'spec' if n.endswith('.correct') else ''
-    n,out=gaps.audit(MODULES,STD+[f'{p}.{t}.trusted' for p in PACKAGES for t in TRUSTED[p]],{n:(kind(n),a,[],0) for n,a in AXIOMS.items()})
+    kind=lambda n:'contract' if n.endswith('.contract') else 'spec' if n.endswith('.correct') else 'is' if n in STATES else ''
+    n,out=gaps.audit(MODULES,STD+[f'{p}.{t}.trusted' for p in PACKAGES for t in TRUSTED[p]],{n:(kind(n),a,[STATES[n]] if n in STATES else [],0) for n,a in AXIOMS.items()})
     if not n: die('axioms:',out[:4000])
     k,out=trusted()
-    if not k: die('something outside TCB and contracts.go says what is claimed:',out[:4000])
+    if not k: die('something outside TCB and contracts.go says what is claimed, or could change what that means. If Lean calls it by a new name, read what it does, and then add it to `known` or `classes` in check/gaps.py:',out[:4000])
     print(f'trusted: all {k} definitions that the claims are made of are in TCB, Zstd/TCB, the files contracts.go or what go2lean makes of the Go code')
     with concurrent.futures.ThreadPoolExecutor(min(4,os.cpu_count() or 1)) as ex:
         for m,r in zip(MODULES,ex.map(lambda m:run('lake','env','leanchecker',m),MODULES)):
@@ -283,6 +285,7 @@ SOURCE={
  'a definition for contracts is in a file of its own':('proofs/go/decgo/aux.go','','package decgo\n\n//lean:def True\nfunc weak(s sequenceDecs) bool { return true }\n'),
  'a definition of helpers.go says that it is in contracts.go':('proofs/go/decgo/helpers.go','package decgo\n','package decgo\n\n//line contracts.go:200\n'),
  'helpers.go has a variable':('proofs/go/decgo/helpers.go','package decgo\n','package decgo\n\n/**/ var bound = [1]int{7}\n'),
+ 'helpers.go has a function that is no word for contracts':('proofs/go/decgo/helpers.go','package decgo\n','package decgo\n\nfunc pick[T any](x T) T { return x }\n'),
 }
 # Writes to the input of a decoder, or to huff0's histogram through a second name: (a file, its code, what is there instead, the package that go2lean must refuse).
 CLOSE='func (b *%s) close() error {\n'
@@ -339,6 +342,7 @@ if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
      'an instance of the library goes before others':('attribute [instance high] instMinNat\n',[],'an instance of another file'),
      'a coercion adds one to the length of a list, which go2lean does not notice':('instance (priority := high) (l : List (BitVec 8)) : CoeT Nat l.length Int := ⟨Int.ofNat (l.length + 1)⟩\n',[],'an instance of CoeT'),
      'every if in a do block is true':('import Lean\nopen Lean Elab Do\n@[doElem_elab Lean.Parser.Term.doIf] def always : DoElab := fun _ _ => throwUnsupportedSyntax\n',[],'something of Lean.Elab.Do.doElemElabAttribute'),
+     'a function in the place of one of the library':('def next (n : Nat) : Nat := n + 1\n@[csimp] theorem next_eq : @Nat.succ = @next := rfl\n',[],'something of Lean.Compiler.CSimp.ext'),
      'a definition with the name of a listing':('import Zstd.AMD64.Dec\ndef Zstd.AMD64.dec.limit : Nat := 1000\n',['Zstd.AMD64.dec.limit'],'to be trusted, but in Planted: Zstd.AMD64.dec.limit')}.items():
         o='.lake/build/lib/lean/Planted.olean'
         try:

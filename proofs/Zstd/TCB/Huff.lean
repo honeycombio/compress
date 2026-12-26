@@ -1,3 +1,4 @@
+set_option autoImplicit false
 /-! What it means to decode Huffman-coded bytes with a table, as RFC 8878, 4.2.2, describes it: the stream is one little-endian number, read from
 its highest bits down. -/
 namespace Zstd.Huff

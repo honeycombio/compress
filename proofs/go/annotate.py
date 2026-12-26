@@ -61,6 +61,8 @@ class Package:
     def done(p):
         h=os.path.join(HERE,p.name,'helpers.go'); h=open(h).read() if os.path.exists(h) else ''
         code=re.sub(r'//.*','','\n'.join(open(f).read() for f in glob.glob(os.path.join(HERE,p.name,'*.go')) if not f.endswith('helpers.go')))
+        for doc,x in re.findall(r'^((?://.*\n)*)func (.*)$',h,re.M):
+            if not re.search(r'^//lean:(?:def|trusted)\b',doc,re.M): die(p.name,f'has "{x}" in helpers.go, which is not a word for contracts, so it could stand in the place of code. Move it to contracts.go: a reader has to compare it with that code.')
         for doc,recv,x in re.findall(r'^((?://.*\n)*)func (\([^)]*\) )?(\w+)\(',h,re.M):
             # If its contract is trusted, check.py asks for a proof of it.
             if '//lean:trusted' not in doc and re.search((r'\.' if recv else r'(?<![\w.])')+x+r'\(',code): die(p.name,f'has "{x}" of helpers.go in the place of code, or in what stands there. Move it to contracts.go: a reader has to compare it with that code.')
