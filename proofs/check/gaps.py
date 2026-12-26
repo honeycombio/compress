@@ -4,16 +4,24 @@ def warned(out):
     """What Lean says of a gap while it builds: the only trace of one in an `example`. Lake repeats it for a file that it doesn't build again."""
     return re.findall(r'^.*declaration uses .?sorry.*$',out,re.M)
 LEAN='''open Lean Elab
-/-- The axioms that `n` uses, directly or not. -/
+/-- The axioms that `n` uses, directly or not. Inductive types that are declared together count as one with their constructors: Lean's `collectAxioms` forgets
+what only a constructor uses (leanprover/lean4#15226). Nothing else that a proof can use goes round in a circle, so what is kept of `n` is complete. -/
 partial def axiomsOf (env : Environment) (n : Name) : StateM (NameMap (Array Name)) (Array Name) := do
-  if let some a := (← get).find? n then return a
-  modify (·.insert n #[])
   let some c := env.find? n | return #[]
+  let types := match c with
+    | .inductInfo v => v.all
+    | .ctorInfo v => match env.find? v.induct with | some (.inductInfo t) => t.all | _ => [n]
+    | _ => [n]
+  let key := types.headD n
+  if let some a := (← get).find? key then return a
+  modify (·.insert key #[])
+  let all := types ++ types.flatMap fun t => match env.find? t with | some (.inductInfo v) => v.ctors | _ => []
   let mut r := if c matches .axiomInfo _ then #[n] else #[]
-  for m in c.type.getUsedConstants ++ (c.value? (allowOpaque := true)).elim #[] (·.getUsedConstants) do
-    for a in ← axiomsOf env m do
-      unless r.contains a do r := r.push a
-  modify (·.insert n r)
+  for c in all.filterMap env.find? do
+    for m in c.type.getUsedConstants ++ (c.value? (allowOpaque := true)).elim #[] (·.getUsedConstants) do
+      for a in ← axiomsOf env m do
+        unless r.contains a do r := r.push a
+  modify (·.insert key r)
   return r
 /-- Whether `t`, behind the binders `xs`, says that a run of `code` from `pre` ends in `post`, for every kind of it, and assumes nothing but what the machine may touch,
 where the stack is and, for xxhash, where the constants are. `off` is how far the arguments are from the stack pointer. -/
