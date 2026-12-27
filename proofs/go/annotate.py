@@ -52,7 +52,9 @@ class Package:
         return t
     def piece(p,a,b):
         """The lines from a, with the comments of the loops, to the line before b."""
-        t=p.cut(p.find('^'+re.escape(a)+r'(?:.*\n)*?(?='+re.escape(b)+')',a).group(0))
+        t=p.find('^'+re.escape(a)+r'(?:.*\n)*?(?='+re.escape(b)+')',a).group(0); c=p.cut(t)
+        if len(COPIES.findall(c))>len(COPIES.findall(t)) and not any(t in x for f,s in p.src for k in SHARED.get(f'{p.dir}/{f}',()) for x in re.findall('^'+re.escape(k)+r'(?:.*\n)*?\}$',s,re.M)): die(p.dir,f'has memory with two names behind "{a}", where the model gets a copy. Read it, and list it in SHARED.')
+        t=c
         for a,c,*_ in p.loops:
             if t.count(a+'\n')==1: t=t.replace(a+'\n',lean(c,re.match(r'\t*',a).group(0))+a+'\n'); p.used.add(a)
         return t
@@ -70,14 +72,17 @@ class Package:
         for m in re.finditer(r'^.*\b(debug[A-Z]\w*).*$',code,re.M):
             if not re.search(rf'^(?:const |\t){m.group(1)}\s+= ',code,re.M): die(p.dir,'has code for debugging that no cut takes out, so Go may run it:\n'+m.group(0).strip())
         # The model takes arrays that are variables as constants.
-        for n in dict.fromkeys(re.findall(r'^(?:var |\t)(\w+)\s+= \[',code,re.M)):
+        names=dict.fromkeys(re.findall(r'^(?:var |\t)(\w+)\s+= \[',code,re.M)); lists='llBitsTable' in names
+        for n in [*names]+['bitTables']*lists:
             own=0
             for f,s in p.all:
                 for l in re.sub(r'/\*[\s\S]*?\*/|//.*','',s).split('\n'):
                     if re.match(rf'(?:var |\t){n}\s+= \[',l): own+=1; continue
+                    if lists and l=='\tbitTables = [3][]byte{tableLiteralLengths: llBitsTable[:], tableOffsets: nil, tableMatchLengths: mlBitsTable[:]}': continue
                     for m in re.finditer(rf'(?<![\w.]){n}\b',l):
                         a,b=l[:m.start()],l[m.end():]
-                        if re.search(r'(?<![\w)\]])&$',a) or not re.match(r'\[[^\[\]:]*\]',b) or re.search(r'(?<![=!<>:])=(?!=)|<<=|>>=|\+\+|--',b): die(f'{p.dir}/{f} does more with "{n}" than read an entry of it, and the model takes it as a constant:\n'+l.strip())
+                        if a.endswith('.setBits(') and re.fullmatch(r'\[\w\]\)' if n=='bitTables' else r'\[:\]\)',b): continue  # setBits promises that the list stays
+                        if n=='bitTables' or re.search(r'(?<![\w)\]])&$',a) or not re.match(r'\[[^\[\]:]*\]',b) or re.search(r'(?<![=!<>:])=(?!=)|<<=|>>=|\+\+|--',b): die(f'{p.dir}/{f} does more with "{n}" than read an entry of it, and the model takes it as a constant:\n'+l.strip())
             if own>1: die(p.dir,f'sets "{n}" {own} times, and the model takes it as a constant')  # fencgo has code of two packages
         for a in [c[0] for c in p.cuts]+[l[0] for l in p.loops]:
             if a not in p.used: die(p.dir,'no longer has this, or has it twice:\n'+a)
@@ -128,7 +133,7 @@ SHARED={
  'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8'),
   'func (c *cState) init(':('bw|stateTable','b0cd5b8d564951a2')},
  'zstd/bitwriter.go':{'func (b *bitWriter) reset(':('out','00a77efff46da3da')},
- 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr\\.out','17f7a7efb562d8e1'),
+ 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr|[lm]l|of|(?:ll|of|ml)(?:Enc|TT|Tab)|seqs|sequences|output','ab85becfea30a0db'),
   'func (b *blockEnc) genCodes(':('llEnc|ofEnc|mlEnc|llH|ofH|mlH|seqs|seq','897f2137c0c65d67'),
   'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7')},
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress4X(':('dst|out','f2f5305d2368287e')},
@@ -963,6 +968,16 @@ ALIGN="""invariant b != nil && b.bitContainer == old(b).bitContainer && aligning
 decreases int(nbBytes) - int(i)"""
 ELOOPS+=[('	for i := uint8(0); i < nbBytes; i++ {',ALIGN),('		for i := range int(s.symbolLen) {','invariant s != nil && otherwise(*old(s), *s) && s.maxBits == old(s).maxBits && extra(*old(s), *s, transform, i)'),
 ('	for i := range int(s.symbolLen) {\n		v := transform[i]','invariant s != nil && otherwise(*old(s), *s) && extra(*old(s), *s, transform, i)')]
+# The part of encodeBlock from the bit writer to the output.
+OWN='go2lean writes no struct that holds pointers: what encodeStream needs of blockEnc are its parameters'
+COPY='go2lean has no two names for the same memory: the loop gets copies of the tables, which nothing changes from here on'
+ECUTS+=[('	wr := &b.wr\n	wr.reset(b.output)\n\n	var ll, of, ml cState\n','	wr := new(bitWriter)\n	wr.reset(output)\n\n	ll, of, ml := new(cState), new(cState), new(cState)\n',OWN),
+('(llBitsTable[:])\n','(slices.Clone(llBitsTable[:]))\n',COPY),('(mlBitsTable[:])\n','(slices.Clone(mlBitsTable[:]))\n',COPY),
+('	llTT, ofTT, mlTT := llEnc.ct.symbolTT[:256], ofEnc.ct.symbolTT[:256], mlEnc.ct.symbolTT[:256]\n','	llTT, ofTT, mlTT := slices.Clone(llEnc.ct.symbolTT[:256]), slices.Clone(ofEnc.ct.symbolTT[:256]), slices.Clone(mlEnc.ct.symbolTT[:256])\n',COPY),
+('	ofTab, mlTab, llTab := of.stateTable, ml.stateTable, ll.stateTable\n	seqs := sequences\n','	ofTab, mlTab, llTab := slices.Clone(ofEnc.ct.stateTable), slices.Clone(mlEnc.ct.stateTable), slices.Clone(llEnc.ct.stateTable)\n',COPY),
+('.init(wr, ','.init(',ONE),*((f'	{x}.flush(',f'	{x}.flush(wr, ',ONE) for x in ('ml','of','ll')),
+('	buf := wr.out[:cap(wr.out)]\n','	buf := full(wr.out)\n','go2lean has no capacity: full stands for the output up to its capacity'),('	b.output = wr.out\n','	return wr.out\n',OWN),
+('	if debugSequences {\n		println("Encoded seq", seq, s, "codes:", s.llCode, s.mlCode, s.ofCode, "states:", ll.state, ml.state, of.state, "bits:", llB, mlB, ofB)\n	}\n','',RAN)]
 E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go','fse_predefined.go','blockdec.go'],ECUTS,ELOOPS,ECONTRACTS)
 E.write('encode.go','import "slices"\n',E.find('^const seqMaxBytes = .*$','seqMaxBytes').group(0)+'\n',*(E.decl(f'type {t} struct') for t in ('symbolTransform','seq','bitState')),
 '''// encodeSeqs is the loop of encode that writes the sequences, as a function of its own: its parameters are the variables that encode has there,
@@ -979,6 +994,17 @@ f'''func encodeSeqs(seqs []seq, seq int, wrOut []byte, w bitState, {TT}, ofState
 '''+E.piece('	for seq >= 0 {\n		n := (len(buf)','	wr.bitContainer, wr.nBits, wr.out =')+'''	return buf, w, ofState, mlState, llState
 }
 ''')
+KEPT=' && '.join(f'extended({i}, *old({x}), *{x})' for i,x in enumerate(('llEnc','ofEnc','mlEnc')))
+E.write('stream.go','import "slices"\n','const (\n'+'\n'.join(map(E.const,('maxLLCode','maxMLCode')))+'\n)\n',*(E.find(rf'^var {v} = (?:.*\n)*?.*\}}$',v).group(0)+'\n' for v in ('llBitsTable','mlBitsTable')),
+'''// encodeStream is the part of encodeBlock that writes the bitstream of the sequences, as a function of its own.
+//
+'''+lean(f'''requires 1 <= len(sequences) && len(sequences) <= 65535 && named(sequences) && len(output) < 1<<38
+requires llEnc != nil && ofEnc != nil && mlEnc != nil && suits(0, *llEnc, sequences) && suits(1, *ofEnc, sequences) && suits(2, *mlEnc, sequences)
+ensures llEnc != nil && ofEnc != nil && mlEnc != nil && {KEPT}
+ensures said(output, result, sequences, *old(llEnc), *old(ofEnc), *old(mlEnc))''')+
+'''func encodeStream(output []byte, sequences []seq, llEnc, ofEnc, mlEnc *fseEncoder) []byte {
+'''+E.piece('	wr := &b.wr','	for seq >= 0 {\n		n := (len(buf)')+f'''	buf, w, ofState, mlState, llState = encodeSeqs(sequences, seq, buf, w, {TA}, ofState, mlState, llState)
+'''+E.piece('	wr.bitContainer, wr.nBits, wr.out =','\n	// Literals only would code')+'}\n')
 E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED+WRITES+HEADERS]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
 E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio bool\n'+E.fields('blockEnc',['seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',

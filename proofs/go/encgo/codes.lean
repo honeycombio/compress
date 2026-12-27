@@ -9,16 +9,16 @@ variable {d e f : fseEncoder} {x : Slice UInt32} {i n : Int64} {v w a : UInt32}
 
 /-! ### The codes -/
 /-- `Names`, as a check. -/
-def named (p : Zstd.Seq.Part) (c v : Nat) : Bool := match Zstd.Dec.row p c with | some r => decide (r.1 ≤ v) && decide (v < r.1 + 2 ^ r.2) | none => false
-theorem names_of {p : Zstd.Seq.Part} {c v : Nat} (h : named p c v = true) : Names p c v := by
-  unfold named at h
+def isNamed (p : Zstd.Seq.Part) (c v : Nat) : Bool := match Zstd.Dec.row p c with | some r => decide (r.1 ≤ v) && decide (v < r.1 + 2 ^ r.2) | none => false
+theorem names_of {p : Zstd.Seq.Part} {c v : Nat} (h : isNamed p c v = true) : Names p c v := by
+  unfold isNamed at h
   split at h
   · rename_i r e; simp only [Bool.and_eq_true, decide_eq_true_eq] at h; exact ⟨r, e, h⟩
   · cases h
 set_option maxRecDepth 20000 in
-theorem ll_small : ∀ k : Fin 64, named .ll (llCodeTable.data[k.val]!).toNat k.val = true ∧ (llCodeTable.data[k.val]!).toNat ≤ 35 := by decide +kernel
+theorem ll_small : ∀ k : Fin 64, isNamed .ll (llCodeTable.data[k.val]!).toNat k.val = true ∧ (llCodeTable.data[k.val]!).toNat ≤ 35 := by decide +kernel
 set_option maxRecDepth 20000 in
-theorem ml_small : ∀ k : Fin 128, named .ml (mlCodeTable.data[k.val]!).toNat (k.val + 3) = true ∧ (mlCodeTable.data[k.val]!).toNat ≤ 52 := by decide +kernel
+theorem ml_small : ∀ k : Fin 128, isNamed .ml (mlCodeTable.data[k.val]!).toNat (k.val + 3) = true ∧ (mlCodeTable.data[k.val]!).toNat ≤ 52 := by decide +kernel
 theorem ll_row : ∀ k : Fin 11, Zstd.Dec.row .ll (k.val + 25) = some (2 ^ (k.val + 6), k.val + 6) := by decide +kernel
 theorem ml_row : ∀ k : Fin 10, Zstd.Dec.row .ml (k.val + 43) = some (2 ^ (k.val + 7) + 3, k.val + 7) := by decide +kernel
 theorem low6 (h : v ≤ 63) : (conv (v &&& 63) : Int64).toInt = v.toNat ∧ v.toNat < 64 := by

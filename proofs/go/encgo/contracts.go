@@ -3,6 +3,7 @@
 //lean:import TCB.Enc
 //lean:import TCB.Code
 //lean:import TCB.Counts
+//lean:import TCB.Section
 package encgo
 
 import "slices"
@@ -177,6 +178,33 @@ func extras(d, e fseEncoder, bits []byte) bool { return true }
 //lean:def a = b
 func eq(a, b []byte) bool { return true }
 
+// The next words are for encodeStream. t is the part of a sequence: 0 for literal lengths, 1 for offsets, and else match lengths.
+
+// named says that each number has its code.
+//
+//lean:def Zstd.Written.Named seqs.data.size (fun k => (seqs.data[k]!).litLen.toNat) (fun k => (seqs.data[k]!).matchLen.toNat + 3) (fun k => (seqs.data[k]!).offset.toNat) (fun k => (seqs.data[k]!).llCode.toNat) (fun k => (seqs.data[k]!).mlCode.toNat) (fun k => (seqs.data[k]!).ofCode.toNat)
+func named(seqs []seq) bool { return true }
+
+// explained says that d has the right number of extra bits for each of its codes.
+//
+//lean:def Zstd.Written.Explains (Zstd.Dec.part t.toInt.toNat) (⟨fun c => (d.ct.symbolTT.data.toList.map (·.deltaNbBits.toNat)).getD c 0, fun c => (d.ct.symbolTT.data.toList.map (·.deltaFindState.toInt)).getD c 0, fun c => (d.ct.symbolTT.data.toList.map (·.outBits.toNat)).getD c 0, fun i => (d.ct.stateTable.data.toList.map (·.toNat)).getD i 0⟩ : Zstd.Enc.Table) (if d.useRLE then .rle d.rleVal.toNat else .fse d.actualTableLog.toNat ((d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat))
+func explained(t int, d fseEncoder) bool { return true }
+
+// suits says that the table of d has the codes of the sequences, or that they are its one code. A table that setBits leaves alone has its extra bits already.
+//
+//lean:def Zstd.Written.Suits (Zstd.Dec.part t.toInt.toNat) (⟨fun c => (d.ct.symbolTT.data.toList.map (·.deltaNbBits.toNat)).getD c 0, fun c => (d.ct.symbolTT.data.toList.map (·.deltaFindState.toInt)).getD c 0, fun c => (d.ct.symbolTT.data.toList.map (·.outBits.toNat)).getD c 0, fun i => (d.ct.stateTable.data.toList.map (·.toNat)).getD i 0⟩ : Zstd.Enc.Table) (fun k => match Zstd.Dec.part t.toInt.toNat with | .ll => (seqs.data[k]!).llCode.toNat | .ml => (seqs.data[k]!).mlCode.toNat | .off => (seqs.data[k]!).ofCode.toNat) seqs.data.size (if d.useRLE then .rle d.rleVal.toNat else .fse d.actualTableLog.toNat ((d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat)) ∧ d.norm.data.size = 256 ∧ 1 ≤ d.symbolLen.toNat ∧ d.symbolLen.toNat ≤ Zstd.Dec.codes (Zstd.Dec.part t.toInt.toNat) ∧ (d.useRLE = true → d.actualTableLog = 0) ∧ d.ct.stateTable.data.size = 2 ^ d.actualTableLog.toNat ∧ d.ct.symbolTT.data.size = 256 ∧ (d.reUsed = true ∨ d.preDefined = true → d.useRLE = false ∧ explained t d)
+func suits(t int, d fseEncoder, seqs []seq) bool { return true }
+
+// extended says that e is d with the extra bits of its codes. The one state of a table for one code is 0 then, and maxBits can change.
+//
+//lean:def explained t e ∧ (d.reUsed = true ∨ d.preDefined = true → e = d) ∧ e = { d with ct := { d.ct with symbolTT := e.ct.symbolTT, stateTable := e.ct.stateTable }, maxBits := e.maxBits } ∧ (d.useRLE = false → e.ct.stateTable = d.ct.stateTable) ∧ e.ct.stateTable.data.size = d.ct.stateTable.data.size ∧ e.ct.symbolTT.data.size = d.ct.symbolTT.data.size ∧ ∀ k : Nat, e.ct.symbolTT.data[k]! = { d.ct.symbolTT.data[k]! with outBits := (e.ct.symbolTT.data[k]!).outBits }
+func extended(t int, d, e fseEncoder) bool { return true }
+
+// said says that new is old and a bitstream, from which a decoder with these tables gets the sequences and no more.
+//
+//lean:def ∃ stream, new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ stream ∧ Zstd.Written.Says (fun | .ll => (if ll.useRLE then .rle ll.rleVal.toNat else .fse ll.actualTableLog.toNat ((ll.norm.data.toList.map (·.toInt)).take ll.symbolLen.toNat)) | .off => (if of.useRLE then .rle of.rleVal.toNat else .fse of.actualTableLog.toNat ((of.norm.data.toList.map (·.toInt)).take of.symbolLen.toNat)) | .ml => (if ml.useRLE then .rle ml.rleVal.toNat else .fse ml.actualTableLog.toNat ((ml.norm.data.toList.map (·.toInt)).take ml.symbolLen.toNat))) (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) stream
+func said(old, new []byte, seqs []seq, ll, of, ml fseEncoder) bool { return true }
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.
@@ -200,3 +228,9 @@ func head(norm [256]int16, n uint16) []int16 { return slices.Clone(norm[:n]) }
 //lean:requires len(count) == 256 && n <= 256
 //lean:ensures len(result) == int(n) && tells(count, n, result)
 func headCount(count [256]uint32, n uint16) []uint32 { return slices.Clone(count[:n]) }
+
+// full is out up to its capacity. What is behind its length can be anything.
+//
+//lean:requires len(out) < 1<<45
+//lean:ensures len(out) <= len(result) && len(result) < 1<<45 && start(out, result)
+func full(out []byte) []byte { return slices.Clone(out) }

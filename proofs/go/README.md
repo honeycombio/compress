@@ -7,7 +7,7 @@ keeps its side. This directory shows that the Go code does, for seven of the cal
 - huff0's `Decompress1X` and `Decompress4X`, which decode one Huffman stream and four
 - zstd's `decode`, which decodes the sequences of a block, `executeSimple`, which makes the
   block's output from them, and `decodeSyncSimple`, which does both at once
-- the loop in zstd's `encode` that writes the sequences of a block
+- the loop in zstd's `encodeBlock` that writes the sequences of a block
 
 It also shows that the functions that make the tables for these make the right ones: huff0's
 `ReadTable`, with fse's `Decompress` for compressed weights, zstd's `initialize`, `genCodes`, `chooseComp`, `normalizeCountMax`, `buildCTable`, `writeCount`, and the
@@ -82,16 +82,23 @@ it was, on success and on error. That is also so while the assembly runs, and fo
 part of the input. Nothing is claimed for Go code that the proofs don't cover, such as `decompress4X8bit`.
 
 **Writing sequences.** Given tables that have a code for each sequence, fewer than 2^40 sequences and
-an output below 2^45 bytes, the loop in `encode` writes all sequences, from the last to the first,
+an output below 2^45 bytes, the loop in `encodeBlock` writes all sequences, from the last to the first,
 with the bits that the format gives each. What was in the output stays there. That decoding these bits
 gives the sequences back is proved in `proofs/Zstd/Enc/Inverse.lean`.
+
+**The bitstream of a block.** `encodeStream` is the part of `encodeBlock` that writes this bitstream, with the loop in its middle. It gets 1 to 65,535
+sequences with the codes of their numbers, an output below 2^38 bytes, and three tables. Each of these has every code that the sequences use, or it is for
+one code, which all of them have. It adds one bitstream to the output and changes nothing in front of it. A decoder with the
+same tables gets these sequences from it, with no bits left over, wherever they make sense: for repeated offsets and
+literals with which no offset is 0 and no literals are missing. The probabilities of the tables stay as they are.
+`TCB/Section.lean` says what the decoder does, and `encgo/stream.lean` proves this.
 
 **Encoding tables.** Given probabilities that `readNCount` would accept, for at most 255 symbols,
 `buildCTable` returns no error, and its tables fit the decoding table that RFC 8878 defines for the
 same probabilities: from the state and bits that they give for a symbol, a decoder gets that symbol
 and the state before it. The place that `cState.init` looks at for the last code of a block has a state for that
 code. `encgo/ctable.lean` and `Bridge/CodeFacts.lean` prove this. No assembly is
-involved. Such tables are what the loop in `encode` needs, for codes with a probability above 0, not too many
+involved. Such tables are what the loop in `encodeBlock` needs, for codes with a probability above 0, not too many
 extra bits, and a first state that is in the table: `FitsOf` says this.
 
 **Probabilities for a block.** `normalizeCountMax` gets how often each code comes in a block of 1 to 65,535 sequences,
@@ -328,10 +335,17 @@ In `decode`, `executeSimple` and `decodeSyncSimple`:
   `decodeSyncSimple`.
 - The debug output is left out.
 
-Of `encode`, only the loop that calls the assembly is here, as a function `encodeSeqs`: its parameters
-are the variables that `encode` has there. The copy of the loop in Go that the debug output uses is left
+Of `encodeBlock`, the loop that calls the assembly is here as a function `encodeSeqs`: its parameters
+are the variables that `encodeBlock` has there. The copy of the loop in Go that the debug output uses is left
 out. `grow` stands for `slices.Grow` and the reslice after it, and gives the least capacity that Go
 guarantees, in new memory.
+
+The lines around that loop, from the start of the bit writer to its end, are the function `encodeStream`:
+
+- What it uses of `blockEnc` are its parameters, and it returns the output.
+- `setBits` gets copies of its lists, and the loop copies of the tables. Nothing changes these from there on, and `annotate.py` stops if a line that names them changes.
+- `full` stands for the output up to its capacity, with anything behind its length.
+- What only runs with `debugSequences` is left out.
 
 In `buildCTable`:
 
@@ -359,7 +373,7 @@ In `normalizeCountMax`, `normalizeCount2` and `writeCount`:
 
 - Loops over a part of the counts go over a copy of that part.
 - What only runs with `debugAsserts` is left out, and so are the numbers in the text of an error.
-- `writeCount` writes to a copy of the output that it gets, and `grow` stands for the lines that make room, as in `encode`.
+- `writeCount` writes to a copy of the output that it gets, and `grow` stands for the lines that make room, as in `encodeBlock`.
 
 In `genCodes`:
 
@@ -411,8 +425,8 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
 - That the tables of a block have each code that it uses: that `encodeBlock` and `BuildDict` give `genCodes`, and `encodeBlock` and `estSeqs` give `chooseComp`,
-  what they need: numbers that have a code, the counts of the block with the largest of them, the code of one of its sequences for `rle`, encoders that share no memory, and a `seqMargin` below 2^19. That `setBits` gets the right list,
-  and the rest of `encode` and `encodeBlock`.
+  what they need: numbers that have a code, the counts of the block with the largest of them, the code of one of its sequences for `rle`, encoders that share no memory, and a `seqMargin` below 2^19. That `setBits` gets the right
+  list for the predefined tables, that `encodeStream` gets the tables that `chooseComp` has chosen, and the rest of `encode` and `encodeBlock`.
 - The headers of frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
   and what they use from `enc_base.go` and `matchlen.go`. They describe a block as literals and copies of earlier bytes.
@@ -427,12 +441,12 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
+loop of `encodeBlock`, six in the bitstream around it, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants forty-three in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-seven. The other sixteen write to the input of a decoder, or to huff0's
-histogram or zstd's state table through a second name, and go2lean must refuse to translate them.
+It also plants forty-five in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-eight. The other seventeen write to the input of a decoder, or to huff0's
+histogram, zstd's state table or its lists of extra bits through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.
 `--all-mistakes` adds nine in `readNCount` and one in fse's `Decompress`, which take a few minutes each.

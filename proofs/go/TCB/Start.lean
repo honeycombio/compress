@@ -23,6 +23,11 @@ def begin' (T : Part → Nat → Cell) (N : Nat) (log : Part → Nat) (p : Nat) 
   let (o, p) ← take N p (log .off)
   let (m, p) ← take N p (log .ml)
   some (fun | .ll => T .ll l | .ml => T .ml m | .off => T .off o, p)
+/-- The bytes `inn` as the bitstream of `n` sequences, for `lits` literals. -/
+def sequences (T : Part → Nat → Cell) (log : Part → Nat) (prev : Prev) (inn : List Nat) (n lits : Nat) : Option (List Seq × State) :=
+  if inn.getLastD 0 = 0 then none else do
+    let (s, p) ← begin' T (Huff.stream inn) log (Huff.start inn)
+    all T (Huff.stream inn) n ⟨p, s, prev, lits⟩
 /-- The states in `g` are the ones that the stream has at bit `p`, and its reader is behind them. If the stream is too short, the reader says so. -/
 def In.Begun (g : In) (p : Nat) : Prop :=
   match begin' g.table (Huff.stream g.inn) g.log p with
