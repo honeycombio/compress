@@ -99,6 +99,17 @@ a new one, the encoder of the block before, and the one with the predefined tabl
 gives them one meaning, whatever comes behind them (`Bridge/FrontFacts.lean`): that number, and the tables that `encodeTables` returns. Each of these has the codes of all sequences, as `encodeStream` needs. The
 table of the block before is only asked for if it is one that a decoder can use again. `encgo/tables.lean` proves this.
 
+**The literals of a block.** `encodeLiterals` is the part of `encodeBlock` that writes the literals section. It gets at most 2^17 literals, an output below 2^36 bytes, the
+`Scratch` that zstd keeps for huff0, and that of a dictionary if no block has used its table yet. It returns no error, and adds at most 3 bytes more than there are literals.
+Take any decoder that has the table that the encoder could use again, or any at all if there is none:
+
+- What it adds is a section for these literals and that decoder, by RFC 8878, 3.1.1.3.1: raw, one byte for all, or streams with a new table or the one that the decoder has.
+- After it, the decoder again has the table that the encoder could use again, if there is one.
+- If zstd does not use the section after all, that is so for the decoder without it. If huff0 made a new table, `RestorePrevTable` must go back to the old one first.
+
+It leaves the literals and the dictionary's `Scratch` as they are. `TCB/Literals.lean` says this. `encgo/lits.lean` proves it from the contracts of huff0's functions, and `encgo/huff0.lean`
+proves these from what `packgo` proves. No assembly is involved.
+
 **Encoding tables.** Given probabilities that `readNCount` would accept, for at most 255 symbols,
 `buildCTable` returns no error, and its tables fit the decoding table that RFC 8878 defines for the
 same probabilities: from the state and bits that they give for a symbol, a decoder gets that symbol
@@ -241,6 +252,9 @@ and adds contracts and loop invariants as comments.
   (`fencgo/`), and of `compress1X` or `compress4X` (`streamgo/`). `TCB/Call/Pack.lean` has an `IsCall` for each. It says which fields of the `Scratch` the function gets, and that the call
   leaves the others: the `Scratch` of its package has only the fields that it uses, so its code could not be translated if it used another. `calls_possible` proves that some functions are
   such calls, and `X.contract` the rest.
+- That zstd's calls of huff0's `Compress1X`, `Compress4X`, `RestorePrevTable` and `TransferCTable` are runs of the functions that are proved in `packgo/`: the `IsCall`s in `TCB/Call/Literals.lean`.
+  They say that the `Scratch` there is the same, and so are the errors. `huff0_possible` proves that some functions are such calls, and `X.contract` in `encgo/huff0.lean` the rest.
+- That the output of a block, its literals, and the `Scratch` for huff0 with the output in it share no memory, and that of a dictionary shares none with them. `annotate.py` stops when a line of `encodeBlock` that names them changes.
 - That `decompress4X8bit`, which decodes the small blocks of `Decompress4X`, leaves the input and the table of the `Decoder` as they are.
 - That huff0's `estTableSize` and `minNewSize` return, and change nothing but the parts of the `Scratch` that `appendHeader` works in. They estimate sizes, to choose a table. Whatever they
   say, what is proved of the output holds. `annotate.py` has hashes of both and of what they call, and of `cTable.write` and `compress1X`.
@@ -275,6 +289,7 @@ The words of what is proved are in `TCB/`, in the files `contracts.go`, and in w
 | `TCB/Written`, `Coded`, `Packed` | What huff0 may write, and when a decoder gets the input back |
 | `TCB/Enc`, `Code` | The same for sequences, and for their encoding tables |
 | `TCB/Counts` | When probabilities are good for the counts of a block, and that they are written as the RFC says |
+| `TCB/Header`, `Literals`, `Section` | What a block has: its header, the literals, and the sequences with their tables |
 | `TCB/Steps` | What one claim gives the next |
 | `TCB/Asm`, `Call/`, `Values` | That a call is a run of the machine code, and where it finds Go's values |
 | `contracts.go` in each package | The same words for go2lean, and the contracts of the functions that it takes as given |
@@ -359,6 +374,13 @@ The lines in front of these, from the number of sequences on, are the method `en
 - `chooseComp` gets an empty slice for the description that it only measures, where zstd gives it the room behind the output.
 - What only runs with `debugEncoder`, or behind `if false`, is left out.
 
+The lines in front of those, from `b.setLitOptions()` on, are the method `encodeLiterals`:
+
+- The output, the literals and the two `Scratch`es are parameters. It returns the output, how long a compressed section is, and whether there is a new table.
+- What it uses of huff0 is in this package, with `huff0` in front of its name. The `Scratch` has the fields that it has in `packgo/`.
+- `out` is a copy of what huff0 returns, which is a part of the `Scratch`.
+- `switch err` compares in each case, and what only runs with `debugEncoder` is left out.
+
 In `buildCTable`:
 
 - `allocCtable` always makes new tables, where zstd reuses large enough ones. The proof uses only their
@@ -438,6 +460,8 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That `encodeBlock` gives `encodeTables` what it needs: sequences whose numbers have codes, encoders that share no memory, a `seqMargin` below 2^19,
   and as the encoder of the block before one with the table that the decoder has from that block, or one marked as not to use. That `encodeStream` gets what `encodeTables` returns.
 - That the predefined tables and those of a dictionary are right, with the extra bits of their codes. `initPredefined` and `newDictSeqEncoder` make them.
+- That `encodeBlock` gives `encodeLiterals` what it needs: a `Scratch` that is new or that such calls have left, whose table is one that the decoder has, or none. That it calls
+  `RestorePrevTable` when it does not use the section, and passes on what is left. That the section has only one meaning for a decoder.
 - That `BuildDict` and `estSeqs`, which call `genCodes` and `chooseComp` too, give them what they need, and the rest of `encode` and `encodeBlock`.
 - The headers of frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
@@ -445,7 +469,7 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
   If one describes it wrongly, the encoder can write a file that decodes to other data, or one that can't be decoded,
   and no proof here would notice. The checksum, which is on by default, shows the first when the file is decoded.
   Their proofs are left for later.
-- huff0's `EstimateSizes`, `BuildCTable` and `compress4Xp`, and that zstd calls `TransferCTable` and `RestorePrevTable` when it should.
+- huff0's `EstimateSizes`, `BuildCTable` and `compress4Xp`.
 - The Go code around the xxhash functions.
 
 ## Mistakes
@@ -453,11 +477,11 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encodeBlock`, six in the bitstream around it, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
+loop of `encodeBlock`, six in the bitstream around it, eight in the literals section, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants forty-five in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-eight. The other seventeen write to the input of a decoder, or to huff0's
+It also plants forty-six in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-nine. The other seventeen write to the input of a decoder, or to huff0's
 histogram, zstd's state table or its lists of extra bits through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.

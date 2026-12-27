@@ -223,6 +223,7 @@ variable {h : UInt64} {n c r q : Int64} {single : Bool} (R : 0 ≤ r.toInt ∧ �
 include R Q c0 c1 n0 n1
 theorem both (k : Nat) (hk : k ≤ 32) : (r.toInt ≤ k ∧ q.toInt ≤ k) ↔ (c.toInt < ((2 ^ k : Nat) : Int) ∧ n.toInt < ((2 ^ k : Nat) : Int)) := by
   rw [under R c0 (by omega) k hk, under Q n0 (by omega) k hk]
+theorem le_both (k : Nat) (hk : k ≤ 32) (x : n.toInt.toNat < 2 ^ k ∧ c.toInt.toNat < 2 ^ k) : r.toInt ≤ k ∧ q.toInt ≤ k := (both R Q c0 c1 n0 n1 k hk).2 (by omega)
 theorem sizes_1 (b : r ≤ 10 ∧ q ≤ 10) : (single = true → packSized h ((h &&& (3 : UInt64)) ||| ((((conv n : UInt64) <<< 4) ||| ((conv c : UInt64) <<< 14)) ||| (3458764513820540928 : UInt64))) c n single) ∧
     (¬ single = true → packSized h (((h &&& (3 : UInt64)) ||| (4 : UInt64)) ||| ((((conv n : UInt64) <<< 4) ||| ((conv c : UInt64) <<< 14)) ||| (3458764513820540928 : UInt64))) c n single) := by
   obtain ⟨l1, l2⟩ := (both R Q c0 c1 n0 n1 10 (by decide)).1 ⟨Int64.le_iff_toInt_le.1 b.1, Int64.le_iff_toInt_le.1 b.2⟩
@@ -236,16 +237,16 @@ theorem sizes_1 (b : r ≤ 10 ∧ q ≤ 10) : (single = true → packSized h ((h
       rw [show h.toNat % 4 ||| 2 ^ 2 * 0 = h.toNat % 4 from Nat.or_zero _] at g; exact g
     have t := t 0 (by decide)
     unfold packSized; rw [e]
-    refine ⟨.inl ⟨by omega, by omega, (le_top (by omega) (by decide)).trans ?_⟩, by omega, by omega, by omega⟩
+    refine ⟨.inl ⟨by omega, by omega, (le_top (by omega) (by decide)).trans ?_⟩, t.1.trans (packLen_1 (by omega) (by omega)).symm, by omega⟩
     rw [z]; exact congrArg _ (by show _ = _ + 0 + _ + _; omega)
   · have e : (((h &&& (3 : UInt64)) ||| (4 : UInt64)) ||| ((((conv n : UInt64) <<< 4) ||| ((conv c : UInt64) <<< 14)) ||| (3458764513820540928 : UInt64))).toNat = h.toNat % 4 + 4 * 1 + 16 * n.toInt.toNat + 2 ^ (4 + 10) * c.toInt.toNat + 2 ^ 60 * 3 := by
       rw [UInt64.toNat_or, UInt64.toNat_or, UInt64.toNat_or, UInt64.toNat_or, and3, shl64 4 rfl n0 (by omega) (by decide), shl64 14 rfl c0 (by omega) (by decide), ← Nat.or_assoc]
       exact (g 1 (by decide))
     have t := t 1 (by decide)
     unfold packSized; rw [e]
-    refine ⟨.inl ⟨by omega, by omega, (le_top (by omega) (by decide)).trans ?_⟩, by omega, by omega, by omega⟩
+    refine ⟨.inl ⟨by omega, by omega, (le_top (by omega) (by decide)).trans ?_⟩, t.1.trans (packLen_1 (by omega) (by omega)).symm, by omega⟩
     rw [Bool.eq_false_iff.2 z]; exact congrArg _ (by show _ = _ + 4 + _ + _; omega)
-theorem sizes_2 (b : r ≤ 14 ∧ q ≤ 14) (z : ¬ single = true) : packSized h ((h &&& (3 : UInt64)) ||| ((((8 : UInt64) ||| ((conv n : UInt64) <<< 4)) ||| ((conv c : UInt64) <<< 18)) ||| (4611686018427387904 : UInt64))) c n single := by
+theorem sizes_2 (m : ¬ (r ≤ 10 ∧ q ≤ 10)) (b : r ≤ 14 ∧ q ≤ 14) (z : ¬ single = true) : packSized h ((h &&& (3 : UInt64)) ||| ((((8 : UInt64) ||| ((conv n : UInt64) <<< 4)) ||| ((conv c : UInt64) <<< 18)) ||| (4611686018427387904 : UInt64))) c n single := by
   obtain ⟨l1, l2⟩ := (both R Q c0 c1 n0 n1 14 (by decide)).1 ⟨Int64.le_iff_toInt_le.1 b.1, Int64.le_iff_toInt_le.1 b.2⟩
   have t := top_bits (v := h.toNat % 4 + 4 * 2 + 16 * n.toInt.toNat + 2 ^ (4 + 14) * c.toInt.toNat) (k := 4) (by omega)
   have g := pack (k := 4) (i := 14) (n := n.toInt.toNat) (c := c.toInt.toNat) (show h.toNat % 4 < 4 by omega) (show 2 < 4 by decide) (by omega) (by omega)
@@ -253,15 +254,15 @@ theorem sizes_2 (b : r ≤ 14 ∧ q ≤ 14) (z : ¬ single = true) : packSized h
     rw [UInt64.toNat_or, UInt64.toNat_or, UInt64.toNat_or, UInt64.toNat_or, and3, shl64 4 rfl n0 (by omega) (by decide), shl64 18 rfl c0 (by omega) (by decide), ← Nat.or_assoc, ← Nat.or_assoc, ← Nat.or_assoc]
     rw [← Nat.or_assoc] at g; exact g
   unfold packSized; rw [e, Bool.eq_false_iff.2 z]
-  refine ⟨.inr ⟨rfl, .inl ⟨by omega, by omega, (le_top (by omega) (by decide)).trans (congrArg _ (by omega))⟩⟩, by omega, by omega, by omega⟩
-theorem sizes_3 (z : ¬ single = true) : packSized h ((h &&& (3 : UInt64)) ||| ((((12 : UInt64) ||| ((conv n : UInt64) <<< 4)) ||| ((conv c : UInt64) <<< 22)) ||| (5764607523034234880 : UInt64))) c n single := by
+  refine ⟨.inr ⟨rfl, .inl ⟨by omega, by omega, (le_top (by omega) (by decide)).trans (congrArg _ (by omega))⟩⟩, t.1.trans (packLen_2 (fun x => m ((le_both R Q c0 c1 n0 n1 10 (by decide) x).imp Int64.le_iff_toInt_le.2 Int64.le_iff_toInt_le.2)) (by omega) (by omega)).symm, by omega⟩
+theorem sizes_3 (m : ¬ (r ≤ 14 ∧ q ≤ 14)) (z : ¬ single = true) : packSized h ((h &&& (3 : UInt64)) ||| ((((12 : UInt64) ||| ((conv n : UInt64) <<< 4)) ||| ((conv c : UInt64) <<< 22)) ||| (5764607523034234880 : UInt64))) c n single := by
   have t := top_bits (v := h.toNat % 4 + 4 * 3 + 16 * n.toInt.toNat + 2 ^ (4 + 18) * c.toInt.toNat) (k := 5) (by omega)
   have g := pack (k := 5) (i := 18) (n := n.toInt.toNat) (c := c.toInt.toNat) (show h.toNat % 4 < 4 by omega) (show 3 < 4 by decide) (by omega) (by omega)
   have e : ((h &&& (3 : UInt64)) ||| ((((12 : UInt64) ||| ((conv n : UInt64) <<< 4)) ||| ((conv c : UInt64) <<< 22)) ||| (5764607523034234880 : UInt64))).toNat = h.toNat % 4 + 4 * 3 + 16 * n.toInt.toNat + 2 ^ (4 + 18) * c.toInt.toNat + 2 ^ 60 * 5 := by
     rw [UInt64.toNat_or, UInt64.toNat_or, UInt64.toNat_or, UInt64.toNat_or, and3, shl64 4 rfl n0 (by omega) (by decide), shl64 22 rfl c0 (by omega) (by decide), ← Nat.or_assoc, ← Nat.or_assoc, ← Nat.or_assoc]
     rw [← Nat.or_assoc] at g; exact g
   unfold packSized; rw [e, Bool.eq_false_iff.2 z]
-  refine ⟨.inr ⟨rfl, .inr ⟨by omega, by omega, (le_top (by omega) (by decide)).trans (congrArg _ (by omega))⟩⟩, by omega, by omega, by omega⟩
+  refine ⟨.inr ⟨rfl, .inr ⟨by omega, by omega, (le_top (by omega) (by decide)).trans (congrArg _ (by omega))⟩⟩, t.1.trans (packLen_3 (fun x => m ((le_both R Q c0 c1 n0 n1 14 (by decide) x).imp Int64.le_iff_toInt_le.2 Int64.le_iff_toInt_le.2))).symm, by omega⟩
 theorem not_18 (b : ¬ (r ≤ 18 ∧ q ≤ 18)) : False := by
   obtain ⟨l1, l2⟩ := (both R Q c0 c1 n0 n1 18 (by decide)).2 (by omega)
   exact b ⟨Int64.le_iff_toInt_le.2 l1, Int64.le_iff_toInt_le.2 l2⟩
@@ -269,6 +270,7 @@ theorem not_single (b : ¬ (r ≤ 10 ∧ q ≤ 10)) (s : single = true → c.toI
   obtain ⟨l1, l2⟩ := (both R Q c0 c1 n0 n1 10 (by decide)).2 (s z)
   exact b ⟨Int64.le_iff_toInt_le.2 l1, Int64.le_iff_toInt_le.2 l2⟩
 end
+theorem short_out {c n : Int64} {b : Bool} (h : short c n b) (z : b = true) : c.toInt < 1024 ∧ n.toInt < 1024 := h z
 theorem not_not {b : Bool} (h : (!b) = true) : ¬ b = true := by simpa using h
 theorem is_true {b : Bool} (h : ¬ (!b) = true) : b = true := by simpa using h
 theorem literalsHeader.setSizes'.correct : literalsHeader.setSizes'.spec := by
@@ -278,12 +280,12 @@ theorem literalsHeader.setSizes'.correct : literalsHeader.setSizes'.spec := by
   all_goals first
     | with_reducible exact (sizes_1 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! ⟨a!, a!⟩).1 (is_true a!)
     | with_reducible exact (sizes_1 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! ⟨a!, a!⟩).2 (not_not a!)
-    | with_reducible exact sizes_2 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! ⟨a!, a!⟩ (not_not a!)
-    | with_reducible exact sizes_2 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! ⟨a!, a!⟩ a!
-    | with_reducible exact sizes_3 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a!
-    | with_reducible exact sizes_3 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! (not_not a!)
+    | with_reducible exact sizes_2 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a! ⟨a!, a!⟩ (not_not a!)
+    | with_reducible exact sizes_2 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a! ⟨a!, a!⟩ a!
+    | with_reducible exact sizes_3 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a! a!
+    | with_reducible exact sizes_3 (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a! (not_not a!)
     | with_reducible exact (not_18 (c := c) (n := n) (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a!).elim
-    | with_reducible exact (not_single (single := true) (c := c) (n := n) (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a! (fun _ => ⟨a!, a!⟩) rfl).elim
+    | with_reducible exact (not_single (single := true) (c := c) (n := n) (And.symm ⟨a!, a!⟩) (And.symm ⟨a!, a!⟩) a! a! a! a! a! (short_out a!) rfl).elim
     | skip
 go_spec literalsHeader.setSizes'.correct
 theorem byte64 {h n : UInt64} (k : Nat) (hn : n.toNat = k) (l : k < 64) : (conv (h >>> n) : UInt8).toNat = h.toNat / 2 ^ k % 256 := by

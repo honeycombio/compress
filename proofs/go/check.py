@@ -15,23 +15,24 @@ import gaps
 REPO='https://github.com/lizthegrey/go2lean'; COMMIT='d641acfffb47aaa58927fab71d300a9d3b78940e'
 STD=['propext','Classical.choice','Quot.sound']
 # What go2lean takes as given: the contracts of the functions that are //lean:trusted.
-TRUSTED={'zstdgo':['fseDecoder.fillDtable'],'huffgo':['load32','load64','Decoder.decompress4X8bit']+[f'Decoder.decompress{n}x_{b}main_loop_asm' for n in '14' for b in ('4b_','8b_','')]+['Scratch.fseWeights'],'fsego':['load64'],'decgo':['load32','load64','sequenceDecs.decodeAsm','executeSimpleAsm','sequenceDecs.decodeSyncAsm'],'encgo':['encodeSeqsChunk'],'fencgo':[],'treego':[],'streamgo':['store64'],'packgo':['Scratch.'+t for t in ('buildCTableLog','write','compressor','estTableSize','minNewSize')]}
+TRUSTED={'zstdgo':['fseDecoder.fillDtable'],'huffgo':['load32','load64','Decoder.decompress4X8bit']+[f'Decoder.decompress{n}x_{b}main_loop_asm' for n in '14' for b in ('4b_','8b_','')]+['Scratch.fseWeights'],'fsego':['load64'],'decgo':['load32','load64','sequenceDecs.decodeAsm','executeSimpleAsm','sequenceDecs.decodeSyncAsm'],'encgo':['encodeSeqsChunk','huff0Compress1X','huff0Compress4X','huff0Scratch.RestorePrevTable','huff0Scratch.TransferCTable'],'fencgo':[],'treego':[],'streamgo':['store64'],'packgo':['Scratch.'+t for t in ('buildCTableLog','write','compressor','estTableSize','minNewSize')]}
 PACKAGES=list(TRUSTED)
 # The ones that stand for the assembly, which Bridge/Contracts.lean proves from the theorems about it.
-ASM=[f'{p}.{t}' for p in PACKAGES for t in TRUSTED[p] if p!='packgo' and t not in ('load32','load64','store64','Decoder.decompress4X8bit','Scratch.fseWeights')]
+ASM=[f'{p}.{t}' for p in PACKAGES for t in TRUSTED[p] if p!='packgo' and not t.startswith('huff0') and t not in ('load32','load64','store64','Decoder.decompress4X8bit','Scratch.fseWeights')]
 def of(p,*xs): return STD+[f'{p}.{t}.trusted' for t in TRUSTED[p] if any(x in t for x in xs)]
 AXIOMS={**{a+'.contract':STD for a in ASM},**{'zstdgo.'+n:STD for n in ('fillDtable_possible','fillDtable_amd64','fillDtable_arm64')},**{'huffgo.'+n:STD for n in ('loop_amd64','loop_arm64','loop4_possible','loop4_amd64','loop4_arm64')},**{'decgo.'+n:STD for n in ('decode_amd64','decode_arm64','execute_amd64','execute_arm64','executes','decodeSync_amd64','decodeSync_arm64')},**{'encgo.'+n:STD for n in ('encode_amd64','encode_arm64')},'huffgo.loop_possible':STD[:2],
  'zstdgo.fseDecoder.readAndBuild.correct':of('zstdgo','fillDtable'),'huffgo.Decoder.Decompress1X.correct':of('huffgo','load','decompress1'),'huffgo.Decoder.Decompress4X.correct':of('huffgo','load','decompress4'),
  'decgo.sequenceDecs.decode.correct':of('decgo','decodeAsm'),'decgo.sequenceDecs.executeSimple.correct':of('decgo','execute'),
- 'decgo.sequenceDecs.decodeSyncSimple.correct':of('decgo','decodeSync'),'encgo.encodeSeqs.correct':of('encgo','encode'),'encgo.fseEncoder.buildCTable.correct':STD,'encgo.fseEncoder.normalizeCountMax.correct':STD,'encgo.blockEnc.genCodes.correct':STD,'encgo.blockEnc.chooseComp.correct':STD,'encgo.fseEncoder.setBits.correct':STD,'encgo.fseEncoder.writeCount.correct':STD,'encgo.encodeStream.correct':of('encgo','encode'),'encgo.blockEnc.encodeTables.correct':STD,'Zstd.Enc.fits_of':STD[:2],
+ 'decgo.sequenceDecs.decodeSyncSimple.correct':of('decgo','decodeSync'),'encgo.encodeSeqs.correct':of('encgo','encode'),'encgo.fseEncoder.buildCTable.correct':STD,'encgo.fseEncoder.normalizeCountMax.correct':STD,'encgo.blockEnc.genCodes.correct':STD,'encgo.blockEnc.chooseComp.correct':STD,'encgo.fseEncoder.setBits.correct':STD,'encgo.fseEncoder.writeCount.correct':STD,'encgo.encodeStream.correct':of('encgo','encode'),'encgo.blockEnc.encodeTables.correct':STD,'encgo.blockEnc.encodeLiterals.correct':of('encgo','huff0'),'Zstd.Enc.fits_of':STD[:2],
  'zstdgo.meanings.correct':STD,'zstdgo.fseDecoder.rle.correct':STD,'zstdgo.predefined.correct':of('zstdgo','fillDtable'),'huffgo.ReadTable.correct':of('huffgo','fseWeights'),'huffgo.Scratch.fseWeights.contract':of('fsego','load64'),'huffgo.Scratch.fseWeights.possible':STD,'fsego.Decompress.correct':of('fsego','load64'),'decgo.sequenceDecs.initialize.correct':of('decgo','load32'),'decgo.bitReader.init.correct':of('decgo','load'),
  'fencgo.Compress.correct':STD,"fencgo.huffTable.appendHeader'.correct":STD,'Zstd.Written.readBack':STD,'treego.Scratch.buildCTableLog.correct':STD,'streamgo.Scratch.compress1xDo.correct':of('streamgo','store'),'streamgo.Scratch.compress4X.correct':of('streamgo','store'),
  'packgo.Compress1X.correct':of('packgo',''),'packgo.Compress4X.correct':of('packgo',''),'packgo.Scratch.RestorePrevTable.correct':STD,'packgo.Scratch.TransferCTable.correct':STD,'packgo.calls_possible':STD,
+ **{f'encgo.huff0Compress{n}X.contract':of('packgo','') for n in '14'},'encgo.huff0Scratch.RestorePrevTable.contract':STD,'encgo.huff0Scratch.TransferCTable.contract':STD,'encgo.huff0_possible':STD,
  'packgo.Scratch.buildCTableLog.contract':STD,'packgo.Scratch.write.contract':STD,'packgo.Scratch.compressor.contract':of('streamgo','store'),'Zstd.Written.packedBack':STD,'Zstd.Written.oneFront':STD,'Zstd.Written.chain':['propext','Classical.choice']}
 MODULES=sorted({f[:-len('.lean')].replace(os.sep,'.') for p in ('Bridge','TCB','TCB/Call',*PACKAGES) for f in glob.glob(p+'/*.lean')}|{f'{p}.{p}_gen' for p in PACKAGES}|{'All'})
 # What the theorems state that are not about one function.
 STATES={'decgo.executes':'decgo.Executes','Zstd.Enc.fits_of':'Zstd.Enc.FitsOf','Zstd.Written.packedBack':'Zstd.Written.PackedBack','Zstd.Written.oneFront':'Zstd.Written.OneFront','Zstd.Written.chain':'Zstd.Written.Chain',
- 'packgo.calls_possible':'packgo.CallsPossible','huffgo.Scratch.fseWeights.possible':'huffgo.Scratch.fseWeights.Possible','Zstd.Written.readBack':'Zstd.Written.ReadBack'}
+ 'packgo.calls_possible':'packgo.CallsPossible','encgo.huff0_possible':'encgo.Huff0Possible','huffgo.Scratch.fseWeights.possible':'huffgo.Scratch.fseWeights.Possible','Zstd.Written.readBack':'Zstd.Written.ReadBack'}
 # What the README claims. The proofs of the packages that are not here only serve these.
 CLAIMED=[n for n in AXIOMS if n.endswith('.correct') and n.split('.')[0] not in ('fsego','fencgo','treego','streamgo')]+[*STATES]+[f'Zstd.{a}.{x}' for a in ('AMD64','ARM64') for x in ('sum64_vg','writeBlocks_vg')]
 # What is trusted for that in the place of a proof: that a call is a run of a function that is proved, and the contracts of the others.
@@ -265,6 +266,14 @@ MISTAKES={
  'the table for offsets can have a log of 9':('encgo/tables.go','sequences[0].ofCode, 8)','sequences[0].ofCode, 9)','encgo.tables',r'^suits 1 '),
  'offsets are written with the table of match lengths':('encgo/tables.go','	ofEnc, ofMode, _, err := b.chooseComp(len(sequences), nil, ofCur, ofPrev, ofStd,','	ofEnc, ofMode, _, err := b.chooseComp(len(sequences), nil, ofCur, mlPrev, ofStd,','encgo.tables',r'^suits 1 '),
  'encodeTables wipes what is written before it begins':('encgo/tables.go','	out := slices.Clone(output)\n','	clear(output)\n	out := slices.Clone(output)\n','encgo.tables',r'^fronted '),
+ 'literals with a new table are said to need the old one':('encgo/lits.go','		if reUsed {\n			lh.setType(','		if !reUsed {\n			lh.setType(','encgo.lits',r'^littered '),
+ 'literals that are all the same are said to be raw':('encgo/lits.go','lh.setType(literalsBlockRLE)','lh.setType(literalsBlockRaw)','encgo.lits',r'^littered '),
+ 'one stream of literals has the header of four':('encgo/lits.go','		single = true\n','		single = false\n','encgo.lits',r'^littered '),
+ 'a table of literals that is not written stays for the next block':('encgo/lits.go','			b.dropUnwrittenTable(litEnc, reUsed)\n','','encgo.lits',r'^(littered|undone) '),
+ 'dropUnwrittenTable drops the table that the decoder has':('encgo/lits.go','	case reUsed:\n','	case !reUsed:\n','encgo.lits',r'^dropped '),
+ 'the literals section wipes what is written before it':('encgo/lits.go','	result = slices.Clone(output)\n','	clear(output)\n	result = slices.Clone(output)\n','encgo.lits',r'^littered '),
+ 'compressed literals can be longer than raw ones':('encgo/lits.go','len(out)+5 > len(literals)','len(out) > len(literals)','encgo.lits',r'.'),
+ 'zstd takes literals for all the same when huff0 says that they do not get shorter':('encgo/helpers.go','err == huff0ErrIncompressible ==> hard(true,','err == huff0ErrIncompressible ==> uniform(true,','encgo.huff0',r'.'),
  'the last sequence of a block is written twice':('encgo/stream.go','	seq--\n','','encgo.stream',r'^\(sq\.len - 1\)\.toInt = '),
  'appendHeader counts a weight that no table has':('fencgo/header.go','		s.fse.SetHistogram(hist)\n','		hist[31] = 1\n		huffMax = 31\n		s.fse.SetHistogram(hist)\n','fencgo.header',r'^gathered '),
  'appendHeader writes to the bytes that it got':('fencgo/header.go','	op := slices.Clone(dst)\n','	if len(dst) > 0 {\n		dst[0] = 0\n	}\n	op := slices.Clone(dst)\n','fencgo.header',r'.'),
@@ -341,6 +350,7 @@ SOURCE={
  'Histogram marks the table as one that is used again':('zstd/fse_encoder.go','\treturn &s.count\n','\ts.reUsed = true\n\treturn &s.count\n'),
  'zstd changes its table of codes when a program starts':('zstd/seqenc.go','const maxLLCode = 35\n','const maxLLCode = 35\n\nfunc init() { llCodeTable[16] = 17 }\n'),
  'encodeBlock changes a state table that the loop has as a copy':('zstd/blockenc.go','	seqs := b.sequences\n	for seq >= 0 {\n','	seqs := b.sequences\n	llEnc.ct.stateTable[0] = 0\n	for seq >= 0 {\n'),
+ 'encodeBlock changes what huff0 returns before it has added it to the block':('zstd/blockenc.go','		b.output = append(b.output, out...)\n','		out[len(out)-1]++\n		b.output = append(b.output, out...)\n'),
  'zstd always takes the predefined tables':('zstd/zstd.go','const forcePreDef = false','const forcePreDef = true'),
  'the loop for small blocks of four streams changes its input':('huff0/decompress.go','\t\treturn d.decompress4X8bitExactly(dst, src)\n\t}\n','\t\treturn d.decompress4X8bitExactly(dst, src)\n\t}\n\tsrc[0]++\n'),
  'fse.Decompress skips the first byte of its input':('fse/fse.go','\ts.br.init(in)\n','\ts.br.init(in[1:])\n'),

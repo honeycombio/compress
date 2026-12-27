@@ -4,6 +4,7 @@
 //lean:import TCB.Code
 //lean:import TCB.Counts
 //lean:import TCB.Section
+//lean:import TCB.Literals
 package encgo
 
 import "slices"
@@ -234,6 +235,30 @@ func standard(t int, d fseEncoder) bool { return true }
 func fronted(old, new []byte, seqs []seq, llPrev, ofPrev, mlPrev, ll, of, ml fseEncoder) bool {
 	return true
 }
+
+// The next words are for the literals. d and e are huff0's Scratch, and dict is what dictLitEnc points to.
+
+// huffReady says that d may be given to a call of huff0. A table log of 0 is the usual one.
+//
+//lean:def (pk% d).Ready ∧ ((pk% d).log = 0 ∨ 5 ≤ (pk% d).log ∧ (pk% d).log ≤ 11)
+func huffReady(d huff0Scratch) bool { return true }
+
+// huffEqual says that d and e are the same.
+//
+//lean:def e = d
+func huffEqual(d, e huff0Scratch) bool { return true }
+
+// littered says that new is old and the literals section for lits, for each decoder that has the table that d or dict has for it, and that e then has the table of that decoder.
+//
+//lean:def ∃ sect, new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ sect ∧ Zstd.Written.Continues (pk% d).held (dict.map fun s => (pk% s).held) (pk% e).held none sect (lits.data.toList.map (·.toNat))
+func littered(d huff0Scratch, dict *huff0Scratch, e huff0Scratch, lits, old, new []byte) bool {
+	return true
+}
+
+// undone says that e, or what RestorePrevTable makes of it if it has a new table, has no table that a decoder without this section doesn't have.
+//
+//lean:def Zstd.Written.Undoes (pk% d).held (dict.map fun s => (pk% s).held) (pk% e).held newTable
+func undone(d huff0Scratch, dict *huff0Scratch, e huff0Scratch, newTable bool) bool { return true }
 
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 

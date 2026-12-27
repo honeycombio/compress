@@ -6,6 +6,7 @@
 //lean:import Bridge.CountNums
 //lean:import Bridge.WrittenBits
 //lean:import TCB.Header
+//lean:import Bridge.HeaderFacts
 package encgo
 
 // left is what gets smaller in the loop: a round without room for a sequence makes room for all of them.
@@ -334,9 +335,14 @@ func kind(h, new literalsHeader, t literalsBlockType) bool { return true }
 //lean:def Zstd.Written.Sized (h.toNat % 4) n.toInt.toNat (Zstd.Written.le (new.toNat / 2 ^ 60) new.toNat) ∧ 1 ≤ new.toNat / 2 ^ 60 ∧ new.toNat / 2 ^ 60 ≤ 3 ∧ new.toNat % 4 = h.toNat % 4
 func rawSized(h, new literalsHeader, n int) bool { return true }
 
+// short says that a single stream has less than 1024 literals and bytes.
+//
+//lean:def single = true → size.toInt < 1024 ∧ n.toInt < 1024
+func short(size, n int, single bool) bool { return true }
+
 // packSized says it of n literals that are compressed to size bytes.
 //
-//lean:def Zstd.Written.Sizes (h.toNat % 4) (!single) n.toInt.toNat size.toInt.toNat (Zstd.Written.le (new.toNat / 2 ^ 60) new.toNat) ∧ 3 ≤ new.toNat / 2 ^ 60 ∧ new.toNat / 2 ^ 60 ≤ 5 ∧ new.toNat % 4 = h.toNat % 4
+//lean:def Zstd.Written.Sizes (h.toNat % 4) (!single) n.toInt.toNat size.toInt.toNat (Zstd.Written.le (new.toNat / 2 ^ 60) new.toNat) ∧ new.toNat / 2 ^ 60 = Zstd.Written.packLen n.toInt.toNat size.toInt.toNat ∧ new.toNat % 4 = h.toNat % 4
 func packSized(h, new literalsHeader, size, n int, single bool) bool { return true }
 
 // counted says that the header has 1 to 5 bytes.
@@ -348,3 +354,77 @@ func counted(h literalsHeader) bool { return true }
 //
 //lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ Zstd.Written.le (h.toNat / 2 ^ 60) h.toNat
 func follows(old, new []byte, h literalsHeader) bool { return true }
+
+// The rest is for the literals.
+
+// alike says that all that the contracts of huff0 speak of is the same in d and e.
+//
+//lean:def (pk% e) = (pk% d)
+func alike(d, e huff0Scratch) bool { return true }
+
+// dropped says what dropUnwrittenTable leaves of d.
+//
+//lean:def huffReady e ∧ (pk% e).held = if reUsed then (pk% d).held else if highRatio then (pk% d).held.restored else { (pk% d).held with reuse := .none }
+func dropped(d, e huff0Scratch, reUsed, highRatio bool) bool { return true }
+
+// packs, uniform, hard, refuses, able, logs, restored and transferred are the words of packgo's contracts.go. There uniform is single, and able is ready.
+//
+//lean:def Zstd.Written.Packs four (pk% d).log (src.data.toList.map (·.toNat)) (pk% d).held (pk% e).held (.packed (out.data.toList.map (·.toNat)) (e.OutTable.data.toList.map (·.toNat)) (e.OutData.data.toList.map (·.toNat)) reused)
+func packs(four bool, d, e huff0Scratch, src, out []byte, reused bool) bool { return true }
+
+//lean:def Zstd.Written.Packs four (pk% d).log (src.data.toList.map (·.toNat)) (pk% d).held (pk% e).held .rle
+func uniform(four bool, d, e huff0Scratch, src []byte) bool { return true }
+
+//lean:def Zstd.Written.Packs four (pk% d).log (src.data.toList.map (·.toNat)) (pk% d).held (pk% e).held .incompressible
+func hard(four bool, d, e huff0Scratch, src []byte) bool { return true }
+
+//lean:def Zstd.Written.Packs four (pk% d).log (src.data.toList.map (·.toNat)) (pk% d).held (pk% e).held .refused
+func refuses(four bool, d, e huff0Scratch, src []byte) bool { return true }
+
+//lean:def (pk% d).Ready
+func able(d huff0Scratch) bool { return true }
+
+//lean:def e.TableLog = d.TableLog ∨ d.TableLog = 0 ∧ e.TableLog = 11
+func logs(d, e huff0Scratch) bool { return true }
+
+//lean:def (pk% e).held = (pk% d).held.restored
+func restored(d, e huff0Scratch) bool { return true }
+
+//lean:def (pk% e).held = (pk% d).held.transferred (pk% s).held
+func transferred(d, s, e huff0Scratch) bool { return true }
+
+// These four are huff0's, which are proved in packgo: see huff0.lean.
+//
+//lean:trusted
+//lean:requires s != nil && able(*s) && len(in) > 0
+//lean:ensures s != nil && able(*s) && logs(*old(s), *s) && eq(old(in), in)
+//lean:ensures err == nil ==> packs(false, *old(s), *s, old(in), out, reUsed)
+//lean:ensures err == huff0ErrUseRLE ==> uniform(false, *old(s), *s, old(in))
+//lean:ensures err == huff0ErrIncompressible ==> hard(false, *old(s), *s, old(in))
+//lean:ensures err != nil && err != huff0ErrUseRLE && err != huff0ErrIncompressible ==> refuses(false, *old(s), *s, old(in))
+func huff0Compress1X(in []byte, s *huff0Scratch) (out []byte, reUsed bool, err error) {
+	s.canRestore = false
+	return nil, false, nil
+}
+
+//lean:trusted
+//lean:requires s != nil && able(*s) && len(in) > 0
+//lean:ensures s != nil && able(*s) && logs(*old(s), *s) && eq(old(in), in)
+//lean:ensures err == nil ==> packs(true, *old(s), *s, old(in), out, reUsed)
+//lean:ensures err == huff0ErrUseRLE ==> uniform(true, *old(s), *s, old(in))
+//lean:ensures err == huff0ErrIncompressible ==> hard(true, *old(s), *s, old(in))
+//lean:ensures err != nil && err != huff0ErrUseRLE && err != huff0ErrIncompressible ==> refuses(true, *old(s), *s, old(in))
+func huff0Compress4X(in []byte, s *huff0Scratch) (out []byte, reUsed bool, err error) {
+	s.canRestore = false
+	return nil, false, nil
+}
+
+//lean:trusted
+//lean:requires s != nil && able(*s)
+//lean:ensures s != nil && able(*s) && restored(*old(s), *s) && logs(*old(s), *s)
+func (s *huff0Scratch) RestorePrevTable() bool { s.canRestore = false; return false }
+
+//lean:trusted
+//lean:requires s != nil && src != nil && able(*s) && able(*src)
+//lean:ensures s != nil && src != nil && able(*s) && transferred(*old(s), *src, *s) && logs(*old(s), *s) && huffEqual(*old(src), *src)
+func (s *huff0Scratch) TransferCTable(src *huff0Scratch) { s.canRestore = false }

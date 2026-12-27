@@ -25,6 +25,8 @@ import encgo.bits
 import encgo.header
 import encgo.stream
 import encgo.tables
+import encgo.lits
+import encgo.huff0
 import fencgo.main
 import fencgo.header
 import treego.tree
@@ -86,6 +88,8 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms encgo.fseEncoder.writeCount.correct
 #print axioms encgo.encodeStream.correct
 #print axioms encgo.blockEnc.encodeTables.correct
+#print axioms encgo.blockEnc.encodeLiterals.correct
+#print axioms encgo.huff0_possible
 #print axioms Zstd.Enc.fits_of
 #print axioms fencgo.Compress.correct
 #print axioms fencgo.huffTable.appendHeader'.correct
@@ -115,3 +119,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms decgo.executeSimpleAsm.contract
 #print axioms decgo.sequenceDecs.decodeSyncAsm.contract
 #print axioms encgo.encodeSeqsChunk.contract
+#print axioms encgo.huff0Compress1X.contract
+#print axioms encgo.huff0Compress4X.contract
+#print axioms encgo.huff0Scratch.RestorePrevTable.contract
+#print axioms encgo.huff0Scratch.TransferCTable.contract

@@ -133,7 +133,7 @@ SHARED={
  'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8'),
   'func (c *cState) init(':('bw|stateTable','b0cd5b8d564951a2')},
  'zstd/bitwriter.go':{'func (b *bitWriter) reset(':('out','00a77efff46da3da')},
- 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr|[lm]l|of|(?:ll|of|ml)(?:Enc|Prev|TT|Tab)|fsePredefEnc|seqs|sequences|output','ab85becfea30a0db'),
+ 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr|[lm]l|of|(?:ll|of|ml)(?:Enc|Prev|TT|Tab)|fsePredefEnc|seqs|sequences|output|out|literals|litEnc|dictLitEnc','b6fe9a726d625997'),
   'func (b *blockEnc) genCodes(':('llEnc|ofEnc|mlEnc|llH|ofH|mlH|seqs|seq','897f2137c0c65d67'),
   'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7')},
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress4X(':('dst|out','f2f5305d2368287e')},
@@ -925,7 +925,7 @@ ensures behind(b, result, h)''',
 ensures h != nil && kind(*old(h), *h, t)''',
 'func (h *literalsHeader) setSize(':'''requires h != nil && 0 <= regenLen && regenLen < 1<<19
 ensures h != nil && rawSized(*old(h), *h, regenLen)''',
-'func (h *literalsHeader) setSizes(':'''requires h != nil && 0 <= compLen && compLen < 1<<18 && 0 <= inLen && inLen < 1<<18 && (single ==> compLen < 1024 && inLen < 1024)
+'func (h *literalsHeader) setSizes(':'''requires h != nil && 0 <= compLen && compLen < 1<<18 && 0 <= inLen && inLen < 1<<18 && short(compLen, inLen, single)
 ensures h != nil && packSized(*old(h), *h, compLen, inLen, single)''',
 'func (h literalsHeader) appendTo(':'''requires counted(h) && len(b) < 1<<45
 ensures follows(b, result, h)''',
@@ -982,6 +982,28 @@ ECUTS=[(m,'',RAN) for m in re.findall(r'^\tif (?:debugEncoder|false) \{\n(?:(?!\
 ECUTS+=[('	b.output = append(b.output, ','	out = append(out, ',HAND),('	b.genCodes()\n','	b.genCodes(sequences, llCur, ofCur, mlCur)\n',HAND),('	start := len(b.output)\n	b.output, err = ofEnc','	b.output, err = ofEnc',RAN),
 ('	b.output, err = ','	out, err = ',HAND),('.writeCount(b.output)','.writeCount(out)',HAND),
 *((f'b.output[len(b.output):], b.coders.{p}Enc, b.coders.{p}Prev, &fsePredefEnc[{x}], ',f'nil, {p}Cur, {p}Prev, {p}Std, ',HAND+'. chooseComp gets no room for the description that it only measures, where Go has the room behind the output') for p,x in (('ll','tableLiteralLengths'),('of','tableOffsets'),('ml','tableMatchLengths')))]
+# The part of encodeBlock that writes the literals section.
+PACKFIELDS=['count','Out','OutTable','OutData','srcLen','TableLog','Reuse','WantLogLess','OptimalDepth','ReuseMargin','symbolLen','maxCount','clearCount','actualTableLog','prevTableLog','prevTable','cTable','oldTable','oldTableLog','canRestore']
+GIVES='go2lean writes no struct that holds pointers: what encodeLiterals needs of blockEnc are its parameters, and it returns the output'
+SWITCH='go2lean has no switch with the case nil: each case is a comparison'
+FIRST3='encodeLiterals does not get the 3 bytes for the header of the block'
+LITS=('	b.setLitOptions()\n	b.seqMargin = 0\n','	// Sequence compression\n')
+t=open(os.path.join(ROOT,'zstd','blockenc.go')).read(); t=t[t.find(LITS[0]):t.find(LITS[1])]
+ECUTS=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debugEncoder \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]+[(f'	b.output = append(b.output, {x})\n',f'	result = append(result, {y})\n',GIVES) for x,y in (('b.literals...','literals...'),('b.literals[0]','literals[0]'),('out...','out...'))]+ECUTS
+ECUTS+=[('huff0.','huff0','what zstd has from the package huff0 is here in this package, with huff0 in front of its name'),('dropUnwrittenTable(reUsed bool)','dropUnwrittenTable(litEnc *huff0Scratch, reUsed bool)',GIVES),('setLitOptions() {','setLitOptions(litEnc *huff0Scratch) {',GIVES),
+('b.dropUnwrittenTable(reUsed)','b.dropUnwrittenTable(litEnc, reUsed)',GIVES),('b.setLitOptions()','b.setLitOptions(litEnc)',GIVES),('		b.dictLitEnc = nil\n','',GIVES+'. DictLitEnc is always nil then'),('b.dictLitEnc','dictLitEnc',GIVES),('b.litEnc','litEnc',GIVES),('b.literals','literals',GIVES),
+('	b.output = lh.appendTo(b.output)\n','	result = lh.appendTo(result)\n',GIVES),('len(b.output) - bhOffset - 3\n','len(result) - len(output)\n',GIVES+'. '+FIRST3),
+*((f'		out, reUsed, err = huff0Compress{n}X(literals, litEnc)\n',f'		packed, again, failed := huff0Compress{n}X(literals, litEnc)\n		out, reUsed, err = slices.Clone(packed), again, failed\n','go2lean has no two names for the same memory: out is a copy of what litEnc.Out has. Nothing writes there until the section has these bytes') for n in '41'),
+('	switch err {\n','	switch {\n',SWITCH),('	case huff0ErrIncompressible:\n','	case err == huff0ErrIncompressible:\n',SWITCH),('	case huff0ErrUseRLE:\n','	case err == huff0ErrUseRLE:\n',SWITCH),('	case nil:\n','	case err == nil:\n',SWITCH)]
+ECONTRACTS|={
+'func (b *blockEnc) dropUnwrittenTable(':"""requires b != nil && litEnc != nil && huffReady(*litEnc)
+ensures b != nil && litEnc != nil && *b == *old(b) && dropped(*old(litEnc), *litEnc, reUsed, b.highRatio)""",
+'func (b *blockEnc) setLitOptions(':"""requires b != nil && litEnc != nil
+ensures b != nil && litEnc != nil && *b == *old(b) && alike(*old(litEnc), *litEnc)""",
+'func (b *blockEnc) minHuffLits(':"""requires b != nil
+ensures b != nil && *b == *old(b) && 6 <= result && result <= 17""",
+}
+HUFFED=['func (b *blockEnc) dropUnwrittenTable(','func (b *blockEnc) setLitOptions(','func (b *blockEnc) minHuffLits(']
 E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go','fse_predefined.go','blockdec.go'],ECUTS,ELOOPS,ECONTRACTS)
 E.write('encode.go','import "slices"\n',E.find('^const seqMaxBytes = .*$','seqMaxBytes').group(0)+'\n',*(E.decl(f'type {t} struct') for t in ('symbolTransform','seq','bitState')),
 '''// encodeSeqs is the loop of encode that writes the sequences, as a function of its own: its parameters are the variables that encode has there,
@@ -1024,9 +1046,36 @@ ensures {p}M <= 3 && ({p}M == compModePredefined ==> equal(*{p}, *{p}Std)) && ({
 '''func (b *blockEnc) encodeTables(output []byte, sequences []seq, llCur, ofCur, mlCur, llPrev, ofPrev, mlPrev, llStd, ofStd, mlStd *fseEncoder) (result []byte, ll, of, ml *fseEncoder, llM, ofM, mlM seqCompMode, err error) {
 	out := slices.Clone(output)
 '''+front.replace(errs,'		return out, nil, nil, nil, 0, 0, 0, err\n')+'	return out, llEnc, ofEnc, mlEnc, llMode, ofMode, mlMode, nil\n}\n')
-E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED+WRITES+HEADERS]))
+E0=Package('encgo','huff0',['huff0.go','compress.go'],[],[],{})
+def huff0(t,tab=''): return re.sub(rf'(?<![\w.{tab}])(Scratch|cTable|cTableEntry|ReusePolicy\w*|ErrIncompressible|ErrUseRLE)\b',r'huff0\1',t)  # with tab, not the name of a field
+lits=E.piece(*LITS)
+if lits.count('		return err\n')!=1: die('zstd no longer has one place in encodeBlock, where it writes the literals, that returns an error')
+E.write('lits.go','import (\n\t"errors"\n\t"slices"\n)\n','const maxSymbolValue = 255\n','var (\n'+huff0('\n'.join(E0.find(rf'^\t{n}\s+= .*$',n).group(0) for n in ('ErrIncompressible','ErrUseRLE')))+'\n)\n',
+ huff0(E0.line('type ReusePolicy '))+'\n',huff0(E0.find(r'^const \(\n\t// ReusePolicyAllow(?:.*\n)*?\)$','the policies').group(0))+'\n',huff0(E0.decl('type cTableEntry struct')),huff0(E0.decl('type cTable ')),
+ "// huff0Scratch has the fields of huff0's Scratch that Compress1X and Compress4X use.\n"+huff0('type Scratch struct {\n'+E0.fields('Scratch',PACKFIELDS)+'\n}\n','\t'),
+ E.find(r'^const \(\n\tliteralsBlockRaw(?:.*\n)*?\)$','literalsBlockRaw').group(0)+'\n',*map(E.fn,HUFFED),
+'''// encodeLiterals is the part of encodeBlock that writes the literals section, as a function of its own. DictLitEnc is the table of the dictionary, if no block has used one yet. It is nil afterwards.
+// HuffSection is the size of the section if it is compressed, and else 0. NewTable says that huff0 made a new table, even if the section doesn't use it.
+//
+'''+lean("""requires b != nil && 0 <= b.dictMargin && b.dictMargin < 1<<16 && len(output) < 1<<36 && len(literals) <= 1<<17
+requires litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffReady(*dictLitEnc))
+ensures err == nil && b != nil && b.highRatio == old(b).highRatio && b.ultra == old(b).ultra && b.dictMargin == old(b).dictMargin && b.seqMargin < 1<<19
+ensures litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffEqual(*old(dictLitEnc), *dictLitEnc)) && eq(old(literals), literals)
+ensures len(result) <= len(old(output))+len(literals)+3 && 0 <= huffSection && (huffSection > 0 ==> len(literals) > 0 && huffSection == len(result)-len(old(output)))
+ensures littered(*old(litEnc), old(dictLitEnc), *litEnc, old(literals), old(output), result)
+ensures undone(*old(litEnc), old(dictLitEnc), *litEnc, newTable)""")+
+'''func (b *blockEnc) encodeLiterals(output, literals []byte, raw bool, litEnc, dictLitEnc *huff0Scratch) (result []byte, huffSection int, newTable bool, err error) {
+	result = slices.Clone(output)
+	var lh literalsHeader
+	var (
+		out            []byte
+		reUsed, single bool
+	)
+'''+lits.replace('		return err\n','		return result, 0, false, err\n').replace('	newTable := ','	newTable = ').replace('	huffSection := 0\n','	huffSection = 0\n')+'	return result, huffSection, newTable, nil\n}\n')
+E0.done()
+E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED+WRITES+HEADERS+HUFFED]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
-E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio bool\n'+E.fields('blockEnc',['seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',
+E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio, ultra bool\n'+E.fields('blockEnc',['dictMargin','seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',
  E.find(r'^const \(\n\tcompModePredefined seqCompMode(?:.*\n)*?\)$','compModePredefined').group(0)+'\n','const (\n'+E.const('maxEncTableLog')+'\n)\n',*map(E.fn,CHOSEN))
 E.write('codes.go','import (\n\t"math"\n\t"math/bits"\n)\n','const (\n'+'\n'.join(map(E.const,('maxLiteralLengthSymbol','maxOffsetBits','maxMatchLengthSymbol')))+'\n)\n',*(E.find(rf'^var {v} = (?:.*\n)*?.*\}}$',v).group(0)+'\n' for v in ('llCodeTable','mlCodeTable')),*map(E.fn,GENERATED))
 E.write('bits.go','import "slices"\n',E.decl('type bitWriter struct'),E.decl('type cState struct'),*(E.find(rf'^var {v} = (?:.*\n)*?.*\}}.*$',v).group(0)+'\n' for v in ('bitMask16','bitMask32')),*map(E.fn,WRITES))
@@ -1675,7 +1724,7 @@ P=Package('packgo','huff0',['compress.go','huff0.go'],PACKCUTS,PACKLOOPS,PACKCON
 P.write('pack.go','import (\n\t"errors"\n\t"math/bits"\n\t"slices"\n)\n','const (\n'+'\n'.join(P.find(rf'^\t{n}\s+= .*$','the constant '+n).group(0) for n in ('maxSymbolValue','tableLogMax','tableLogDefault','minTablelog','BlockSizeMax'))+'\n)\n',
  'var (\n'+'\n'.join(P.find(rf'^\t{n}\s+= .*$',n).group(0) for n in ('ErrIncompressible','ErrUseRLE','ErrTooBig'))+'\n)\n',
  P.line('type ReusePolicy ')+'\n',P.find(r'^const \(\n\t// ReusePolicyAllow(?:.*\n)*?\)$','the policies').group(0)+'\n',P.decl('type cTableEntry struct'),P.decl('type cTable '),
- '// Scratch has the fields of huff0\'s that Compress1X and Compress4X use.\ntype Scratch struct {\n'+P.fields('Scratch',['count','Out','OutTable','OutData','srcLen','TableLog','Reuse','WantLogLess','OptimalDepth','ReuseMargin','symbolLen','maxCount','clearCount','actualTableLog','prevTableLog','prevTable','cTable','oldTable','oldTableLog','canRestore'])+'\n}\n',
+ '// Scratch has the fields of huff0\'s that Compress1X and Compress4X use.\ntype Scratch struct {\n'+P.fields('Scratch',PACKFIELDS)+'\n}\n',
  *map(P.fn,['func Compress1X(','func Compress4X(','func (s *Scratch) prepare(','func compress(','func (s *Scratch) compressReused(','func (s *Scratch) countSimple(','func (c cTable) estimateSize(','func (s *Scratch) canUseTable(','func (s *Scratch) minTableLog(','func (s *Scratch) optimalTableLog(',
   'func (s *Scratch) optimalDepth(','func (s *Scratch) buildCTable(','func highBit32(','func (s *Scratch) RestorePrevTable(','func (s *Scratch) TransferCTable(']))
 P.done()

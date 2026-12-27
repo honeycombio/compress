@@ -1,5 +1,6 @@
 import encgo.encgo_gen
 import Bridge.Tac
+import Bridge.Context
 import Bridge.Slice
 import Bridge.Part
 import Bridge.Num
@@ -452,36 +453,6 @@ theorem said_int {c : UInt16} {o x out : Slice UInt8} {r0 r1 r2 r3 r4 r5 r6 r8 r
   subst hA; subst hB; subst hC
   exact said_stream L F M (by omega) hs nm rfl rfl rfl rfl z1 z2 z3 d1 d2 d3 d4 d5 d6 few' nb' st W rfl nb2 x0 x1 x2 x3 f8 f9 f10 cl
 
-open Lean Elab Tactic Meta in
-/-- `f` with each argument that is a proof from the context, in the order of `f`: what one fixes, the next must fit. Those that aren't there are left. -/
-def fromContext (f : Term) (goal : Option Expr) : TacticM (Expr × Array MVarId) := do
-  let e ← elabTerm f none
-  let (ms, _, ty) ← forallMetaTelescope (← inferType e)
-  if let some g := goal then
-    unless ← withReducible (isDefEq ty g) do throwError "it is not of the form{indentExpr ty}"
-  let mut left := #[]
-  for m in ms do
-    let m := m.mvarId!
-    if ← m.isAssigned then continue
-    unless ← isProp (← m.getType) do continue
-    unless ← withReducible m.assumptionCore <||> tryCatchRuntimeEx m.assumptionCore fun _ => pure false do
-      try m.refl catch _ => left := left.push m
-  return (← instantiateMVars (mkAppN e ms), left)
-open Lean Elab Tactic Meta in
-/-- `z_fact x := f` proves what `f` says from the context, and calls it `x`. It fails if something isn't there. -/
-elab "z_fact " x:ident " := " f:term : tactic => withMainContext do
-  let (p, left) ← withoutRecover <| fromContext f none
-  if left.size != 0 || p.hasExprMVar then throwError "z_fact: not in the context:{left.toList.map (·)}"
-  liftMetaTactic fun g => do
-    let (_, g) ← (← g.assert x.getId (← instantiateMVars (← inferType p)) p).intro1P
-    return [g]
-open Lean Elab Tactic Meta in
-/-- `z_use f` proves the goal with `f` and the context, and leaves what isn't there. -/
-elab "z_use " f:term : tactic => withMainContext do
-  let g ← getMainGoal
-  let (p, left) ← withoutRecover <| fromContext f (some (← g.getType))
-  g.assign p
-  replaceMainGoal left.toList
 open Lean Elab Tactic Meta in
 /-- What each step of the bit writer that the context has does to the numbers. -/
 elab "z_sizes" : tactic => do

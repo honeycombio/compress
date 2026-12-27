@@ -23,6 +23,17 @@ theorem push_nats {a b : Slice UInt8} {x : UInt8} (h : b.data.size = a.data.size
   · subst c; simp
   · have hj : i < a.data.size := by omega
     rw [ite_eq_right c, getElem!_pos a.data i hj, List.getElem_append_left (by simpa using hj), List.getElem_map, Array.getElem_toList]
+theorem append_nats {out a b : Slice UInt8} (hs : out.data.size = a.data.size + b.data.size) (e : ∀ k : Nat, out.data[k]! = if k < a.data.size then a.data[k]! else b.data[k - a.data.size]!) : nats out = nats a ++ nats b := by
+  apply List.ext_getElem
+  · simp [hs]
+  intro k h1 h2
+  have h1 : k < out.data.size := by simpa using h1
+  have := e k
+  rw [getElem!_pos out.data k h1] at this
+  simp only [List.getElem_append, List.getElem_map, List.length_map, Array.length_toList, Array.getElem_toList, this]
+  split
+  · rename_i x; rw [getElem!_pos a.data k x]
+  · rename_i x; rw [getElem!_pos b.data _ (by omega)]
 theorem conv64_8 (x : UInt64) : (conv x : UInt8).toNat = x.toNat % 256 := by
   have := x.toNat_lt; simp [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt8.ofInt]; omega
 theorem byte_at (c n : UInt64) (h : n.toNat < 64) : (conv (c >>> n) : UInt8).toNat = c.toNat / 2 ^ n.toNat % 256 := by

@@ -1,4 +1,5 @@
 import encgo.pick
+import Bridge.Context
 /-! zstd's `chooseComp` never takes a table that lacks a code of the block. The estimate for such a table is 2^32 - 1, and all others stay far below it, also with what is added to them. -/
 open Go2Lean Std.WP Bridge Bridge.Sharing Bridge.Writing Zstd.Written
 set_option experimental.vcgen true
@@ -184,8 +185,6 @@ elab "z_mode" : tactic => liftMetaTactic fun g => g.withContext do
         g.assign (← mkFalseElim (← g.getType) (mkApp (← mkDecideProof (mkNot ty)) d.toExpr))
         return []
   return [g]
-
-theorem of_false {α : Type} {P : Prop} {f : GoM α} {Q : α → Prop} (h : ¬ P) : ⦃P⦄ f ⦃Q⦄ := ⟨fun p => absurd p h⟩
 
 set_option Elab.async false
 set_option maxErrors 1000

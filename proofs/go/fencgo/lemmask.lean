@@ -329,17 +329,6 @@ theorem lens_of (h : fits c l n) (o : weighed c l w i) (hi : i.toNat = n.toNat -
   have := o k h2.1
   rw [getElem!_pos w.data k h2.2, getElem!_pos c.data k (by omega)] at this
   simp [this]
-theorem append_nats (hs : out.data.size = a.data.size + b.data.size) (e : ∀ k : Nat, out.data[k]! = if k < a.data.size then a.data[k]! else b.data[k - a.data.size]!) : nats out = nats a ++ nats b := by
-  apply List.ext_getElem
-  · simp [hs]
-  intro k h1 h2
-  have h1 : k < out.data.size := by simpa using h1
-  have := e k
-  rw [getElem!_pos out.data k h1] at this
-  simp only [List.getElem_append, List.getElem_map, List.length_map, Array.length_toList, Array.getElem_toList, this]
-  split
-  · rename_i x; rw [getElem!_pos a.data k x]
-  · rename_i x; rw [getElem!_pos b.data _ (by omega)]
 theorem headed_fse {x : Option Err} (h : fits c l n) (s : starts d.huffWeight a) (o : weighed c l d.huffWeight i) (en : ¬ i < top(n)) (le : (i.toNat : Int) ≤ (top(n).toNat : Int)) (bl : able d) (ha : (a.data.size : Int) = (top(n).toNat : Int))
     (t : (x.isNone && decide (b.len < (conv (n >>> 1) : Int64))) = true) (wr : x = none → written a b) (h1 : op.data.size = dst.data.size + 1) (e1 : ∀ k : Nat, op.data[k]! = if k = dst.data.size then (conv b.len : UInt8) else dst.data[k]!)
     (h2 : out.data.size = op.data.size + b.data.size) (e2 : ∀ k : Nat, out.data[k]! = if k < op.data.size then op.data[k]! else b.data[k - op.data.size]!) : headed c l n dst out := by

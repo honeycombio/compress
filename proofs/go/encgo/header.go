@@ -87,7 +87,7 @@ func (h *literalsHeader) setSize(regenLen int) {
 
 // setSizes will set the size of a compressed literals section and the input length.
 //
-//lean:requires h != nil && 0 <= compLen && compLen < 1<<18 && 0 <= inLen && inLen < 1<<18 && (single ==> compLen < 1024 && inLen < 1024)
+//lean:requires h != nil && 0 <= compLen && compLen < 1<<18 && 0 <= inLen && inLen < 1<<18 && short(compLen, inLen, single)
 //lean:ensures h != nil && packSized(*old(h), *h, compLen, inLen, single)
 func (h *literalsHeader) setSizes(compLen, inLen int, single bool) {
 	compBits, inBits := bits.Len32(uint32(compLen)), bits.Len32(uint32(inLen))

@@ -9,8 +9,9 @@ import (
 )
 
 type blockEnc struct {
-	highRatio bool
-	seqMargin uint32 // dictMargin in bits for this block, if its tables are the dictionary's.
+	highRatio, ultra bool
+	dictMargin       int
+	seqMargin        uint32 // dictMargin in bits for this block, if its tables are the dictionary's.
 }
 
 type seqCompMode uint8
