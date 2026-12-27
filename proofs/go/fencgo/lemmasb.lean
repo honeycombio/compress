@@ -5,6 +5,14 @@ open Go2Lean Bridge Zstd.Written
 namespace fencgo
 abbrev nats (s : Slice UInt8) : List Nat := s.data.toList.map (·.toNat)
 abbrev bits (b : bitWriter) : Bits := ⟨b.bitContainer.toNat, b.nBits.toNat, nats b.out⟩
+/-- The lowest byte of a length, and what is left without it. -/
+theorem low_byte {x : Int64} (h : 0 ≤ x.toInt) : (conv x : UInt8).toNat = x.toInt.toNat % 256 := by
+  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt8.ofInt]
+  generalize x.toInt = z at *
+  simp; omega
+theorem high_int (x : Int64) : (x >>> 8).toInt = x.toInt / 256 := by
+  show (x.toBitVec.sshiftRight' ((8 : Int64).toBitVec.smod 64)).toInt = _
+  rw [BitVec.toInt_sshiftRight']; exact Int.shiftRight_eq_div_pow ..
 theorem push_nats {a b : Slice UInt8} {x : UInt8} (h : b.data.size = a.data.size + 1) (e : ∀ k : Nat, b.data[k]! = if k = a.data.size then x else a.data[k]!) : nats b = nats a ++ [x.toNat] := by
   refine List.ext_getElem (by simp [h]) fun i h1 h2 => ?_
   have hi : i < b.data.size := by simpa using h1

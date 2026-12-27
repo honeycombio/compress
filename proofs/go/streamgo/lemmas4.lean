@@ -2,7 +2,7 @@ import streamgo.lemmasx
 /-! What huff0's `compress4X` needs. -/
 open Go2Lean Bridge Zstd.Written
 namespace streamgo
-open fencgo (nats)
+open fencgo (nats low_byte high_int)
 variable {src r r' t o o1 o2 a1 a2 a3 a4 a5 a6 : Slice UInt8} {i : Int64} {s v : Scratch}
 theorem incompressible : ¬ ErrIncompressible = none := nofun
 theorem table_self : sameTable s s := ⟨rfl, rfl⟩
@@ -62,13 +62,6 @@ theorem streamed_out {d x out : Slice UInt8} (q : streamed v d x out) : d.data.s
   have p2 := congrArg List.length p2
   simp only [List.length_append, List.length_map, Array.length_toList] at p2
   omega
-theorem low_byte {x : Int64} (h : 0 ≤ x.toInt) : (conv x : UInt8).toNat = x.toInt.toNat % 256 := by
-  simp only [conv, GoInteger.toGoInt, GoInteger.ofGoInt, UInt8.ofInt]
-  generalize x.toInt = z at *
-  simp; omega
-theorem high_int (x : Int64) : (x >>> 8).toInt = x.toInt / 256 := by
-  show (x.toBitVec.sshiftRight' ((8 : Int64).toBitVec.smod 64)).toInt = _
-  rw [BitVec.toInt_sshiftRight']; exact Int.shiftRight_eq_div_pow ..
 /-- A stream that needs no size. -/
 theorem quarters_last {N : Int64} (q : quarters v s.Out src r v.Out N i) (st : streamed v v.Out t o) (p : nats t = (nats r).take N.toInt.toNat ∧ nats r' = (nats r).drop N.toInt.toNat) (i0 : 0 ≤ i.toInt) (h4 : i < 4) (h3 : ¬ i < 3)
     (lim : ¬ 65535 < o.len - v.Out.len) (big : (o.data.size : Int) < 4611686018427387904) : quarters { actualTableLog := v.actualTableLog, cTable := v.cTable, Out := o } s.Out src r' o N (i + 1) := by

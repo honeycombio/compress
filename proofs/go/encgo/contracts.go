@@ -205,6 +205,36 @@ func extended(t int, d, e fseEncoder) bool { return true }
 //lean:def ∃ stream, new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ stream ∧ Zstd.Written.Says (fun | .ll => (if ll.useRLE then .rle ll.rleVal.toNat else .fse ll.actualTableLog.toNat ((ll.norm.data.toList.map (·.toInt)).take ll.symbolLen.toNat)) | .off => (if of.useRLE then .rle of.rleVal.toNat else .fse of.actualTableLog.toNat ((of.norm.data.toList.map (·.toInt)).take of.symbolLen.toNat)) | .ml => (if ml.useRLE then .rle ml.rleVal.toNat else .fse ml.actualTableLog.toNat ((ml.norm.data.toList.map (·.toInt)).take ml.symbolLen.toNat))) (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) stream
 func said(old, new []byte, seqs []seq, ll, of, ml fseEncoder) bool { return true }
 
+// The next words are for encodeTables.
+
+// blank says that d can take the histogram and the table of a block.
+//
+//lean:def d.count.data.size = 256 ∧ d.norm.data.size = 256 ∧ d.reUsed = false ∧ d.preDefined = false ∧ d.actualTableLog.toNat ≤ 9
+func blank(d fseEncoder) bool { return true }
+
+// good says that d has the tables for its probabilities, with the extra bits of its codes, and no more codes and no larger table than part t can have.
+//
+//lean:def d.useRLE = false ∧ 1 ≤ d.symbolLen.toNat ∧ d.symbolLen.toNat ≤ Zstd.Dec.codes (Zstd.Dec.part t.toInt.toNat) ∧ d.actualTableLog.toNat ≤ (if Zstd.Dec.part t.toInt.toNat = .off then 8 else 9) ∧ d.ct.stateTable.data.size = 2 ^ d.actualTableLog.toNat ∧ d.ct.symbolTT.data.size = 256 ∧ Zstd.Fse.Valid d.actualTableLog.toNat ((d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat) ∧ encodes d ∧ explained t d
+func good(t int, d fseEncoder) bool { return true }
+
+// standing says that chooseComp never takes the table of the block before, or that it is good.
+//
+//lean:def d.norm.data.size = 256 ∧ (d.useRLE = true ∨ d.symbolLen = 0 ∨ d.reUsed = true ∧ good t d)
+func standing(t int, d fseEncoder) bool { return true }
+
+// standard says that d has the table of Predefined_Mode.
+//
+//lean:def d.norm.data.size = 256 ∧ d.preDefined = true ∧ good t d ∧ (d.actualTableLog.toNat, (d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat) = Zstd.Dec.default' (Zstd.Dec.part t.toInt.toNat)
+func standard(t int, d fseEncoder) bool { return true }
+
+// fronted says that new is old, the number of sequences, the modes, and what they say of the tables ll, of and ml, for a decoder that has the tables of llPrev, ofPrev and mlPrev.
+// If one of these is for one code or has no symbols, nothing is said of what the decoder has: the block then can't ask for it again.
+//
+//lean:def ∃ front, new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ front ∧ Zstd.Written.Front (fun | .ll => if llPrev.useRLE = true ∨ llPrev.symbolLen = 0 then none else some (.fse llPrev.actualTableLog.toNat ((llPrev.norm.data.toList.map (·.toInt)).take llPrev.symbolLen.toNat)) | .off => if ofPrev.useRLE = true ∨ ofPrev.symbolLen = 0 then none else some (.fse ofPrev.actualTableLog.toNat ((ofPrev.norm.data.toList.map (·.toInt)).take ofPrev.symbolLen.toNat)) | .ml => if mlPrev.useRLE = true ∨ mlPrev.symbolLen = 0 then none else some (.fse mlPrev.actualTableLog.toNat ((mlPrev.norm.data.toList.map (·.toInt)).take mlPrev.symbolLen.toNat))) seqs.data.size (fun | .ll => (if ll.useRLE then .rle ll.rleVal.toNat else .fse ll.actualTableLog.toNat ((ll.norm.data.toList.map (·.toInt)).take ll.symbolLen.toNat)) | .off => (if of.useRLE then .rle of.rleVal.toNat else .fse of.actualTableLog.toNat ((of.norm.data.toList.map (·.toInt)).take of.symbolLen.toNat)) | .ml => (if ml.useRLE then .rle ml.rleVal.toNat else .fse ml.actualTableLog.toNat ((ml.norm.data.toList.map (·.toInt)).take ml.symbolLen.toNat))) front
+func fronted(old, new []byte, seqs []seq, llPrev, ofPrev, mlPrev, ll, of, ml fseEncoder) bool {
+	return true
+}
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.

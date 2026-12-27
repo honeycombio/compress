@@ -133,7 +133,7 @@ SHARED={
  'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8'),
   'func (c *cState) init(':('bw|stateTable','b0cd5b8d564951a2')},
  'zstd/bitwriter.go':{'func (b *bitWriter) reset(':('out','00a77efff46da3da')},
- 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr|[lm]l|of|(?:ll|of|ml)(?:Enc|TT|Tab)|seqs|sequences|output','ab85becfea30a0db'),
+ 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr|[lm]l|of|(?:ll|of|ml)(?:Enc|Prev|TT|Tab)|fsePredefEnc|seqs|sequences|output','ab85becfea30a0db'),
   'func (b *blockEnc) genCodes(':('llEnc|ofEnc|mlEnc|llH|ofH|mlH|seqs|seq','897f2137c0c65d67'),
   'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7')},
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress4X(':('dst|out','f2f5305d2368287e')},
@@ -974,6 +974,14 @@ ECUTS+=[('	wr := &b.wr\n	wr.reset(b.output)\n\n	var ll, of, ml cState\n','	wr :=
 ('.init(wr, ','.init(',ONE),*((f'	{x}.flush(',f'	{x}.flush(wr, ',ONE) for x in ('ml','of','ll')),
 ('	buf := wr.out[:cap(wr.out)]\n','	buf := full(wr.out)\n','go2lean has no capacity: full stands for the output up to its capacity'),('	b.output = wr.out\n','	return wr.out\n',OWN),
 ('	if debugSequences {\n		println("Encoded seq", seq, s, "codes:", s.llCode, s.mlCode, s.ofCode, "states:", ll.state, ml.state, of.state, "bits:", llB, mlB, ofB)\n	}\n','',RAN)]
+# The part of encodeBlock from the number of sequences to the bit writer.
+HAND='go2lean writes no struct that holds pointers: what encodeTables needs of blockEnc are its parameters, and it returns the output and the tables'
+FRONT=('	// Write the number of sequences\n','\n	// Maybe in block?')
+t=open(os.path.join(ROOT,'zstd','blockenc.go')).read(); t=t[t.find(FRONT[0]):t.find(FRONT[1])]
+ECUTS=[(m,'',RAN) for m in re.findall(r'^\tif (?:debugEncoder|false) \{\n(?:(?!\t\}).*\n)*\t\}\n',t,re.M)]+ECUTS
+ECUTS+=[('	b.output = append(b.output, ','	out = append(out, ',HAND),('	b.genCodes()\n','	b.genCodes(sequences, llCur, ofCur, mlCur)\n',HAND),('	start := len(b.output)\n	b.output, err = ofEnc','	b.output, err = ofEnc',RAN),
+('	b.output, err = ','	out, err = ',HAND),('.writeCount(b.output)','.writeCount(out)',HAND),
+*((f'b.output[len(b.output):], b.coders.{p}Enc, b.coders.{p}Prev, &fsePredefEnc[{x}], ',f'nil, {p}Cur, {p}Prev, {p}Std, ',HAND+'. chooseComp gets no room for the description that it only measures, where Go has the room behind the output') for p,x in (('ll','tableLiteralLengths'),('of','tableOffsets'),('ml','tableMatchLengths')))]
 E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go','fse_predefined.go','blockdec.go'],ECUTS,ELOOPS,ECONTRACTS)
 E.write('encode.go','import "slices"\n',E.find('^const seqMaxBytes = .*$','seqMaxBytes').group(0)+'\n',*(E.decl(f'type {t} struct') for t in ('symbolTransform','seq','bitState')),
 '''// encodeSeqs is the loop of encode that writes the sequences, as a function of its own: its parameters are the variables that encode has there,
@@ -1001,6 +1009,21 @@ ensures said(old(output), result, old(sequences), *old(llEnc), *old(ofEnc), *old
 '''func encodeStream(output []byte, sequences []seq, llEnc, ofEnc, mlEnc *fseEncoder) []byte {
 '''+E.piece('	wr := &b.wr','	for seq >= 0 {\n		n := (len(buf)')+f'''	buf, w, ofState, mlState, llState = encodeSeqs(sequences, seq, buf, w, {TA}, ofState, mlState, llState)
 '''+E.piece('	wr.bitContainer, wr.nBits, wr.out =','\n	// Literals only would code')+'}\n')
+PARTS=('ll','of','ml'); each=lambda f: ' && '.join(f(i,p) for i,p in enumerate(PARTS)); errs='		return err\n'
+front=E.piece(*FRONT)
+if front.count(errs)!=6: die('zstd no longer has six places in encodeBlock, between the number of sequences and the bit writer, that return an error')
+E.write('tables.go','import "slices"\n','''// encodeTables is the part of encodeBlock that writes what stands in front of the bitstream of the sequences, as a function of its own.
+// Cur are the encoders for new tables, Prev those of the block before, and Std those of Predefined_Mode.
+//
+'''+lean('requires b != nil && b.seqMargin < 1<<19 && 1 <= len(sequences) && len(sequences) <= 65535 && small(sequences) && len(output) < 1<<37\n'
++'\n'.join(f'requires {p}Cur != nil && {p}Prev != nil && {p}Std != nil && blank(*{p}Cur) && standing({i}, *{p}Prev) && standard({i}, *{p}Std)' for i,p in enumerate(PARTS))
++'\nensures err == nil && b != nil && b.highRatio == old(b).highRatio && b.seqMargin == old(b).seqMargin && len(sequences) == len(old(sequences)) && allCoded(old(sequences), sequences) && named(sequences) && len(result) < 1<<38\n'
++'\n'.join(f'''ensures {p}Cur != nil && {p}Prev != nil && {p}Std != nil && blank(*{p}Cur) && equal(*old({p}Prev), *{p}Prev) && equal(*old({p}Std), *{p}Std) && {p} != nil && suits({i}, *{p}, sequences)
+ensures {p}M <= 3 && ({p}M == compModePredefined ==> equal(*{p}, *{p}Std)) && ({p}M == compModeRLE || {p}M == compModeFSE ==> equal(*{p}, *{p}Cur)) && ({p}M == compModeRepeat ==> equal(*{p}, *{p}Prev))''' for i,p in enumerate(PARTS))
++'\nensures fronted(old(output), result, sequences, *llPrev, *ofPrev, *mlPrev, *ll, *of, *ml)')+
+'''func (b *blockEnc) encodeTables(output []byte, sequences []seq, llCur, ofCur, mlCur, llPrev, ofPrev, mlPrev, llStd, ofStd, mlStd *fseEncoder) (result []byte, ll, of, ml *fseEncoder, llM, ofM, mlM seqCompMode, err error) {
+	out := slices.Clone(output)
+'''+front.replace(errs,'		return out, nil, nil, nil, 0, 0, 0, err\n')+'	return out, llEnc, ofEnc, mlEnc, llMode, ofMode, mlMode, nil\n}\n')
 E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED+WRITES+HEADERS]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
 E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio bool\n'+E.fields('blockEnc',['seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',

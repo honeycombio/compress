@@ -24,6 +24,7 @@ import encgo.codes
 import encgo.bits
 import encgo.header
 import encgo.stream
+import encgo.tables
 import fencgo.main
 import fencgo.header
 import treego.tree
@@ -83,6 +84,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms encgo.fseEncoder.setBits.correct
 #print axioms encgo.fseEncoder.writeCount.correct
 #print axioms encgo.encodeStream.correct
+#print axioms encgo.blockEnc.encodeTables.correct
 #print axioms Zstd.Enc.fits_of
 #print axioms fencgo.Compress.correct
 #print axioms fencgo.huffTable.appendHeader'.correct

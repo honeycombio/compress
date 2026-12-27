@@ -93,6 +93,12 @@ same tables gets these sequences from it, with no bits left over, wherever they 
 literals with which no offset is 0 and no literals are missing. The probabilities of the tables stay as they are.
 `TCB/Section.lean` says what the decoder does, and `encgo/stream.lean` proves this.
 
+**What stands in front of it.** `encodeTables` is the part of `encodeBlock` that writes how many sequences there are, the three modes, and the
+descriptions of the three tables. It gets 1 to 65,535 sequences whose numbers have codes, an output below 2^37 bytes, and for each table an encoder for
+a new one, the encoder of the block before, and the one with the predefined table. It returns no error, and adds only these bytes to the output. RFC 8878
+gives them one meaning, and it is the tables that `encodeTables` returns. Each of these has the codes of all sequences, as `encodeStream` needs. The
+table of the block before is only asked for if it is one that a decoder can use again. `encgo/tables.lean` proves this.
+
 **Encoding tables.** Given probabilities that `readNCount` would accept, for at most 255 symbols,
 `buildCTable` returns no error, and its tables fit the decoding table that RFC 8878 defines for the
 same probabilities: from the state and bits that they give for a symbol, a decoder gets that symbol
@@ -347,6 +353,12 @@ The lines around that loop, from the start of the bit writer to its end, are the
 - `full` stands for the output up to its capacity, with anything behind its length.
 - What only runs with `debugSequences` is left out.
 
+The lines in front of these, from the number of sequences on, are the method `encodeTables`:
+
+- The output and the nine encoders are parameters, and it returns the output, the three encoders that are chosen and their modes.
+- `chooseComp` gets an empty slice for the description that it only measures, where zstd gives it the room behind the output.
+- What only runs with `debugEncoder`, or behind `if false`, is left out.
+
 In `buildCTable`:
 
 - `allocCtable` always makes new tables, where zstd reuses large enough ones. The proof uses only their
@@ -423,9 +435,10 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That the Go code between these functions passes on what each needs: that `prepareSequences` chooses the
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
-- That the tables of a block have each code that it uses: that `encodeBlock` and `BuildDict` give `genCodes`, and `encodeBlock` and `estSeqs` give `chooseComp`,
-  what they need: numbers that have a code, the counts of the block with the largest of them, the code of one of its sequences for `rle`, encoders that share no memory, and a `seqMargin` below 2^19. That the predefined tables and those of a
-  dictionary have the right extra bits, which `initPredefined` and `newDictSeqEncoder` give them, that `encodeStream` gets the tables that `chooseComp` has chosen, and the rest of `encode` and `encodeBlock`.
+- That `encodeBlock` gives `encodeTables` what it needs: sequences whose numbers have codes, encoders that share no memory, a `seqMargin` below 2^19,
+  and the encoder of the block before with a table that fits, or marked as one not to use. That `encodeStream` gets what `encodeTables` returns.
+- That the predefined tables and those of a dictionary are right, with the extra bits of their codes. `initPredefined` and `newDictSeqEncoder` make them.
+- That `BuildDict` and `estSeqs`, which call `genCodes` and `chooseComp` too, give them what they need, and the rest of `encode` and `encodeBlock`.
 - The headers of frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
   and what they use from `enc_base.go` and `matchlen.go`. They describe a block as literals and copies of earlier bytes.

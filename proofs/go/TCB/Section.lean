@@ -1,9 +1,9 @@
 import TCB.Start
 import TCB.Input
 import TCB.Code
-/-! The sequences section of a block: RFC 8878, 3.1.1.3.2, but for the count and the modes in front. -/
+/-! The sequences section of a block: RFC 8878, 3.1.1.3.2. -/
 namespace Zstd.Written
-open Zstd.Seq Zstd.Dec
+open Zstd.Seq Zstd.Dec Zstd.Input
 /-- A table that a decoder keeps for a part: the one code of RLE_Mode, or a table log and probabilities. -/
 inductive Kept | rle (code : Nat) | fse (L : Nat) (c : List Int)
 def Kept.log : Kept → Nat | .rle _ => 0 | .fse L _ => L
@@ -11,6 +11,18 @@ def Kept.log : Kept → Nat | .rle _ => 0 | .fse L _ => L
 def Kept.cell (p : Part) : Kept → Nat → Option Cell
   | .rle k, _ => (row p k).map fun r => ⟨0, 0, r.2, r.1⟩
   | .fse L c, u => let d := Fse.cell L c u; (row p d.sym).map fun r => ⟨d.bits, d.base, r.2, r.1⟩
+/-- 3.1.1.3.2.1: the mode, the bytes that describe the table, and the table that a decoder then has, if it had `old` before. Go never repeats the table of RLE_Mode or Predefined_Mode,
+which the RFC allows. A table for offsets has a log of at most 8, the others 9, and there are no more codes than have a meaning. -/
+inductive Described (p : Part) (old : Option Kept) : (mode : Nat) → (bytes : List Nat) → Kept → Prop
+  | predefined : Described p old 0 [] (.fse (default' p).1 (default' p).2)
+  | rle {k} : k < codes p → Described p old 1 [k] (.rle k)
+  | fse {L c bytes} : L ≤ (if p = .off then 8 else 9) → c.length ≤ codes p → 2 ≤ (c.filter (· ≠ 0)).length → Fse.Valid L c → Probabilities bytes L c bytes.length → Described p old 2 bytes (.fse L c)
+  | again {L c} : old = some (.fse L c) → Described p old 3 [] (.fse L c)
+/-- "Number_of_Sequences", 3.1.1.3.2.1. -/
+def howMany (n : Nat) : List Nat := if n < 128 then [n] else if n < 0x7f00 then [128 + n / 256, n % 256] else [255, (n - 0x7f00) % 256, (n - 0x7f00) / 256]
+/-- What stands in front of the bitstream of `n` sequences: how many they are, the modes, and the tables. A decoder that had the tables `old` then has `k`. -/
+def Front (old : Part → Option Kept) (n : Nat) (k : Part → Kept) (front : List Nat) : Prop := ∃ (mode : Part → Nat) (bytes : Part → List Nat),
+  (∀ p, Described p (old p) (mode p) (bytes p) (k p)) ∧ front = howMany n ++ (64 * mode .ll + 16 * mode .off + 4 * mode .ml) :: (bytes .ll ++ bytes .off ++ bytes .ml)
 /-- The three numbers of a sequence as they are written: how many literals, the length of the match, and Offset_Value, which can stand for a repeated offset. -/
 structure Num where
   (ll ml off : Nat)

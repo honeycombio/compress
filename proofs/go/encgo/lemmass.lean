@@ -464,7 +464,7 @@ def fromContext (f : Term) (goal : Option Expr) : TacticM (Expr × Array MVarId)
     let m := m.mvarId!
     if ← m.isAssigned then continue
     unless ← isProp (← m.getType) do continue
-    unless ← withReducible m.assumptionCore <||> m.assumptionCore do
+    unless ← withReducible m.assumptionCore <||> tryCatchRuntimeEx m.assumptionCore fun _ => pure false do
       try m.refl catch _ => left := left.push m
   return (← instantiateMVars (mkAppN e ms), left)
 open Lean Elab Tactic Meta in
