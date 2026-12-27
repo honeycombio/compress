@@ -113,6 +113,7 @@ SHARED={
   'func (s *sequenceDecs) decodeSyncSimple(':('br|in|dt|out|hist|dict|literals','fb4d86775cf8d8b8')},
  'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8')},
  'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr\\.out','17f7a7efb562d8e1'),
+  'func (b *blockEnc) genCodes(':('llEnc|ofEnc|mlEnc|llH|ofH|mlH|seqs|seq','897f2137c0c65d67'),
   'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7')},
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress4X(':('dst|out','f2f5305d2368287e')},
  'huff0/decompress.go':{'func ReadTable(':('huffWeight|hw|w|b|fse','1ce6eaf777bf6f64')},
@@ -821,7 +822,7 @@ decreases threshold'''),
 ECONTRACTS={
 'func tableStep(':'''requires tableSize <= 512
 ensures steps(tableSize, result)''',
-'func highBit(':'''requires val < 65536
+'func highBit(':'''requires true
 ensures logOf(val, n)''',
 'func (s *fseEncoder) allocCtable(':'''requires s != nil && s.actualTableLog <= 9
 ensures s != nil && same(*old(s), *s) && sized(*s) && aside(*old(s), *s)''',
@@ -855,21 +856,48 @@ ensures result1 == compModePredefined ==> equal(*result0, *preDef) && knows(*pre
 ensures result1 == compModeRLE ==> equal(*result0, *cur) && single(*cur, rle) && only(*cur, rle) && cur.maxCount == nSeq
 ensures result1 == compModeFSE ==> equal(*result0, *cur) && !cur.useRLE && cur.maxCount != nSeq && 5 <= cur.actualTableLog && cur.actualTableLog <= maxLog && shared(*cur) && sized(*cur) && encodes(*cur)
 ensures result1 == compModeRepeat ==> equal(*result0, *prev) && knows(*prev, *cur)''',
+'func llCode(':'''requires litLength < 1<<17
+ensures result <= 35 && namesLL(result, litLength)''',
+'func mlCode(':'''requires mlBase < 1<<17
+ensures result <= 52 && namesML(result, mlBase)''',
+'func ofCode(':'''requires offset != 0 && offset < 1<<31
+ensures result <= 30 && namesOF(result, offset)''',
+'func histMax(':'''requires 1 <= len(h) && len(h) <= 256
+ensures int(maxSym) < len(h) && topmost(h, maxSym, maxCount)''',
+'func (s *fseEncoder) HistogramFinished(':'''requires s != nil
+ensures s != nil && finished(*old(s), *s, maxSymbol, maxCount)''',
+'func (b *blockEnc) genCodes(':'''requires b != nil && 1 <= len(sequences) && len(sequences) <= 65535 && small(sequences)
+requires llEnc != nil && ofEnc != nil && mlEnc != nil && fresh(*llEnc) && fresh(*ofEnc) && fresh(*mlEnc)
+ensures len(sequences) == len(old(sequences)) && allCoded(old(sequences), sequences) && llEnc != nil && ofEnc != nil && mlEnc != nil && b != nil && b.highRatio == old(b).highRatio && b.seqMargin == old(b).seqMargin
+ensures recounted(*old(llEnc), *llEnc) && histogramLL(*llEnc, sequences)
+ensures recounted(*old(ofEnc), *ofEnc) && histogramOF(*ofEnc, sequences)
+ensures recounted(*old(mlEnc), *mlEnc) && histogramML(*mlEnc, sequences)''',
 }
 COUNTED=['func (s *fseEncoder) '+x+'(' for x in ('optimalTableLog','normalizeCountMax','normalizeCount2','writeCount')]
 CHOSEN=['func (s *fseEncoder) setRLE(','func (s *fseEncoder) bitCost(','func (s *fseEncoder) approxSize(','func log2Fix8(','func minNewSize(','func (s *fseEncoder) maxHeaderSize(','func (b *blockEnc) chooseComp(']
+GENERATED=['func llCode(','func mlCode(','func ofCode(','func histMax(','func (s *fseEncoder) HistogramFinished(','func (b *blockEnc) genCodes(']
 LEFT='in go2lean, what holds in a loop must also hold where the function returns from it: missing says that it did'
 RAN='what Go never runs is left out'
-for f,x in (('fse_encoder.go',CHOSEN[0]),('fse_encoder.go',CHOSEN[1]),('blockenc.go',CHOSEN[-1])):
+for f,x in (('fse_encoder.go',CHOSEN[0]),('fse_encoder.go',CHOSEN[1]),('blockenc.go',CHOSEN[-1]),('blockenc.go',GENERATED[-1])):
     t=re.search('^'+re.escape(x)+r'(?:.*\n)*?\}$',open(os.path.join(ROOT,'zstd',f)).read(),re.M).group(0)
-    ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts) \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]
+    ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts)(?: && .*)? \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]
 ECUTS+=[(' || forcePreDef','',RAN),('hist := cur.count[:cur.symbolLen]\n','hist := headCount(cur.count, cur.symbolLen)\n',COUNTS),
 ('	var cost uint32\n	for i, v := range hist {','	var cost uint32\n	missing := false\n	for i, v := range hist {',LEFT),
 ('		if s.norm[i] == 0 {\n			return math.MaxUint32\n','		if s.norm[i] == 0 {\n			missing = true\n			return math.MaxUint32\n',LEFT),
 ('	return cost >> kAccuracyLog\n','	if missing {\n		return math.MaxUint32\n	}\n	return cost >> kAccuracyLog\n',LEFT)]
 ELOOPS+=[('	for i, v := range hist {','invariant missing || covers0(*s, hist, i)'),
 ('	for i, c := range slices.Backward(hist) {','invariant int(nnz)+int(zeros) <= iterations() && iterations() <= len(hist) && int(hdr) <= 4+64*int(nnz)')]
-E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go'],ECUTS,ELOOPS,ECONTRACTS)
+HIST='go2lean has no pointer to a field: what goes through Histogram writes to the counts themselves'
+ECUTS+=[('genCodes() {\n','genCodes(sequences []seq, llEnc, ofEnc, mlEnc *fseEncoder) {\n','go2lean writes no struct that holds pointers: what genCodes changes are its parameters'),
+('	seqs := b.sequences\n	for i := range seqs {\n		seq := &seqs[i]\n','	for i := range sequences {\n		seq := &sequences[i]\n','go2lean has no two names for the same memory: genCodes says sequences for its seqs')]
+for p,m in (('ll','maxLiteralLengthSymbol'),('of','maxOffsetBits'),('ml','maxMatchLengthSymbol')):
+    ECUTS+=[(f'	{p}H := b.coders.{p}Enc.Histogram()\n','',HIST),(f'	clear({p}H[:{m}+1])\n',f'	for i := range {m} + 1 {{\n		{p}Enc.count[i] = 0\n	}}\n','go2lean has no clear of a part of an array'),(f'		{p}H[v]++\n',f'		{p}Enc.count[v]++\n',HIST),
+     (f'	b.coders.{p}Enc.HistogramFinished(histMax({p}H[:{m}+1]))\n',f'	{p}Sym, {p}Max := histMax(headCount({p}Enc.count, {m}+1))\n	{p}Enc.HistogramFinished({p}Sym, {p}Max)\n','go2lean has no call with the two results of another: they get names')]
+    ELOOPS+=[(f'	for i := range {m} + 1 {{',f'invariant {p}Enc != nil && cleared(*old({p}Enc), *{p}Enc, i)')]
+ECUTS+=[('b.sequences','sequences','go2lean writes no struct that holds pointers: what genCodes changes are its parameters')]
+ELOOPS+=[('	for i, v := range h {','invariant 0 <= ms && ms < len(h) && seen(h, i, ms, mc)'),('	for i := range sequences {','''invariant len(sequences) == len(old(sequences)) && llEnc != nil && ofEnc != nil && mlEnc != nil && coded(old(sequences), sequences, i)
+invariant talliedLL(*old(llEnc), *llEnc, sequences, i) && talliedOF(*old(ofEnc), *ofEnc, sequences, i) && talliedML(*old(mlEnc), *mlEnc, sequences, i)''')]
+E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go','fse_predefined.go','blockdec.go'],ECUTS,ELOOPS,ECONTRACTS)
 E.write('encode.go','import "slices"\n',E.find('^const seqMaxBytes = .*$','seqMaxBytes').group(0)+'\n',*(E.decl(f'type {t} struct') for t in ('symbolTransform','seq','bitState')),
 '''// encodeSeqs is the loop of encode that writes the sequences, as a function of its own: its parameters are the variables that encode has there,
 // and wrOut is wr.out up to its capacity.
@@ -885,10 +913,11 @@ f'''func encodeSeqs(seqs []seq, seq int, wrOut []byte, w bitState, {TT}, ofState
 '''+E.piece('	for seq >= 0 {\n		n := (len(buf)','	wr.bitContainer, wr.nBits, wr.out =')+'''	return buf, w, ofState, mlState, llState
 }
 ''')
-E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN]))
+E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
 E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio bool\n'+E.fields('blockEnc',['seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',
  E.find(r'^const \(\n\tcompModePredefined seqCompMode(?:.*\n)*?\)$','compModePredefined').group(0)+'\n','const (\n'+E.const('maxEncTableLog')+'\n)\n',*map(E.fn,CHOSEN))
+E.write('codes.go','import (\n\t"math"\n\t"math/bits"\n)\n','const (\n'+'\n'.join(map(E.const,('maxLiteralLengthSymbol','maxOffsetBits','maxMatchLengthSymbol')))+'\n)\n',*(E.find(rf'^var {v} = (?:.*\n)*?.*\}}$',v).group(0)+'\n' for v in ('llCodeTable','mlCodeTable')),*map(E.fn,GENERATED))
 E.done()
 
 # fse's Decompress, which decodes the weights of a Huffman table for huff0.

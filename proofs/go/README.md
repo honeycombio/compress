@@ -10,7 +10,7 @@ keeps its side. This directory shows that the Go code does, for seven of the cal
 - the loop in zstd's `encode` that writes the sequences of a block
 
 It also shows that the functions that make the tables for these make the right ones: huff0's
-`ReadTable`, with fse's `Decompress` for compressed weights, zstd's `initialize`, `chooseComp`, `normalizeCountMax`, `buildCTable`, `writeCount`, and the
+`ReadTable`, with fse's `Decompress` for compressed weights, zstd's `initialize`, `genCodes`, `chooseComp`, `normalizeCountMax`, `buildCTable`, `writeCount`, and the
 code for the predefined tables and those of one symbol. And it shows that huff0 writes Huffman coded data as
 the format wants it: `buildCTableLog` makes the code, `appendHeader`, with fse's `Compress`, writes its table, and `compress1xDo` and
 `compress4X` write the streams. `Compress1X` and `Compress4X` call these, and choose between a new table and the one that the decoder has.
@@ -102,6 +102,13 @@ probability, no other code has one, they fill a table within the limit, and `bui
 code, or nothing if the decoder has the table. For a description, the last probability must not be 0. `encgo/norm.lean`,
 `share.lean` and `count.lean` prove this. How well the probabilities fit the counts is not claimed: this only changes how
 short the output is.
+
+**Codes and their counts.** `genCodes` gets 1 to 65,535 sequences, with literal lengths below 2^17, match lengths from 3 to 2^17 + 2 and offsets from 1 to 2^31 - 1:
+
+- each sequence gets the three codes that RFC 8878, 3.1.1.3.2.1.1, gives its numbers, and nothing else of it changes
+- each of the three encoders gets the histogram of its codes: how often each comes, where the last one is, and how often the most frequent one comes
+
+`encgo/codes.lean` proves this, and that `chooseComp` can take each of these histograms, with the code of the first sequence as the one for a block with one code.
 
 **Choosing a table for a block.** `chooseComp` gets the same counts, with the largest of them and a code `rle` of the block, the encoder `prev` of the block before and the
 predefined one, which it leaves as they are. It returns no error, and one of these:
@@ -345,6 +352,12 @@ In `normalizeCountMax`, `normalizeCount2` and `writeCount`:
 - What only runs with `debugAsserts` is left out, and so are the numbers in the text of an error.
 - `writeCount` writes to a copy of the output that it gets, and `grow` stands for the lines that make room, as in `encode`.
 
+In `genCodes`:
+
+- The sequences and the three encoders are parameters, and not fields of `blockEnc`.
+- It writes to `llEnc.count` and the like, where Go has `llH`, a pointer to that field. `clear` is a loop, and the results of `histMax` get names.
+- What only runs with `debugAsserts` is left out.
+
 In `chooseComp`, `approxSize`, `bitCost` and `setRLE`:
 
 - `blockEnc` has only the two fields that `chooseComp` reads, and `hist` is a copy of the counts.
@@ -379,8 +392,8 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That the Go code between these functions passes on what each needs: that `prepareSequences` chooses the
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
-- That the tables of a block have each code that it uses: that `genCodes` counts them right, and that `encodeBlock`
-  gives `chooseComp` what it needs: the counts of the block with the largest of them, the code of one of its sequences for `rle`, three encoders that share no memory, and a `seqMargin` below 2^19. That `setBits` adds the right number of extra bits to its tables, that `cState.init`
+- That the tables of a block have each code that it uses: that `encodeBlock` and `estSeqs` give `genCodes` and `chooseComp`
+  what they need: numbers that have a code, the counts of the block with the largest of them, the code of one of its sequences for `rle`, encoders that share no memory, and a `seqMargin` below 2^19. That `setBits` adds the right number of extra bits to its tables, that `cState.init`
   finds a first state in them, and the rest of `encode`.
 - The headers of blocks and frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
@@ -396,7 +409,7 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, five in the predefined tables and those of one symbol, ten in
+loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
 It also plants thirty-nine in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see

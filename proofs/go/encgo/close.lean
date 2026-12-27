@@ -98,10 +98,11 @@ theorem highBit.correct : highBit.spec := by
   all_goals z_dead
   all_goals z_ptr
   all_goals first
-    | (exfalso; c_num)
-    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_low (nat_ne z) a!)
-    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_high (UInt32.not_le.1 a!) a!)
-    | (rw [conv8_i]; with_reducible exact Int.natCast_nonneg _)
-    | (refine Int.lt_of_lt_of_le (byte_lt _) ?_; rw [Go2Lean.Bits.len8tab.size_eq]; decide)
+    | with_reducible exact (byte_idx _).1
+    | with_reducible exact (byte_idx _).2
+    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_of (bits_4 a! a!))
+    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_of (bits_3 a! a!))
+    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_of (bits_2 a! a!))
+    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_of (bits_1 (nat_ne z) a!))
 go_spec highBit.correct
 end encgo

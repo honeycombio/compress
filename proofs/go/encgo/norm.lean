@@ -42,12 +42,6 @@ theorem tally_log (h : histogram d n) (ha : logOf (conv n) a) (hb : logOf (conv 
   rcases w with w | w
   · exact Or.inl (Nat.lt_of_lt_of_le a2 (Nat.pow_le_pow_right (by decide) (show _ ≤ t.toNat by omega)))
   · exact Or.inr (Nat.le_trans b2 (Nat.pow_le_pow_right (by decide) (show _ ≤ t.toNat by omega)))
-/-- What `highBit` asks for. -/
-theorem small_of (h : histogram d n) : ((conv n : UInt32).toNat : Int) < 65536 ∧ ((conv (n - 1) : UInt32).toNat : Int) < 65536 ∧ ((conv (d.symbolLen - 1) : UInt32).toNat : Int) < 65536 := by
-  obtain ⟨a, b, -⟩ := h.nums
-  have p : (n - 1).toInt = n.toInt - 1 := by rw [Int64.toInt_sub, show (1 : Int64).toInt = 1 from rfl, Int.bmod_eq_of_le] <;> omega
-  have q := (d.symbolLen - 1).toNat_lt
-  rw [conv_count (by omega) (by omega), conv_count (by omega) (by omega), conv_len32]; omega
 set_option maxHeartbeats 0 in
 theorem fseEncoder.optimalTableLog.correct : fseEncoder.optimalTableLog.spec := by
   intro s n m
@@ -63,9 +57,6 @@ theorem fseEncoder.optimalTableLog.correct : fseEncoder.optimalTableLog.spec := 
   all_goals have F : UInt8.toNat 5 = 5 := rfl
   all_goals first
     | with_reducible assumption
-    | with_reducible exact (small_of a!).1
-    | with_reducible exact (small_of a!).2.1
-    | with_reducible exact (small_of a!).2.2
     | omega
     | (with_reducible refine tally_log a! a! a! ?_ ?_ ?_ <;> omega)
     | exact rfl

@@ -130,6 +130,7 @@ roots = [
   "decgo.sync",
   "encgo.choose",
   "encgo.close",
+  "encgo.codes",
   "encgo.count",
   "encgo.ctable",
   "encgo.encgo_gen",

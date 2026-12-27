@@ -18,8 +18,8 @@ theorem highBits.correct : highBits.spec := by
   all_goals z_ptr
   all_goals first
     | (exfalso; c_num)
-    | (show UInt32.toNat _ = _; with_reducible exact log_low a! a!)
-    | (show UInt32.toNat _ = _; with_reducible exact log_high (UInt32.not_le.1 a!) a!)
+    | (show UInt32.toNat _ = _; with_reducible exact log_of (bits_1 a! a!))
+    | (show UInt32.toNat _ = _; with_reducible exact log_of (bits_2 a! a!))
     | (rw [conv8_i]; with_reducible exact Int.natCast_nonneg _)
     | (refine Int.lt_of_lt_of_le (byte_lt _) ?_; rw [Go2Lean.Bits.len8tab.size_eq]; decide)
 go_spec highBits.correct

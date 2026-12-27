@@ -54,14 +54,6 @@ theorem upto_count {l : List Nat} {n : Nat} (h : ∀ b ∈ l, b < n) : upto (fun
     have e := upto_update (f := fun k => (b :: l).count k) (g := fun k => l.count k) (h b List.mem_cons_self) fun j hj => List.count_cons_of_ne (Ne.symm hj)
     rw [List.count_cons_self, ih] at e
     rw [List.length_cons]; omega
-theorem upto_beyond {f : Nat → Nat} {m n : Nat} (h : ∀ k, m ≤ k → k < n → f k = 0) (l : m ≤ n) : upto f n = upto f m := by
-  induction n with
-  | zero => obtain rfl : m = 0 := by omega
-            rfl
-  | succ n ih =>
-    by_cases q : m = n + 1
-    · rw [q]
-    · simp only [upto, ih (fun k a b => h k a (by omega)) (by omega), h n (by omega) (by omega)]; omega
 
 /-- All counts up to the last used symbol are those of the input. -/
 theorem Tally.sum {c src : List Nat} {n : Nat} (h : Tally c src) (l : Last c n) (b : ∀ x ∈ src, x < 256) : upto (fun k => c.getD k 0) n = src.length := by

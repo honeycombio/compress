@@ -23,7 +23,7 @@ def of(p,*xs): return STD+[f'{p}.{t}.trusted' for t in TRUSTED[p] if any(x in t 
 AXIOMS={**{a+'.contract':STD for a in ASM},**{'zstdgo.'+n:STD for n in ('fillDtable_possible','fillDtable_amd64','fillDtable_arm64')},**{'huffgo.'+n:STD for n in ('loop_amd64','loop_arm64','loop4_possible','loop4_amd64','loop4_arm64')},**{'decgo.'+n:STD for n in ('decode_amd64','decode_arm64','execute_amd64','execute_arm64','executes','decodeSync_amd64','decodeSync_arm64')},**{'encgo.'+n:STD for n in ('encode_amd64','encode_arm64')},'huffgo.loop_possible':STD[:2],
  'zstdgo.fseDecoder.readAndBuild.correct':of('zstdgo','fillDtable'),'huffgo.Decoder.Decompress1X.correct':of('huffgo','load','decompress1'),'huffgo.Decoder.Decompress4X.correct':of('huffgo','load','decompress4'),
  'decgo.sequenceDecs.decode.correct':of('decgo','decodeAsm'),'decgo.sequenceDecs.executeSimple.correct':of('decgo','execute'),
- 'decgo.sequenceDecs.decodeSyncSimple.correct':of('decgo','decodeSync'),'encgo.encodeSeqs.correct':of('encgo','encode'),'encgo.fseEncoder.buildCTable.correct':STD,'encgo.fseEncoder.normalizeCountMax.correct':STD,'encgo.blockEnc.chooseComp.correct':STD,'encgo.fseEncoder.writeCount.correct':STD,'Zstd.Enc.fits_of':STD[:2],
+ 'decgo.sequenceDecs.decodeSyncSimple.correct':of('decgo','decodeSync'),'encgo.encodeSeqs.correct':of('encgo','encode'),'encgo.fseEncoder.buildCTable.correct':STD,'encgo.fseEncoder.normalizeCountMax.correct':STD,'encgo.blockEnc.genCodes.correct':STD,'encgo.blockEnc.chooseComp.correct':STD,'encgo.fseEncoder.writeCount.correct':STD,'Zstd.Enc.fits_of':STD[:2],
  'zstdgo.meanings.correct':STD,'zstdgo.fseDecoder.rle.correct':STD,'zstdgo.predefined.correct':of('zstdgo','fillDtable'),'huffgo.ReadTable.correct':of('huffgo','fseWeights'),'huffgo.Scratch.fseWeights.contract':of('fsego','load64'),'huffgo.Scratch.fseWeights.possible':STD,'fsego.Decompress.correct':of('fsego','load64'),'decgo.sequenceDecs.initialize.correct':of('decgo','load32'),'decgo.bitReader.init.correct':of('decgo','load'),
  'fencgo.Compress.correct':STD,"fencgo.huffTable.appendHeader'.correct":STD,'Zstd.Written.readBack':STD,'treego.Scratch.buildCTableLog.correct':STD,'streamgo.Scratch.compress1xDo.correct':of('streamgo','store'),'streamgo.Scratch.compress4X.correct':of('streamgo','store'),
  'packgo.Compress1X.correct':of('packgo',''),'packgo.Compress4X.correct':of('packgo',''),'packgo.Scratch.RestorePrevTable.correct':STD,'packgo.Scratch.TransferCTable.correct':STD,'packgo.calls_possible':STD,
@@ -217,6 +217,14 @@ MISTAKES={
  'chooseComp uses a table log of 9 for offsets':('encgo/choose.go','normalizeCountMax(nSeq, maxLog)','normalizeCountMax(nSeq, 9)','encgo.choose',r'actualTableLog.* ≤ '),
  'chooseComp takes the table for one code when one sequence has another':('encgo/choose.go','	if cur.maxCount == nSeq {\n','	if cur.maxCount >= nSeq-1 {\n','encgo.choose',r'^only '),
  'chooseComp clears the margin of the block':('encgo/choose.go','	default:\n		return cur, compModeFSE, nSizePrev, nil\n','	default:\n		b.seqMargin = 0\n		return cur, compModeFSE, nSizePrev, nil\n','encgo.choose',r'seqMargin'),
+ 'zstd has the wrong code for a literal length of 18':('encgo/codes.go','	16, 16, 17, 17, 18, 18, 19, 19,\n','	16, 16, 16, 17, 18, 18, 19, 19,\n','encgo.codes',r'Part\.ll llCodeTable'),
+ 'mlCode gives large match lengths the code before theirs':('encgo/codes.go','const mlDeltaCode = 36','const mlDeltaCode = 35','encgo.codes',r'^namesML '),
+ 'genCodes stores the code of an offset for a match length':('encgo/codes.go','seq.mlCode = v','seq.ofCode = v','encgo.codes',r'^coded '),
+ 'genCodes counts a code for offsets among the literal lengths':('encgo/codes.go','		ofEnc.count[v]++\n','		llEnc.count[v]++\n','encgo.codes',r'^talliedOF '),
+ 'genCodes leaves the last count of the block before':('encgo/codes.go','for i := range maxMatchLengthSymbol + 1 {','for i := range maxMatchLengthSymbol {','encgo.codes',r'^talliedML '),
+ 'histMax gives the first of the largest counts as the last symbol':('encgo/codes.go','		if v != 0 {\n			ms = i\n','		if v > mc {\n			ms = i\n','encgo.codes',r'^seen '),
+ 'HistogramFinished forgets the last symbol':('encgo/codes.go','s.symbolLen = uint16(maxSymbol) + 1','s.symbolLen = uint16(maxSymbol)','encgo.codes',r'^finished '),
+ 'genCodes clears the margin of the block':('encgo/codes.go','	// No bounds checks after here:\n','	b.seqMargin = 0\n	// No bounds checks after here:\n','encgo.codes',r'seqMargin'),
  'the contract of buildDtable_asm asks for any description':('zstdgo/helpers.go','full(*ext) && asmOk(*s, *ext)\n//lean:ensures s != nil && result == nil','full(*ext) && full(*ext)\n//lean:ensures s != nil && result == nil','Bridge.Contracts',r'asmOk|\.Ok'),
  'the contract of the loop for 4 bits allows codes of 5':('huffgo/helpers.go','d.actualTableLog <= 4 && full(','d.actualTableLog <= 5 && full(','Bridge.Contracts',r'≤ .*Z\.n14\.log|≤ .*4'),
  'the contract of the loop for four streams allows codes of 12 bits':('huffgo/helpers.go','d.actualTableLog <= 11 && asked4(','d.actualTableLog <= 12 && asked4(','Bridge.Contracts',r'≤ .*Z\.n5\.log|≤ .*11'),
@@ -385,6 +393,7 @@ if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
             goals=re.findall(r'^⊢ (.*(?:\n[ ]+.*)*)',o,re.M)  # a goal can go on, indented, on the next lines
             goals+=re.findall(r'is expected to have type\n((?:  .*\n)+)',o)  # what a step of a contract's proof needs
             goals+=re.findall(r'^a possible counterexample may satisfy the constraints\n((?:[ ]+.*\n|where\n)*)',o,re.M)  # what omega leaves
+            goals+=re.findall(r'proved that the proposition\n((?:  .*\n)+)is false',o)  # what decide refutes
             ok=r.returncode and any(re.search(w,re.sub(r'\s+',' ',g).strip()) for g in goals) and re.search(r'error: '+re.escape(m.replace('.','/'))+r'\.lean',o) and not re.search(r'error: \S*(_gen|_proofs|lemmas)\.lean',o)
             print('mistake','caught:' if ok else 'MISSED:',n,'\n   open:','; '.join(sorted({re.sub(r'\s+',' ',g)[:110] for g in goals})[:3])); bad+=not ok
             if not ok: print(o[-1500:])

@@ -61,40 +61,52 @@ theorem next16 (x : UInt16) : (conv x + 1 : Int64).toInt = x.toNat + 1 := by
 theorem byte_lt (x : UInt8) : (conv x : Int64).toInt < 256 := by have := x.toNat_lt; rw [conv8_i]; omega
 theorem tab8 : ∀ i : Fin 256, i.val ≠ 0 → (Go2Lean.Bits.len8tab.data[i.val]!).toNat = Nat.log2 i.val + 1 := by decide +kernel
 theorem shr32 (v : UInt32) : (v >>> 8).toNat = v.toNat / 256 := by rw [UInt32.toNat_shiftRight]; exact Nat.shiftRight_eq_div_pow ..
-/-- `math/bits.Len32` less one. -/
-theorem log_low {v : UInt32} (h0 : ¬ (v.toNat : Int) = 0) (h : ¬ 256 ≤ v) : UInt32.toNat (conv ((0 : Int64) + conv (Go2Lean.Bits.len8tab.data[(conv (conv v : UInt8) : Int64).toInt.toNat]!) - 1)) = Nat.log2 v.toNat := by
-  have h : v.toNat < 256 := by rw [UInt32.le_iff_toNat_le] at h; exact Nat.lt_of_not_le h
-  have t := tab8 ⟨v.toNat, h⟩ (by dsimp only; omega)
+/-- `math/bits.Len32` less one, of a `v` whose highest byte that is not 0 is `w`. -/
+theorem bit_int {v w : UInt32} {s : Int64} {k : Nat} (hs : s.toInt = k) (hk : k ≤ 24) (e : w.toNat = v.toNat / 2 ^ k) (h0 : w.toNat ≠ 0) (h : w.toNat < 256) :
+    (s + (conv (Go2Lean.Bits.len8tab.data[(conv (conv w : UInt8) : Int64).toInt.toNat]!) : Int64) - 1).toInt = Nat.log2 v.toNat ∧ Nat.log2 v.toNat < 32 := by
+  have t := tab8 ⟨w.toNat, h⟩ h0
   dsimp only at t
-  have g := Nat.log2_lt (n := v.toNat) (k := 8) (by omega) |>.2 h
-  show UInt32.toNat _ = _
-  rw [idx32 h, Int.toNat_natCast]
-  generalize Go2Lean.Bits.len8tab.data[v.toNat]! = w at *
-  have e : ((0 : Int64) + conv w - 1).toInt = w.toNat - 1 := by
-    have z : Int64.toInt 0 = 0 := rfl; have o : Int64.toInt 1 = 1 := rfl
-    have a : ((0 : Int64) + conv w).toInt = w.toNat := by rw [add_ok, conv8_i, z] <;> (try rw [conv8_i]) <;> omega
-    rw [sub_ok, a, o]; rw [a, o]; omega
-  rw [convi_32 (by omega) (by omega), e]; omega
-theorem log_high {v : UInt32} (hv : v < 65536) (h : 256 ≤ v) : UInt32.toNat (conv ((0 : Int64) + (8 : Int64) + conv (Go2Lean.Bits.len8tab.data[(conv (conv (v >>> 8) : UInt8) : Int64).toInt.toNat]!) - 1)) = Nat.log2 v.toNat := by
-  have h : 256 ≤ v.toNat := UInt32.le_iff_toNat_le.1 h
-  have hv : v.toNat < 65536 := UInt32.lt_iff_toNat_lt.1 hv
-  have s := shr32 v
-  have t := tab8 ⟨v.toNat / 256, by omega⟩ (by dsimp only; omega)
-  dsimp only at t
-  have g := Nat.log2_lt (n := v.toNat / 256) (k := 8) (by omega) |>.2 (by omega)
-  have l : Nat.log2 v.toNat = Nat.log2 (v.toNat / 256) + 8 := by
-    obtain ⟨a, b⟩ := (Nat.log2_eq_iff (n := v.toNat / 256) (k := (v.toNat / 256).log2) (by omega)).1 rfl
-    refine (Nat.log2_eq_iff (by omega)).2 ⟨?_, ?_⟩
-    · rw [Nat.pow_add]; omega
-    · rw [show (v.toNat / 256).log2 + 8 + 1 = (v.toNat / 256).log2 + 1 + 8 by omega, Nat.pow_add]; omega
-  show UInt32.toNat _ = _
-  rw [idx32 (by omega), Int.toNat_natCast, s, l]
-  generalize Go2Lean.Bits.len8tab.data[v.toNat / 256]! = w at *
-  have e : ((0 : Int64) + 8 + conv w - 1).toInt = w.toNat + 7 := by
-    have z : ((0 : Int64) + 8).toInt = 8 := rfl; have o : Int64.toInt 1 = 1 := rfl
-    have a : ((0 : Int64) + 8 + conv w).toInt = w.toNat + 8 := by rw [add_ok, conv8_i, z] <;> (try rw [conv8_i, z]) <;> omega
-    rw [sub_ok, a, o] <;> (try rw [a, o]) <;> omega
-  rw [convi_32 (by omega) (by omega), e]; omega
+  have g := Nat.log2_lt (n := w.toNat) (k := 8) h0 |>.2 h
+  have l : Nat.log2 v.toNat = Nat.log2 w.toNat + k := by
+    obtain ⟨a, b⟩ := (Nat.log2_eq_iff (n := w.toNat) (k := w.toNat.log2) h0).1 rfl
+    refine (Nat.log2_eq_iff (fun q => h0 (by rw [e, q, Nat.zero_div]))).2 ⟨?_, ?_⟩
+    · rw [Nat.pow_add]; rw [e] at a ⊢; exact (Nat.le_div_iff_mul_le (Nat.two_pow_pos k)).1 a
+    · rw [show w.toNat.log2 + k + 1 = w.toNat.log2 + 1 + k by omega, Nat.pow_add]; rw [e] at b ⊢; exact (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos k)).1 b
+  rw [idx32 h, Int.toNat_natCast, l]
+  generalize Go2Lean.Bits.len8tab.data[w.toNat]! = z at *
+  have o : Int64.toInt 1 = 1 := rfl
+  have a : (s + conv z).toInt = z.toNat + k := by rw [add_ok, conv8_i, hs] <;> (try rw [conv8_i, hs]) <;> omega
+  refine ⟨?_, by omega⟩
+  rw [sub_ok, a, o] <;> (try rw [a, o]) <;> omega
+theorem byte_idx (x : UInt8) : 0 ≤ (conv x : Int64).toInt ∧ (conv x : Int64).toInt < (Go2Lean.Bits.len8tab.data.size : Int) := ⟨by rw [conv8_i]; exact Int.natCast_nonneg _, Int.lt_of_lt_of_le (byte_lt x) (by rw [Go2Lean.Bits.len8tab.size_eq]; decide)⟩
+theorem shr_nat (v : UInt32) (k : UInt32) (h : k.toNat < 32) : (v >>> k).toNat = v.toNat / 2 ^ k.toNat := by
+  rw [UInt32.toNat_shiftRight, Nat.mod_eq_of_lt h]; exact Nat.shiftRight_eq_div_pow ..
+/-- The four ways through `Len32`. -/
+theorem bits_4 {v : UInt32} (h : 65536 ≤ v) (g : (256 : UInt32) ≤ v >>> 16) :
+    ((16 : Int64) + (8 : Int64) + (conv (Go2Lean.Bits.len8tab.data[(conv (conv (v >>> 16 >>> 8) : UInt8) : Int64).toInt.toNat]!) : Int64) - 1).toInt = Nat.log2 v.toNat ∧ Nat.log2 v.toNat < 32 := by
+  have g : 256 ≤ (v >>> 16).toNat := UInt32.le_iff_toNat_le.1 g
+  have a := shr_nat v 16 (by decide); have b := shr_nat (v >>> 16) 8 (by decide)
+  rw [show (16 : UInt32).toNat = 16 from rfl] at a; rw [show (8 : UInt32).toNat = 8 from rfl] at b
+  have := v.toNat_lt
+  exact bit_int (k := 24) rfl (by decide) (by rw [b, a, Nat.div_div_eq_div_mul]) (by omega) (by omega)
+theorem bits_3 {v : UInt32} (h : 65536 ≤ v) (g : ¬ (256 : UInt32) ≤ v >>> 16) :
+    ((16 : Int64) + (conv (Go2Lean.Bits.len8tab.data[(conv (conv (v >>> 16) : UInt8) : Int64).toInt.toNat]!) : Int64) - 1).toInt = Nat.log2 v.toNat ∧ Nat.log2 v.toNat < 32 := by
+  have h : 65536 ≤ v.toNat := UInt32.le_iff_toNat_le.1 h
+  have g : (v >>> 16).toNat < 256 := Nat.lt_of_not_le fun q => g (UInt32.le_iff_toNat_le.2 q)
+  have a := shr_nat v 16 (by decide)
+  rw [show (16 : UInt32).toNat = 16 from rfl] at a
+  exact bit_int (k := 16) rfl (by decide) a (by omega) g
+theorem bits_2 {v : UInt32} (h : ¬ 65536 ≤ v) (g : 256 ≤ v) :
+    ((0 : Int64) + (8 : Int64) + (conv (Go2Lean.Bits.len8tab.data[(conv (conv (v >>> 8) : UInt8) : Int64).toInt.toNat]!) : Int64) - 1).toInt = Nat.log2 v.toNat ∧ Nat.log2 v.toNat < 32 := by
+  have h : v.toNat < 65536 := Nat.lt_of_not_le fun q => h (UInt32.le_iff_toNat_le.2 q)
+  have g : 256 ≤ v.toNat := UInt32.le_iff_toNat_le.1 g
+  have a := shr_nat v 8 (by decide)
+  rw [show (8 : UInt32).toNat = 8 from rfl] at a
+  exact bit_int (k := 8) rfl (by decide) a (by omega) (by omega)
+theorem bits_1 {v : UInt32} (h : ¬ (v.toNat : Int) = 0) (g : ¬ 256 ≤ v) :
+    ((0 : Int64) + (conv (Go2Lean.Bits.len8tab.data[(conv (conv v : UInt8) : Int64).toInt.toNat]!) : Int64) - 1).toInt = Nat.log2 v.toNat ∧ Nat.log2 v.toNat < 32 :=
+  bit_int (k := 0) rfl (by decide) (by rw [Nat.pow_zero, Nat.div_one]) (by omega) (Nat.lt_of_not_le fun q => g (UInt32.le_iff_toNat_le.2 q))
+theorem log_of {v : UInt32} {x : Int64} (h : x.toInt = Nat.log2 v.toNat ∧ Nat.log2 v.toNat < 32) : (conv x : UInt32).toNat = Nat.log2 v.toNat := by rw [convi_32 (by omega) (by omega)]; omega
 theorem step_nat {t : UInt32} (h : (t.toNat : Int) ≤ 512) : (t >>> 1 + t >>> 3 + 3).toNat = Zstd.Fse.step t.toNat := by
   show UInt32.toNat _ = _
   have a : (t >>> 1).toNat = t.toNat / 2 := by rw [UInt32.toNat_shiftRight]; exact Nat.shiftRight_eq_div_pow ..

@@ -123,6 +123,43 @@ func single(d fseEncoder, val byte) bool { return true }
 //lean:def e = { d with norm := e.norm, actualTableLog := e.actualTableLog, ct := e.ct, zeroBits := e.zeroBits, useRLE := e.useRLE, rleVal := e.rleVal } ∧ e.norm.data.size = 256
 func remade(d, e fseEncoder) bool { return true }
 
+// The next words are for genCodes.
+
+// small says that each number has a code.
+//
+//lean:def ∀ k : Nat, k < seqs.data.size → (seqs.data[k]!).litLen.toNat < 2 ^ 17 ∧ (seqs.data[k]!).matchLen.toNat < 2 ^ 17 ∧ 1 ≤ (seqs.data[k]!).offset.toNat ∧ (seqs.data[k]!).offset.toNat < 2 ^ 31
+func small(seqs []seq) bool { return true }
+
+// allCoded says that the sequences have their codes, and that nothing else of them is changed.
+//
+//lean:def new.data.size = old.data.size ∧ (∀ k : Nat, k < old.data.size → new.data[k]! = { old.data[k]! with llCode := (new.data[k]!).llCode, mlCode := (new.data[k]!).mlCode, ofCode := (new.data[k]!).ofCode }) ∧ Zstd.Written.Named old.data.size (fun k => (old.data[k]!).litLen.toNat) (fun k => (old.data[k]!).matchLen.toNat + 3) (fun k => (old.data[k]!).offset.toNat) (fun k => (new.data[k]!).llCode.toNat) (fun k => (new.data[k]!).mlCode.toNat) (fun k => (new.data[k]!).ofCode.toNat)
+func allCoded(old, new []seq) bool { return true }
+
+// fresh says that d has room for 256 counts and probabilities.
+//
+//lean:def d.count.data.size = 256 ∧ d.norm.data.size = 256
+func fresh(d fseEncoder) bool { return true }
+
+// recounted says that d and e have the same fields, but for the counts, and what HistogramFinished sets.
+//
+//lean:def e = { d with count := e.count, symbolLen := e.symbolLen, maxCount := e.maxCount, clearCount := e.clearCount }
+func recounted(d, e fseEncoder) bool { return true }
+
+// histogramLL says that d has the histogram of the codes for literal lengths.
+//
+//lean:def Zstd.Written.Histogram .ll (fun k => (seqs.data[k]!).llCode.toNat) seqs.data.size d.count d.symbolLen d.maxCount
+func histogramLL(d fseEncoder, seqs []seq) bool { return true }
+
+// histogramOF says that d has the histogram of the codes for offsets.
+//
+//lean:def Zstd.Written.Histogram .off (fun k => (seqs.data[k]!).ofCode.toNat) seqs.data.size d.count d.symbolLen d.maxCount
+func histogramOF(d fseEncoder, seqs []seq) bool { return true }
+
+// histogramML says that d has the histogram of the codes for match lengths.
+//
+//lean:def Zstd.Written.Histogram .ml (fun k => (seqs.data[k]!).mlCode.toNat) seqs.data.size d.count d.symbolLen d.maxCount
+func histogramML(d fseEncoder, seqs []seq) bool { return true }
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.

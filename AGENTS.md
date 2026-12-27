@@ -15,10 +15,10 @@ README describes the packages themselves.
   touched `unsafe` code), on every architecture whose assembly changed.
 - zstd or huff0 assembly changes, and changes to zstd's `readNCount`,
   `buildDtable`, `buildCTable`, `normalizeCountMax`, `normalizeCount2`,
-  `optimalTableLog`, `writeCount`, `chooseComp`, `approxSize`, `minNewSize`,
-  `setRLE`, `byteReader`, `bitReader`, `initialize`, `decode`,
-  `executeSimple`, `decodeSyncSimple`, predefined tables or the loop in
-  `encode` that writes the sequences, or huff0's `ReadTable`,
+  `optimalTableLog`, `writeCount`, `genCodes`, `histMax`, `chooseComp`,
+  `approxSize`, `minNewSize`, `setRLE`, `byteReader`, `bitReader`,
+  `initialize`, `decode`, `executeSimple`, `decodeSyncSimple`, predefined
+  tables or the loop in `encode` that writes the sequences, or huff0's `ReadTable`,
   `Decompress1X`, `Decompress4X` or `bitReaderShifted`: also
   `proofs/check/check.py`, which fails if a proof no longer holds or a new
   assembly function has none (see `proofs/README.md`).

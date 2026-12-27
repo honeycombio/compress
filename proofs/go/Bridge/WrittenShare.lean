@@ -50,6 +50,14 @@ theorem upto_single {k : Nat} (hk : k < n) : f k ≤ upto f n := by
     · subst e; omega
     · have := ih (by omega); omega
 theorem upto_zero (h : ∀ j, j < n → f j = 0) : upto f n = 0 := by have := upto_le (m := 0) fun j hj => Nat.le_of_eq (h j hj); omega
+theorem upto_beyond {f : Nat → Nat} {m n : Nat} (h : ∀ k, m ≤ k → k < n → f k = 0) (l : m ≤ n) : upto f n = upto f m := by
+  induction n with
+  | zero => obtain rfl : m = 0 := by omega
+            rfl
+  | succ n ih =>
+    by_cases q : m = n + 1
+    · rw [q]
+    · simp only [upto, ih (fun k a b => h k a (by omega)) (by omega), h n (by omega) (by omega)]; omega
 theorem first_upto {c : List Int} : ∀ {i : Nat}, i ≤ c.length → first c i = upto (fun j => cells (c.getD j 0)) i
   | 0, _ => rfl
   | i + 1, h => by rw [first_succ (by omega), upto, first_upto (by omega)]

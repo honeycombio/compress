@@ -187,3 +187,52 @@ func covers(d fseEncoder, hist []uint32) bool { return true }
 //
 //lean:def ∀ k : Nat, k < n.toInt.toNat → hist.data[k]! ≠ 0 → d.norm.data[k]! ≠ 0
 func covers0(d fseEncoder, hist []uint32, n int) bool { return true }
+
+// The rest is for genCodes.
+
+// namesLL says that c is the code of the literal length v. The others say it of a match length less 3, and of an offset.
+//
+//lean:def Zstd.Written.Names .ll c.toNat v.toNat
+func namesLL(c uint8, v uint32) bool { return true }
+
+//lean:def Zstd.Written.Names .ml c.toNat (v.toNat + 3)
+func namesML(c uint8, v uint32) bool { return true }
+
+//lean:def Zstd.Written.Names .off c.toNat v.toNat
+func namesOF(c uint8, v uint32) bool { return true }
+
+// coded says that the first n sequences have their codes, and that nothing else is changed.
+//
+//lean:def new.data.size = old.data.size ∧ (∀ k : Nat, k < old.data.size → new.data[k]! = { old.data[k]! with llCode := (new.data[k]!).llCode, mlCode := (new.data[k]!).mlCode, ofCode := (new.data[k]!).ofCode }) ∧ Zstd.Written.Named n.toInt.toNat (fun k => (old.data[k]!).litLen.toNat) (fun k => (old.data[k]!).matchLen.toNat + 3) (fun k => (old.data[k]!).offset.toNat) (fun k => (new.data[k]!).llCode.toNat) (fun k => (new.data[k]!).mlCode.toNat) (fun k => (new.data[k]!).ofCode.toNat)
+func coded(old, new []seq, n int) bool { return true }
+
+// talliedLL says that the first 36 counts of e are how often the first n sequences have each code for a literal length, and that the rest of e is as in d.
+//
+//lean:def e = { d with count := e.count } ∧ Zstd.Written.Tallied (fun k => (seqs.data[k]!).llCode.toNat) 36 n.toInt.toNat e.count
+func talliedLL(d, e fseEncoder, seqs []seq, n int) bool { return true }
+
+//lean:def e = { d with count := e.count } ∧ Zstd.Written.Tallied (fun k => (seqs.data[k]!).ofCode.toNat) 31 n.toInt.toNat e.count
+func talliedOF(d, e fseEncoder, seqs []seq, n int) bool { return true }
+
+//lean:def e = { d with count := e.count } ∧ Zstd.Written.Tallied (fun k => (seqs.data[k]!).mlCode.toNat) 53 n.toInt.toNat e.count
+func talliedML(d, e fseEncoder, seqs []seq, n int) bool { return true }
+
+// cleared says that the first n counts are 0, and that the rest of e is as in d.
+//
+//lean:def e = { d with count := e.count } ∧ e.count.data.size = 256 ∧ ∀ c : Nat, c < n.toInt.toNat → e.count.data[c]! = 0
+func cleared(d, e fseEncoder, n int) bool { return true }
+
+// seen says what histMax knows of the first n counts: the last one that is not 0, and the largest.
+//
+//lean:def (∀ k : Nat, k < n.toInt.toNat → (h.data[k]!).toNat ≤ mc.toNat ∧ (ms.toInt.toNat < k → h.data[k]! = 0)) ∧ (mc = 0 ∨ h.data[ms.toInt.toNat]! ≠ 0 ∧ ∃ k : Nat, k < n.toInt.toNat ∧ h.data[k]! = mc)
+func seen(h []uint32, n, ms int, mc uint32) bool { return true }
+
+// topmost says what it gives back.
+//
+//lean:def maxCount.toInt.toNat < 2 ^ 32 ∧ 0 ≤ maxCount.toInt ∧ (∀ k : Nat, k < h.data.size → (h.data[k]!).toNat ≤ maxCount.toInt.toNat ∧ (maxSym.toNat < k → h.data[k]! = 0)) ∧ (maxCount = 0 ∨ h.data[maxSym.toNat]! ≠ 0 ∧ ∃ k : Nat, k < h.data.size ∧ (h.data[k]!).toNat = maxCount.toInt.toNat)
+func topmost(h []uint32, maxSym uint8, maxCount int) bool { return true }
+
+// finished says that e is d with the length and the largest count filled in.
+//
+//lean:def e = { d with symbolLen := e.symbolLen, maxCount := maxCount, clearCount := e.clearCount } ∧ e.symbolLen.toNat = maxSym.toNat + 1
+func finished(d, e fseEncoder, maxSym uint8, maxCount int) bool { return true }
