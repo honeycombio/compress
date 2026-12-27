@@ -937,16 +937,12 @@ CHOSEN=['func (s *fseEncoder) setRLE(','func (s *fseEncoder) bitCost(','func (s 
 GENERATED=['func llCode(','func mlCode(','func ofCode(','func histMax(','func (s *fseEncoder) HistogramFinished(','func (b *blockEnc) genCodes(']
 WRITES=['func (b *bitWriter) '+x+'(' for x in ('addBits16NC','addBits32NC','addBits16Clean','flush32','flushAlign','close','reset')]+['func (c *cState) init(','func (c *cState) flush(','func (s *fseEncoder) setBits(']
 HEADERS=['func (h *blockHeader) '+x+'(' for x in ('setLast','setSize','setType')]+['func (h blockHeader) appendTo(']+['func (h *literalsHeader) '+x+'(' for x in ('setType','setSize','setSizes')]+['func (h literalsHeader) appendTo(','func (h literalsHeader) size(']
-LEFT='in go2lean, what holds in a loop must also hold where the function returns from it: missing says that it did'
 RAN='what Go never runs is left out'
 for f,x in (('fse_encoder.go',CHOSEN[0]),('fse_encoder.go',CHOSEN[1]),('blockenc.go',CHOSEN[-1]),('blockenc.go',GENERATED[-1]),*(('blockenc.go',x) for x in HEADERS)):
     t=re.search('^'+re.escape(x)+r'(?:.*\n)*?\}$',open(os.path.join(ROOT,'zstd',f)).read(),re.M).group(0)
     ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts)(?: && [^|\n]*)? \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]+[(m.group(0),f'panic("{m.group(1)}")','the text of a panic has no number') for m in re.finditer(r'panic\(fmt\.Errorf\("([^"%]*?)(?: \(%d\))?", \w+\)\)',t)]
-ECUTS+=[(' || forcePreDef','',RAN),('hist := cur.count[:cur.symbolLen]\n','hist := headCount(cur.count, cur.symbolLen)\n',COUNTS),
-('	var cost uint32\n	for i, v := range hist {','	var cost uint32\n	missing := false\n	for i, v := range hist {',LEFT),
-('		if s.norm[i] == 0 {\n			return math.MaxUint32\n','		if s.norm[i] == 0 {\n			missing = true\n			return math.MaxUint32\n',LEFT),
-('	return cost >> kAccuracyLog\n','	if missing {\n		return math.MaxUint32\n	}\n	return cost >> kAccuracyLog\n',LEFT)]
-ELOOPS+=[('	for i, v := range hist {','invariant missing || covers0(*s, hist, i)'),
+ECUTS+=[(' || forcePreDef','',RAN),('hist := cur.count[:cur.symbolLen]\n','hist := headCount(cur.count, cur.symbolLen)\n',COUNTS)]
+ELOOPS+=[('	for i, v := range hist {','invariant covers0(*s, hist, i)'),
 ('	for i, c := range slices.Backward(hist) {','invariant int(nnz)+int(zeros) <= iterations() && iterations() <= len(hist) && int(hdr) <= 4+64*int(nnz)')]
 HIST='go2lean has no pointer to a field: what goes through Histogram writes to the counts themselves'
 ECUTS+=[('genCodes() {\n','genCodes(sequences []seq, llEnc, ofEnc, mlEnc *fseEncoder) {\n','go2lean writes no struct that holds pointers: what genCodes changes are its parameters'),

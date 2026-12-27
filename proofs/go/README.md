@@ -394,7 +394,6 @@ In `chooseComp`, `approxSize`, `bitCost` and `setRLE`:
 
 - `blockEnc` has only the two fields that `chooseComp` reads, and `hist` is a copy of the counts.
 - What only runs with `debugEncoder`, `debugAsserts` or `forcePreDef` is left out.
-- `missing` says that `approxSize` returned from its loop. go2lean wants what holds in the loop to hold there too.
 
 In `buildCTableLog`, `huffSort` and `setMaxHeight`, which are in `treego/`:
 

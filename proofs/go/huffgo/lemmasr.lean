@@ -216,13 +216,13 @@ theorem from_ok {w u x : Slice UInt8} {v : Scratch} {C' G H' : Prop} {C M : UInt
           ∃ v1, s1 = some v1 ∧ ∃ a, (E1 a ∧ behind u (conv ((w.data[(Int64.toInt 0).toNat]! - 127 + 1) / 2)) a) ∧ x = a ∧
             v = { symbolLen := conv (w.data[(Int64.toInt 0).toNat]! - 127), actualTableLog := v1.actualTableLog, dt := v1.dt, huffWeight := v1.huffWeight } ∧ G) ∨
       ¬ 128 ≤ w.data[(Int64.toInt 0).toNat]! ∧ ¬ u.len < conv w.data[(Int64.toInt 0).toNat]! ∧ ∃ (_ : UInt8), C' ∧ ∃ a0, ((a0.data.size : Int) = (conv w.data[(Int64.toInt 0).toNat]! : Int64).toInt ∧ front u (conv w.data[(Int64.toInt 0).toNat]!) a0) ∧ ∃ (a : Int64) (e : Option Go2Lean.Err) (b : Option Scratch),
-          (((¬ b = none ∧ ((b.getD default).huffWeight.data.size : Int) = 256) ∧ 0 ≤ a.toInt) ∧ (e = none ∧ a.toInt ≤ 255 → weighs a0 (b.getD default).huffWeight a) ∧ (¬ e = none ∨ 255 < a.toInt → weightless a0) ∧ E3 a0) ∧ ¬ e.isSome = true ∧ ¬ 255 < a ∧
+          (((¬ b = none ∧ (if ¬ b = none then ((b.getD default).huffWeight.data.size : Int) else 256) = 256) ∧ 0 ≤ a.toInt) ∧ (e = none ∧ a.toInt ≤ 255 → weighs a0 (b.getD default).huffWeight a) ∧ (¬ e = none ∨ 255 < a.toInt → weightless a0) ∧ E3 a0) ∧ ¬ e.isSome = true ∧ ¬ 255 < a ∧
           ∃ v1, b = some v1 ∧ ∃ a2, (E2 a2 ∧ behind u (conv w.data[(Int64.toInt 0).toNat]!) a2) ∧ x = a2 ∧ v = { symbolLen := conv a, actualTableLog := v1.actualTableLog, dt := v1.dt, huffWeight := v1.huffWeight } ∧ H') : From w.data[(Int64.toInt 0).toNat]! w u x v := by
   have w0 : 0 < w.data.size := by rw [Int64.le_iff_toInt_le, len_int, show Int64.toInt 1 = 1 from rfl] at h0; omega
   have hd := head_of w0 hb
   generalize w.data[(Int64.toInt 0).toNat]! = c at *
   have cl := c.toNat_lt
-  obtain ⟨c1, c2, s1, n, ⟨⟨⟨⟨⟨-, q⟩, -⟩, -⟩, ha⟩, hn⟩, v1, rfl, a, ⟨-, ba⟩, rfl, rfl, -⟩ | ⟨c1, c2, -, -, a0, ⟨z, f⟩, a, e, b, ⟨⟨⟨-, q⟩, q0⟩, good, -⟩, e0, q1, v1, rfl, a2, ⟨-, ba⟩, rfl, rfl, -⟩ := h
+  obtain ⟨c1, c2, s1, n, ⟨⟨⟨⟨⟨-, q⟩, -⟩, -⟩, ha⟩, hn⟩, v1, rfl, a, ⟨-, ba⟩, rfl, rfl, -⟩ | ⟨c1, c2, -, -, a0, ⟨z, f⟩, a, e, b, ⟨⟨⟨some', q⟩, q0⟩, good, -⟩, e0, q1, v1, rfl, a2, ⟨-, ba⟩, rfl, rfl, -⟩ := h
   · rw [Option.getD_some] at q ha
     rw [UInt8.le_iff_toNat_le, show UInt8.toNat 128 = 128 from rfl] at c1
     obtain ⟨d, d2⟩ := half8 c1
@@ -242,7 +242,7 @@ theorem from_ok {w u x : Slice UInt8} {v : Scratch} {C' G H' : Prop} {C M : UInt
     have := ha k (by omega)
     rw [← nb_get (by omega), List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega)] at this
     simpa using this
-  · rw [Option.getD_some] at q
+  · rw [ite_eq_left some', Option.getD_some] at q
     rw [UInt8.le_iff_toNat_le, show UInt8.toNat 128 = 128 from rfl] at c1
     rw [Int64.lt_iff_toInt_lt, show Int64.toInt 255 = 255 from rfl] at q1
     have e0 : e = none := by cases e with | none => rfl | some => exact absurd rfl e0

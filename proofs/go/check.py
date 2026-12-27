@@ -12,7 +12,7 @@ sys.dont_write_bytecode=True; sys.stdout.reconfigure(line_buffering=True)
 HERE=os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
 PROOFS=os.path.join(HERE,'..'); sys.path.insert(0,PROOFS+'/check')
 import gaps
-REPO='https://github.com/lizthegrey/go2lean'; COMMIT='92ce0db1f8388207334ad70b4a353d6fdede921e'
+REPO='https://github.com/lizthegrey/go2lean'; COMMIT='d641acfffb47aaa58927fab71d300a9d3b78940e'
 STD=['propext','Classical.choice','Quot.sound']
 # What go2lean takes as given: the contracts of the functions that are //lean:trusted.
 TRUSTED={'zstdgo':['fseDecoder.fillDtable'],'huffgo':['load32','load64','Decoder.decompress4X8bit']+[f'Decoder.decompress{n}x_{b}main_loop_asm' for n in '14' for b in ('4b_','8b_','')]+['Scratch.fseWeights'],'fsego':['load64'],'decgo':['load32','load64','sequenceDecs.decodeAsm','executeSimpleAsm','sequenceDecs.decodeSyncAsm'],'encgo':['encodeSeqsChunk'],'fencgo':[],'treego':[],'streamgo':['store64'],'packgo':['Scratch.'+t for t in ('buildCTableLog','write','compressor','estTableSize','minNewSize')]}
@@ -208,7 +208,7 @@ MISTAKES={
  'zstd writes one byte too many behind the description':('encgo/counts.go','(bitCount + 7) / 8','(bitCount + 8) / 8','encgo.count',r'^headed '),
  'writeCount changes the encoder':('encgo/counts.go','	return out[:outP], nil\n','	s.reUsed = true\n	return out[:outP], nil\n','encgo.count',r'^equal '),
  'zstd does not write how many zeros follow a zero':('encgo/counts.go','		previous0 = count == 1\n','		previous0 = false\n','encgo.count',r'^At '),
- 'approxSize does not see that a table lacks a code':('encgo/choose.go','		if s.norm[i] == 0 {\n			missing = true\n			return math.MaxUint32\n		}\n','','encgo.pick',r'covers0 '),
+ 'approxSize does not see that a table lacks a code':('encgo/choose.go','		if s.norm[i] == 0 {\n			return math.MaxUint32\n		}\n','','encgo.pick',r'covers0 '),
  'approxSize takes a table with one code fewer':('encgo/choose.go','if int(s.symbolLen) < len(hist) {','if int(s.symbolLen) < len(hist)-1 {','encgo.pick',r'covers '),
  'approxSize takes a table for a block with one code':('encgo/choose.go','	if s.useRLE {\n		// We will never','	if s.useRLE && len(hist) == 0 {\n		// We will never','encgo.pick',r'covers '),
  'setRLE leaves a table of more than one state':('encgo/choose.go','	s.ct.stateTable = s.ct.stateTable[:1]\n','','encgo.pick',r'^single '),

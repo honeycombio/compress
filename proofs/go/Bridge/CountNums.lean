@@ -225,7 +225,7 @@ theorem At.far (h : At nm len l old i most true paid c n out o) (hp : paid = fal
   have G := (F.flush h1 g1 h2 g2 T (UInt64.lt_iff_toNat_lt.2 (by rw [n16]; show 16 < _; omega))).1
   rwa [show n + 16 - 16 = n by rw [UInt64.add_sub_cancel]] at G
 /-- There is room for it. -/
-theorem At.far_two (h : At nm len l old i most true false c n out o) (z : Zeros nm len i j) (h24 : i + 24 ≤ j) (n1 : 1 ≤ (n.toNat : Int)) (T : Table nm len l) : o.toInt.toNat + 2 ≤ out.data.size := by
+theorem At.far_two (h24 : i + 24 ≤ j) (h : At nm len l old i most true false c n out o) (z : Zeros nm len i j) (n1 : 1 ≤ (n.toNat : Int)) (T : Table nm len l) : o.toInt.toNat + 2 ≤ out.data.size := by
   obtain ⟨e, a, -⟩ := z.on T (k := 24) (by decide) h24
   have q := T.nums; have zj := z.2.1; have := h.one; have := h.pos; have s := h.size
   have r := h.room.far q.1

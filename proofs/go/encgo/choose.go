@@ -75,14 +75,12 @@ func (s *fseEncoder) approxSize(hist []uint32) uint32 {
 	const kAccuracyLog = 8
 	badCost := (uint32(s.actualTableLog) + 1) << kAccuracyLog
 	var cost uint32
-	missing := false
-	//lean:invariant missing || covers0(*s, hist, i)
+	//lean:invariant covers0(*s, hist, i)
 	for i, v := range hist {
 		if v == 0 {
 			continue
 		}
 		if s.norm[i] == 0 {
-			missing = true
 			return math.MaxUint32
 		}
 		bitCost := s.bitCost(uint8(i), kAccuracyLog)
@@ -90,9 +88,6 @@ func (s *fseEncoder) approxSize(hist []uint32) uint32 {
 			return math.MaxUint32
 		}
 		cost += v * bitCost
-	}
-	if missing {
-		return math.MaxUint32
 	}
 	return cost >> kAccuracyLog
 }

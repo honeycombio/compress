@@ -156,20 +156,19 @@ theorem minNewSize.correct : minNewSize.spec := by
     | skip
 go_spec minNewSize.correct
 
-theorem covers0.step {m : Bool} (h : m = true ∨ covers0 d x i) (hi : i < n) (h0 : 0 ≤ i.toInt) (g : x.data[i.toInt.toNat]! = 0 ∨ ¬ d.norm.data[i.toInt.toNat]! = 0) : m = true ∨ covers0 d x (i + 1) := by
+theorem covers0.step (h : covers0 d x i) (hi : i < n) (h0 : 0 ≤ i.toInt) (g : x.data[i.toInt.toNat]! = 0 ∨ ¬ d.norm.data[i.toInt.toNat]! = 0) : covers0 d x (i + 1) := by
   have u := (up_int hi h0).1
-  refine h.imp id fun h => ?_
   intro k hk y
   by_cases e : k = i.toInt.toNat
   · subst e; exact g.resolve_left y
   · exact h k (by omega) y
-theorem covers0.all {m : Bool} (h : m = true ∨ covers0 d x i) (w : ¬ m = true) (r : ¬ d.useRLE = true) (l : ¬ (conv d.symbolLen : Int64) < x.len) (e : ¬ i < x.len) : covers d x := by
+theorem covers0.all (h : covers0 d x i) (r : ¬ d.useRLE = true) (l : ¬ (conv d.symbolLen : Int64) < x.len) (e : ¬ i < x.len) : covers d x := by
   have a := mt Int64.lt_iff_toInt_lt.2 l
   have b := mt Int64.lt_iff_toInt_lt.2 e
   have c : (conv d.symbolLen : Int64).toInt = d.symbolLen.toNat := conv16_i _
   rw [Slice.toInt_len] at a b
   simp only [Slice.size] at a b
-  exact ⟨by simpa using r, by omega, fun k hk => (h.resolve_left w) k (by omega)⟩
+  exact ⟨by simpa using r, by omega, fun k hk => h k (by omega)⟩
 theorem usable.size (h : usable d) (r : ¬ d.useRLE = true) (l : ¬ (conv d.symbolLen : Int64) < x.len) (o : 1 ≤ (x.data.size : Int)) : (d.ct.symbolTT.data.size : Int) = 256 := by
   have a := mt Int64.lt_iff_toInt_lt.2 l
   rw [Slice.toInt_len, conv16_i] at a
@@ -190,7 +189,6 @@ theorem fseEncoder.approxSize.correct : fseEncoder.approxSize.spec := by
   all_goals first
     | with_reducible assumption
     | exact Or.inl rfl
-    | exact Or.inr fun k hk => absurd hk (Nat.not_lt_zero k)
     | exact fun k hk => absurd hk (Nat.not_lt_zero k)
     | exact Or.inl rfl
     | (rw [Slice.toInt_len]; exact Int.natCast_nonneg _)
@@ -198,7 +196,7 @@ theorem fseEncoder.approxSize.correct : fseEncoder.approxSize.spec := by
     | with_reducible exact up_low a! a!
     | with_reducible exact up_high a! a!
     | with_reducible exact up_less a! a!
-    | with_reducible exact Or.inr ⟨shifted, covers0.all a! a! a! a! a!⟩
+    | with_reducible exact Or.inr ⟨shifted, covers0.all a! a! a! a!⟩
     | with_reducible exact covers0.step a! a! a! (Or.inl a!)
     | with_reducible exact covers0.step a! a! a! (Or.inr a!)
     | with_reducible exact usable.size a! a! a! a!

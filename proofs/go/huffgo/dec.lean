@@ -17,6 +17,7 @@ theorem Decoder.Decompress1X.correct : Decoder.Decompress1X.spec := by
   all_goals z_dead
   all_goals rcases d with _ | d
   all_goals z_ptr
+  all_goals try obtain rfl : ret = none := by with_reducible assumption
   all_goals simp only [Go2Lean.natCast_eq_cast] at *
   all_goals first
     | with_reducible assumption

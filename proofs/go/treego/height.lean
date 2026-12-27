@@ -15,6 +15,9 @@ theorem nearest.correct : nearest.spec := by
   all_goals go_zeta
   z_all
     all_goals z_ptr
+    all_goals try obtain rfl : ret = none := by with_reducible assumption
+    all_goals try simp only [true_implies] at *
+    all_goals z_ands
     all_goals first
       | with_reducible assumption
       | exact Option.some_ne_none _
