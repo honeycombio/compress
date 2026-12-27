@@ -131,12 +131,12 @@ theorem called {α β : Type} (g : Lent s t v xb xs) (z : (l.data.size : Int) �
     have c : ¬((1024 : Int) ≤ l.data.size ∧ _) := c
     exact Nat.lt_of_not_le fun q => c ⟨by omega, c'.2⟩
   · exact .raw (by decide) hw (.refl _)
-/-- What is left when the section is written: compressed literals only if that is smaller. -/
-inductive Ended (w : huff0Scratch) (l : Slice UInt8) (fresh : Bool) : Option huff0Scratch → Option Err → Slice UInt8 → Bool → Bool → Prop
-  | packed {e out again single} : huffReady e → packs (!single) w e l out again → fresh = !again → 0 < l.data.size → (single = true → l.data.size < 1024) → out.data.size + packLen l.data.size out.data.size ≤ l.data.size + 2 →
-      Ended w l fresh (some e) none out again single
-  | rle {e err out again single} : Err.isSentinel err RLE = true → ¬Err.isSentinel err INC = true → huffReady e → uniform (!single) w e l → 0 < l.data.size → Stays (hd w) (if fresh then (hd e).restored else hd e) → Ended w l fresh (some e) err out again single
-  | raw {e err out again single} : Err.isSentinel err INC = true → huffReady e → Stays (hd w) (hd e) → Stays (hd w) (if fresh then (hd e).restored else hd e) → Ended w l fresh (some e) err out again single
+/-- What is left when the section is written: compressed literals only if that is smaller, by `k` bytes more or less. -/
+inductive Ended (k : Nat) (w : huff0Scratch) (l : Slice UInt8) (fresh : Bool) : Option huff0Scratch → Option Err → Slice UInt8 → Bool → Bool → Prop
+  | packed {e out again single} : huffReady e → packs (!single) w e l out again → fresh = !again → 0 < l.data.size → (single = true → l.data.size < 1024) → out.data.size + packLen l.data.size out.data.size + k ≤ l.data.size + 2 →
+      Ended k w l fresh (some e) none out again single
+  | rle {e err out again single} : Err.isSentinel err RLE = true → ¬Err.isSentinel err INC = true → huffReady e → uniform (!single) w e l → 0 < l.data.size → Stays (hd w) (if fresh then (hd e).restored else hd e) → Ended k w l fresh (some e) err out again single
+  | raw {e err out again single} : Err.isSentinel err INC = true → huffReady e → Stays (hd w) (hd e) → Stays (hd w) (if fresh then (hd e).restored else hd e) → Ended k w l fresh (some e) err out again single
 theorem not_none {id : String} (h : Err.isSentinel err id = true) : err.isNone = false := by
   cases err with
   | none => cases h
@@ -148,29 +148,52 @@ theorem packs_less {e : huff0Scratch} {four : Bool} (p : packs four w e l out ag
     | false => exact p.2.1
     | true => exact p.2.2.1
   simpa using this
+/-- What is not compressed stays as it is. -/
+theorem Called.other {k : Nat} (c : Called w l xs err out again single) (n : err.isNone = false) : Ended k w l (err.isNone && !again) xs err out again single := by
+  cases c with
+  | packed => cases n
+  | raw i r y => rw [n]; exact .raw i r y y
+  | rle i j r u p =>
+    rw [n]
+    have k : Packs _ _ _ (hd _) (hd _) .rle := u
+    exact .rle i j r u p (.left k.2.1 k.2.2.2)
+/-- What `dropUnwrittenTable` leaves. -/
+theorem ended_dropped {k : Nat} {e e6 : huff0Scratch} {high : Bool} (p : packs (!single) w e l out again) (h6 : dropped e e6 again high) : Ended k w l (!again) (some e6) huff0ErrIncompressible out again single := by
+  have h6' : hd e6 = if again = true then hd e else if high = true then (hd e).restored else { hd e with reuse := .none } := h6.2
+  have p' : Packs _ _ _ (hd w) (hd e) (.packed _ _ _ again) := p
+  cases again with
+  | true =>
+    have y : Stays (hd w) (hd e6) := p'.2.2.stays_again (by rw [h6']; rfl)
+    exact .raw (by decide) h6.1 y y
+  | false =>
+    have p1 : Packed _ _ _ (hd w) (hd e) (.packed _ _ _ false) := p'.2.2
+    have y : Stays (hd w) (hd e6) ∧ Stays (hd w) (hd e6).restored := by
+      rw [h6', if_neg (by decide)]
+      split
+      · rw [restored_twice]; exact ⟨p1.stays_back p1.2.2.2.2.2.2.1 rfl, p1.stays_back p1.2.2.2.2.2.2.1 rfl⟩
+      · refine ⟨.empty rfl, .empty ?_⟩
+        unfold Held.restored; split <;> rfl
+    exact .raw (by decide) h6.1 y.1 y.2
 theorem ended (g : Lent s t v xb xs) (c : Called (xs.getD default) l xs1 err1 out again single) (z : (l.data.size : Int) ≤ 131072)
     (h : ((err1.isNone && decide (l.len < out.len + 5)) = true ∧ ∃ r_4 : Option literalsHeader, (¬r_4 = none ∧ rawSized 0 (r_4.getD default) l.len) ∧ ∃ a, long (r_4.getD default) a ∧
           ∃ r_5 : Option literalsHeader, (¬r_5 = none ∧ packSized (r_4.getD default) (r_5.getD default) out.len l.len single) ∧ ∃ a_1, long (r_5.getD default) a_1 ∧
             ((l.len + a ≤ out.len + a_1 ∧ ∃ r_6, ((¬xb = none ∧ ¬r_6 = none) ∧ dropped (xs1.getD default) (r_6.getD default) again (xb.getD default).highRatio) ∧ xs2 = r_6 ∧ err2 = huff0ErrIncompressible) ∨
               ¬l.len + a ≤ out.len + a_1 ∧ xs2 = xs1 ∧ err2 = err1)) ∨
-      ¬(err1.isNone && decide (l.len < out.len + 5)) = true ∧ xs2 = xs1 ∧ err2 = err1) : Ended (xs.getD default) l (err1.isNone && !again) xs2 err2 out again single := by
+      ¬(err1.isNone && decide (l.len < out.len + 5)) = true ∧ xs2 = xs1 ∧ err2 = err1) : Ended 0 (xs.getD default) l (err1.isNone && !again) xs2 err2 out again single := by
   cases c with
   | raw i r y =>
-    rw [not_none i] at h ⊢
-    obtain ⟨-, rfl, rfl⟩ := h.resolve_left (by simp)
-    exact .raw i r y y
+    obtain ⟨-, rfl, rfl⟩ := h.resolve_left (by simp [not_none i])
+    exact Called.other (.raw i r y) (not_none i)
   | rle i j r u p =>
-    rw [not_none i] at h ⊢
-    obtain ⟨-, rfl, rfl⟩ := h.resolve_left (by simp)
-    have k : Packs _ _ _ (hd _) (hd _) .rle := u
-    exact .rle i j r u p (.left k.2.1 k.2.2.2)
+    obtain ⟨-, rfl, rfl⟩ := h.resolve_left (by simp [not_none i])
+    exact Called.other (.rle i j r u p) (not_none i)
   | @packed e _ _ _ r p q m =>
     have b := packs_less p
     have lo : l.len.toInt = l.data.size := len_int _
     have oo : out.len.toInt = out.data.size := len_int _
     have o5 : (out.len + 5).toInt = out.data.size + 5 := by rw [add_ok (by rw [oo]; show _ ∧ _ ∧ _ ≤ (5 : Int) ∧ (5 : Int) < _; omega), oo]; rfl
     have bd := packLen_bounds (n := l.data.size) (size := out.data.size)
-    show Ended _ _ (!again) _ _ _ _ _
+    show Ended _ _ _ (!again) _ _ _ _ _
     rcases h with ⟨-, r4, ⟨-, h4⟩, a, la, r5, ⟨-, h5⟩, a1, la1, h⟩ | ⟨c, rfl, rfl⟩
     · have la : a.toInt = (((r4.getD default).toNat / 2 ^ 60 : Nat) : Int) := la
       have la1 : a1.toInt = (((r5.getD default).toNat / 2 ^ 60 : Nat) : Int) := la1
@@ -182,21 +205,7 @@ theorem ended (g : Lent s t v xb xs) (c : Called (xs.getD default) l xs1 err1 ou
       rcases h with ⟨c, r6, ⟨⟨-, n6⟩, h6⟩, rfl, rfl⟩ | ⟨c, rfl, rfl⟩
       · rcases xs2 with _ | e6
         · exact absurd rfl n6
-        have h6' : hd e6 = if again = true then hd e else if (xb.getD default).highRatio = true then (hd e).restored else { hd e with reuse := .none } := h6.2
-        have p' : Packs _ _ _ (hd (xs.getD default)) (hd e) (.packed _ _ _ again) := p
-        cases again with
-        | true =>
-          have y : Stays (hd (xs.getD default)) (hd e6) := p'.2.2.stays_again (by rw [h6']; rfl)
-          exact .raw (by decide) h6.1 y y
-        | false =>
-          have p1 : Packed _ _ _ (hd (xs.getD default)) (hd e) (.packed _ _ _ false) := p'.2.2
-          have y : Stays (hd (xs.getD default)) (hd e6) ∧ Stays (hd (xs.getD default)) (hd e6).restored := by
-            rw [h6', if_neg (by decide)]
-            split
-            · rw [restored_twice]; exact ⟨p1.stays_back p1.2.2.2.2.2.2.1 rfl, p1.stays_back p1.2.2.2.2.2.2.1 rfl⟩
-            · refine ⟨.empty rfl, .empty ?_⟩
-              unfold Held.restored; split <;> rfl
-          exact .raw (by decide) h6.1 y.1 y.2
+        exact ended_dropped p h6
       · exact .packed r p rfl q m (by omega)
     · refine .packed r p rfl q m ?_
       have c : ¬ l.len < out.len + 5 := fun x => c (by show (true && decide _) = true; rw [decide_eq_true x]; rfl)
@@ -213,7 +222,7 @@ theorem kind_mod {h : literalsHeader} {t : literalsBlockType} (k : kind 0 h t) (
   omega
 theorem head_of {l : Slice UInt8} (p : 0 < l.data.size) : (fencgo.nats l).head? = some (l.data[0]!).toNat := by
   rw [List.head?_eq_getElem?, List.getElem?_map, Array.getElem?_toList, Array.getElem?_eq_getElem p, getElem!_pos l.data 0 p]; rfl
-theorem sectioned {α : Type} {lh : literalsHeader} {fresh : Bool} (g : Lent s t v xb xs) (e : Ended (xs.getD default) l fresh xs2 err2 out again single) (z : (l.data.size : Int) ≤ 131072)
+theorem sectioned {α : Type} {lh : literalsHeader} {fresh : Bool} (g : Lent s t v xb xs) (e : Ended 0 (xs.getD default) l fresh xs2 err2 out again single) (z : (l.data.size : Int) ≤ 131072)
     (h : (Err.isSentinel err2 INC = true ∧ ∃ r_7 : Option literalsHeader, (¬r_7 = none ∧ kind 0 (r_7.getD default) 0) ∧ ∃ r_8 : Option literalsHeader, (¬r_8 = none ∧ rawSized (r_7.getD default) (r_8.getD default) l.len) ∧
           ∃ a, follows o a (r_8.getD default) ∧ ∃ a_1 : Slice UInt8, (a_1.data.size = a.data.size + l.data.size ∧ ∀ k : Nat, a_1.data[k]! = if k < a.data.size then a.data[k]! else l.data[k - a.data.size]!) ∧
             xs3 = xs2 ∧ res = a_1 ∧ lh = r_8.getD default) ∨
@@ -296,7 +305,7 @@ theorem Called.facts (c : Called w l xs err out again single) : ¬xs = none ∧ 
   | packed r p a b => exact ⟨nofun, r, fun _ => ⟨by omega, by have := packs_less p; omega, fun x => by have := b x; omega⟩⟩
   | rle i _ r => exact ⟨nofun, r, fun x => absurd x (by rw [not_none i]; nofun)⟩
   | raw i r => exact ⟨nofun, r, fun x => absurd x (by rw [not_none i]; nofun)⟩
-theorem Ended.facts (e : Ended w l fresh xs err out again single) : ¬xs = none ∧ huffReady (xs.getD default) ∧ (Err.isSentinel err INC = true ∨ (0 : Int) < l.data.size ∧ (Err.isSentinel err RLE = true ∨ err.isNone = true ∧ (out.data.size : Int) < l.data.size ∧ (single = true → (l.data.size : Int) < 1024))) := by
+theorem Ended.facts {k : Nat} (e : Ended k w l fresh xs err out again single) : ¬xs = none ∧ huffReady (xs.getD default) ∧ (Err.isSentinel err INC = true ∨ (0 : Int) < l.data.size ∧ (Err.isSentinel err RLE = true ∨ err.isNone = true ∧ (out.data.size : Int) < l.data.size ∧ (single = true → (l.data.size : Int) < 1024))) := by
   cases e with
   | packed r p _ a b => exact ⟨nofun, r, .inr ⟨by omega, .inr ⟨rfl, by have := packs_less p; omega, fun x => by have := b x; omega⟩⟩⟩
   | rle i _ r _ a => exact ⟨nofun, r, .inr ⟨by omega, .inl i⟩⟩

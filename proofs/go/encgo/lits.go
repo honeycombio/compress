@@ -141,13 +141,13 @@ func (b *blockEnc) encodeLiterals(output, literals []byte, raw bool, litEnc, dic
 	}
 	if len(literals) >= 1024 && !raw {
 		// Use 4 Streams.
-		packed, again, failed := huff0Compress4X(literals, litEnc)
-		out, reUsed, err = slices.Clone(packed), again, failed
+		packed, again, bad := huff0Compress4X(literals, litEnc)
+		out, reUsed, err = slices.Clone(packed), again, bad
 	} else if len(literals) >= b.minHuffLits() && !raw {
 		// Use 1 stream
 		single = true
-		packed, again, failed := huff0Compress1X(literals, litEnc)
-		out, reUsed, err = slices.Clone(packed), again, failed
+		packed, again, bad := huff0Compress1X(literals, litEnc)
+		out, reUsed, err = slices.Clone(packed), again, bad
 	} else {
 		err = huff0ErrIncompressible
 	}

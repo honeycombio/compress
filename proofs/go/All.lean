@@ -26,6 +26,7 @@ import encgo.header
 import encgo.stream
 import encgo.tables
 import encgo.lits
+import encgo.blocks
 import encgo.huff0
 import fencgo.main
 import fencgo.header
@@ -89,6 +90,9 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms encgo.encodeStream.correct
 #print axioms encgo.blockEnc.encodeTables.correct
 #print axioms encgo.blockEnc.encodeLiterals.correct
+#print axioms encgo.blockEnc.encodeLits.correct
+#print axioms encgo.blockEnc.encodeRawTo.correct
+#print axioms encgo.blockEnc.encodeRLE.correct
 #print axioms encgo.huff0_possible
 #print axioms Zstd.Enc.fits_of
 #print axioms fencgo.Compress.correct

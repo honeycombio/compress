@@ -5,6 +5,7 @@
 //lean:import TCB.Counts
 //lean:import TCB.Section
 //lean:import TCB.Literals
+//lean:import TCB.Block
 package encgo
 
 import "slices"
@@ -259,6 +260,24 @@ func littered(d huff0Scratch, dict *huff0Scratch, e huff0Scratch, lits, old, new
 //
 //lean:def Zstd.Written.Undoes (pk% d).held (dict.map fun s => (pk% s).held) (pk% e).held newTable
 func undone(d huff0Scratch, dict *huff0Scratch, e huff0Scratch, newTable bool) bool { return true }
+
+// The next words say what new has behind old: a block of lits alone, for each decoder that has the table that d or dict has for it, and e then has the table of that decoder.
+// If used is false, dict stays.
+//
+//lean:def ∃ blk, new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ blk ∧ Zstd.Written.Alone last (pk% d).held (dict.map fun s => (pk% s).held) (pk% e).held (if used then none else dict.map fun s => (pk% s).held) blk (lits.data.toList.map (·.toNat))
+func alone(last bool, d huff0Scratch, dict *huff0Scratch, e huff0Scratch, used bool, lits, old, new []byte) bool {
+	return true
+}
+
+// A Raw_Block of src.
+//
+//lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ (Zstd.Written.top last 0 src.data.size ++ src.data.toList.map (·.toNat))
+func copied(last bool, src, old, new []byte) bool { return true }
+
+// An RLE_Block of n times v.
+//
+//lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ (Zstd.Written.top last 1 n.toNat ++ [v.toNat])
+func repeated(last bool, v byte, n uint32, old, new []byte) bool { return true }
 
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 

@@ -10,6 +10,7 @@ import (
 
 type blockEnc struct {
 	highRatio, ultra bool
+	last             bool
 	dictMargin       int
 	seqMargin        uint32 // dictMargin in bits for this block, if its tables are the dictionary's.
 }
