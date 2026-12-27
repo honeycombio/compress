@@ -93,9 +93,9 @@ class Package:
 # or is a function that a cut leaves out.
 # A change of it stops here, so that somebody reads it: see "What is trusted" in README.md. The numbers are hashes of the file's //go:build line and the code without its doc comment.
 TRUSTED={
- 'zstd/blockenc.go':{'func (b *blockEnc) reset(':'e0f4c19a21a8f480','func (b *blockEnc) initNewEncode(':'91b92a6d9a67e1bb','func (b *blockEnc) pushOffsets(':'3356011dac4178d8','func newBlockSplit(':'54da20e8f109fd84','func (b *blockEnc) estLits(':'aec2578eb2545f19','func (b *blockEnc) estSeqs(':'f4d648ea2e19bd43'},
+ 'zstd/blockenc.go':{'func (b *blockEnc) init(':'60227bdf1c13292d','func (b *blockEnc) reset(':'e0f4c19a21a8f480','func (b *blockEnc) initNewEncode(':'91b92a6d9a67e1bb','func (b *blockEnc) pushOffsets(':'3356011dac4178d8','func newBlockSplit(':'54da20e8f109fd84','func (b *blockEnc) estLits(':'aec2578eb2545f19','func (b *blockEnc) estSeqs(':'f4d648ea2e19bd43'},
  'zstd/encoder.go':{'func (e *Encoder) EncodeAll(':'7868af0a63535ce9'},
- 'zstd/encoder_options.go':{'func (o encoderOptions) encoder(':'f252c402f4aeaa75'},
+ 'zstd/encoder_options.go':{'func (o encoderOptions) encoder(':'f252c402f4aeaa75','func (o *encoderOptions) setDefault(':'894b70f45e6d4350','func WithWindowSize(':'5e7998b25facf388','func WithEncoderPadding(':'64f504c93b15e9e7','func WithEncoderLevel(':'8105ee7f11e15a71'},
  'zstd/enc_base.go':{'func (e *fastBase) resetBase(':'f4191be0423bbda0','func (e *fastBase) CRC(':'1301b6d36904fe12','func (e *fastBase) Block(':'e42cb447bbd417f7'},
  'zstd/enc_ultra.go':{'func (e *ultraEncoder) WindowSize(':'3dd7599228593fa5'},
  'zstd/dict.go':{'func (d *dict) ID(':'041e592f76b2ed45'},
@@ -1458,6 +1458,10 @@ FP=Package('encgo','zstd',['encoder.go','enc_base.go','frameenc.go','framedec.go
 if FP.const('frameMagic').split('= ')[-1].strip()!=r'"\x28\xb5\x2f\xfd"': die('zstd: frameMagic is not what the model writes')
 RESETS=[m.group(0) for _,s in FP.all for m in re.finditer(r'^func \(e \*\w+\) Reset\(d \*dict, singleBlock bool\) \{\n(?:.*\n)*?\}\n',s,re.M)]
 if len(RESETS)!=8 or any(len(re.findall(r'^\te\.(?:resetBase|fastEncoder\.Reset)\(d, singleBlock\)$',r,re.M))!=1 for r in RESETS): die("zstd has a new match finder, or one whose Reset does not call resetBase, or fastEncoder's Reset, once. The proofs take resetBase for what each Reset does to the block and its encoders.")
+if [l.strip() for r in RESETS for l in r.split('\n') if re.search(r'\bblk\b',l)]!=['e.blk.dictMargin = 8','e.blk.dictMargin = 16','e.blk.dictMargin = 32']: die('zstd: the Reset of a match finder does something else to the block than to set dictMargin. The proofs take resetBase for what each Reset does to the block and its encoders.')
+OWN_METHODS=[m for f in sorted(os.listdir(os.path.join(ROOT,'zstd'))) if f.endswith('.go') and not f.endswith('_test.go') for m in re.findall(r'^func \(\w+ (\*\w+)\) (WindowSize|CRC|AppendCRC|Block)\(',open(os.path.join(ROOT,'zstd',f)).read(),re.M)]
+if sorted(OWN_METHODS)!=[('*fastBase','AppendCRC'),('*fastBase','Block'),('*fastBase','CRC'),('*fastBase','WindowSize'),('*ultraEncoder','WindowSize')]: die(f'zstd: a match finder has a WindowSize, CRC, AppendCRC or Block of its own, which the proofs do not see: {OWN_METHODS}')
+if not re.search(r'^\tMaxWindowSize = 1 << 29$',open(os.path.join(ROOT,'zstd/framedec.go')).read(),re.M) or not re.search(r'^\tmaxCompressedBlockSize = 128 << 10$',open(os.path.join(ROOT,'zstd/blockdec.go')).read(),re.M): die('zstd: the limits of the window or of a block have changed, which encodeAll needs')
 SEEDS=FP.fn('func (s *seqCoders) seedPrevFromDict(').split('	seed(s.')
 if [x.strip() for x in SEEDS[1:]]!=['llPrev, d.llEnc)','mlPrev, d.mlEnc)','ofPrev, d.ofEnc)\n}'] or 'seedPrevFromDict(d *dict) {\nfunc seed(' not in SEEDS[0]: die('zstd: seedPrevFromDict no longer calls seed for each of its three encoders, and does no more')
 FP.write('file.go','import (\n\t"errors"\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','const (\n'+FP.const('MinWindowSize')+'\n)\n',FP.line('const skippableFrameHeader')+'\n','var errSkip = errors.New("requested skippable frame has a wrong size")\n',FP.decl('type frameHeader struct'),
