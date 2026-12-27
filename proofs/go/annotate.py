@@ -110,7 +110,7 @@ TRUSTED={
  'fse/bytereader.go':{'func (b byteReader) unread(':'826707e66cd8d195'},
  'fse/decompress.go':{'func (s *Scratch) allocDtable(':'9c83e58d74b89f4b'},
  'huff0/huff0.go':{'func (s *Scratch) prepare(':'1682476c735f6b41','func (c cTable) write(':'e2a1588fc840059b','func (c cTable) estTableSize(':'4ac29fa9d76cbeac','func (s *Scratch) minNewSize(':'9062f7ca4976184e','func (s *Scratch) minTableSize(':'bf629fbcebbc94b3','var log2Tab = ':'944fabed29bdc262','func log2Bounds(':'57982700895ee40d'},
- 'huff0/compress.go':{'func (s *Scratch) compress1X(':'bda59e9a2e8a8983'},
+ 'huff0/compress.go':{'func (s *Scratch) compress1X(':'bda59e9a2e8a8983','func EstimateSizes(':'4a27f16705ca8cc7'},
  'internal/le/unsafe_enabled.go':{'func Load32[':'f983e059d082ec75','func Load64[':'351d7993697fec86','func Store64[':'a596f7e007e5f7a6'},
  'internal/le/unsafe_disabled.go':{'func Load32[':'e509ef218815b4c3','func Load64[':'3bc704f2b0b6eb44','func Store64[':'4cf0cb2a7d7fa88a'},
 }

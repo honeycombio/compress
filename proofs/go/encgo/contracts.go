@@ -393,11 +393,14 @@ func parsed(p [3]uint32, org, literals []byte, seqs []seq) bool { return true }
 //lean:def (pk% d).Ready
 func able(d huff0Scratch) bool { return true }
 
-// estLits stands for the estimate of the literals section of a part. It can be any number.
+// estLits stands for the estimate of the literals section of a part. It can be any number, so its body is not used.
+//
+//lean:trusted
 func estLits(lits []byte, raw bool) int { return 0 }
 
-// estSeqs stands for the estimate of the sequences section of a part. It can be any number.
+// estSeqs stands for the estimate of the sequences section of a part. It can be any number, so its body is not used.
 //
+//lean:trusted
 //lean:requires len(seqs) > 0
 func estSeqs(seqs []seq) int { return 0 }
 

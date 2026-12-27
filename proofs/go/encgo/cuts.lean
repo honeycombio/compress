@@ -271,10 +271,6 @@ theorem numbered_three {x y z : seq} {n : Nat} (A : numbered s s1) (z1 : s2.data
   exact ⟨q, numbered_trans A q⟩
 end
 /-! ### The proofs -/
-theorem estLits.correct : estLits.spec := by intro l r; vcgen [estLits]
-theorem estSeqs.correct : estSeqs.spec := by intro l; vcgen [estSeqs]
-go_spec estLits.correct
-go_spec estSeqs.correct
 attribute [local irreducible] located rising
 theorem blockSplit.estPart.correct : blockSplit.estPart.spec := by
   intro sp l s a e raw

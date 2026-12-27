@@ -290,7 +290,7 @@ and adds contracts and loop invariants as comments.
 - That `decompress4X8bit`, which decodes the small blocks of `Decompress4X`, leaves the input and the table of the `Decoder` as they are.
 - That huff0's `estTableSize` and `minNewSize` return, and change nothing but the parts of the `Scratch` that `appendHeader` works in. They estimate sizes, to choose a table. Whatever they
   say, what is proved of the output holds. `annotate.py` has hashes of both and of what they call, and of `cTable.write` and `compress1X`.
-- That zstd's `estLits` and `estSeqs` return, and change nothing but the fields of `blockSplit` that are for estimates. `annotate.py` has hashes of both, of `newBlockSplit` and of `copyFrom`. And that
+- That zstd's `estLits` and `estSeqs` return, and change nothing but the fields of `blockSplit` that are for estimates. `annotate.py` has hashes of both, of huff0's `EstimateSizes`, of `newBlockSplit` and of `copyFrom`. And that
   a `blockSplit` shares no memory with the encoders, the sequences or the output: `annotate.py` stops when a line of `encode` or `splitParts` that names them changes.
 - That a function leaves its input as it was, where that is all a contract says: such a line is always true in Lean. It rests on go2lean, which
   refuses a function that writes to memory with a second name. It can't see the second name where `annotate.py` has put a copy in the place of shared
