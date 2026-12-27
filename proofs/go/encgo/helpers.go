@@ -271,11 +271,6 @@ func closed(b bitWriter, out []byte) bool { return true }
 //lean:def out.data.toList.map (·.toNat) = b.out.data.toList.map (·.toNat) ++ Zstd.Written.bytes b.bitContainer.toNat i.toNat
 func aligning(b bitWriter, out []byte, i uint8) bool { return true }
 
-// eq says that a and b have the same bytes.
-//
-//lean:def a = b
-func eq(a, b []byte) bool { return true }
-
 // flushed says that c is b with n more bits, those of v, and some of the bits that waited written.
 //
 //lean:def ∃ w, (⟨b.bitContainer.toNat, b.nBits.toNat, b.out.data.toList.map (·.toNat)⟩ : Zstd.Written.Bits).Then v.toNat n.toNat w ∧ w = ⟨c.bitContainer.toNat, c.nBits.toNat, c.out.data.toList.map (·.toNat)⟩

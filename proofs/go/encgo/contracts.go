@@ -172,6 +172,11 @@ func otherwise(d, e fseEncoder) bool { return true }
 //lean:def ∀ k : Nat, k < 256 → (e.ct.symbolTT.data[k]!).outBits.toNat = if d.useRLE = true ∧ k = d.rleVal.toNat ∨ d.useRLE = false ∧ k < d.symbolLen.toNat then (if bits.data.size = 0 then k else (bits.data[k]!).toNat) else (d.ct.symbolTT.data[k]!).outBits.toNat
 func extras(d, e fseEncoder, bits []byte) bool { return true }
 
+// eq says that a and b have the same bytes.
+//
+//lean:def a = b
+func eq(a, b []byte) bool { return true }
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.
