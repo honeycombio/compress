@@ -849,10 +849,10 @@ ensures result < 1<<25''',
 'func (s *fseEncoder) maxHeaderSize(':'''requires s != nil && s.symbolLen <= 53 && s.actualTableLog <= 9
 ensures result <= 512 && (!s.preDefined ==> 8 <= result)''',
 'func (b *blockEnc) chooseComp(':'''requires b != nil && cur != nil && prev != nil && preDef != nil && b.seqMargin < 1<<19 && len(hdr) == 0 && 8 <= maxLog && maxLog <= 9
-requires histogram(*cur, nSeq) && topped(*cur) && !cur.reUsed && !cur.preDefined && cur.actualTableLog <= 9 && usable(*prev) && usable(*preDef)
-ensures result3 == nil && result0 != nil && cur != nil && remade(*old(cur), *cur) && cur.actualTableLog <= 9 && result1 <= 3 && equal(*old(prev), *prev) && equal(*old(preDef), *preDef)
+requires histogram(*cur, nSeq) && topped(*cur) && peaked(*cur) && counts(*cur, rle) && !cur.reUsed && !cur.preDefined && cur.actualTableLog <= 9 && usable(*prev) && usable(*preDef)
+ensures result3 == nil && result0 != nil && cur != nil && remade(*old(cur), *cur) && cur.actualTableLog <= 9 && result1 <= 3 && equal(*old(prev), *prev) && equal(*old(preDef), *preDef) && b != nil && b.highRatio == old(b).highRatio && b.seqMargin == old(b).seqMargin
 ensures result1 == compModePredefined ==> equal(*result0, *preDef) && knows(*preDef, *cur)
-ensures result1 == compModeRLE ==> equal(*result0, *cur) && single(*cur, rle) && cur.maxCount == nSeq
+ensures result1 == compModeRLE ==> equal(*result0, *cur) && single(*cur, rle) && only(*cur, rle) && cur.maxCount == nSeq
 ensures result1 == compModeFSE ==> equal(*result0, *cur) && !cur.useRLE && cur.maxCount != nSeq && 5 <= cur.actualTableLog && cur.actualTableLog <= maxLog && shared(*cur) && sized(*cur) && encodes(*cur)
 ensures result1 == compModeRepeat ==> equal(*result0, *prev) && knows(*prev, *cur)''',
 }

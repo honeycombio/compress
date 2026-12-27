@@ -98,6 +98,21 @@ func usable(d fseEncoder) bool { return true }
 //lean:def d.count.data[d.symbolLen.toNat - 1]! ≠ 0
 func topped(d fseEncoder) bool { return true }
 
+// peaked says that maxCount is the count of a code.
+//
+//lean:def 0 ≤ d.maxCount.toInt ∧ ∃ k : Nat, k < d.symbolLen.toNat ∧ (d.count.data[k]!).toNat = d.maxCount.toInt.toNat
+func peaked(d fseEncoder) bool { return true }
+
+// counts says that val is a code of the block.
+//
+//lean:def val.toNat < d.symbolLen.toNat ∧ d.count.data[val.toNat]! ≠ 0
+func counts(d fseEncoder, val byte) bool { return true }
+
+// only says that val is the only one.
+//
+//lean:def counts d val ∧ ∀ k : Nat, k < d.symbolLen.toNat → d.count.data[k]! ≠ 0 → k = val.toNat
+func only(d fseEncoder, val byte) bool { return true }
+
 // single says that d is the table for a block with the one code val: it has one state, and needs no bits.
 //
 //lean:def d.useRLE = true ∧ d.rleVal = val ∧ d.actualTableLog = 0 ∧ d.ct.stateTable.data.size = 1 ∧ d.ct.symbolTT.data.size = 256 ∧ (d.ct.symbolTT.data[val.toNat]!).deltaNbBits = 0 ∧ (d.ct.symbolTT.data[val.toNat]!).deltaFindState = 0

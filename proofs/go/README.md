@@ -103,11 +103,11 @@ code, or nothing if the decoder has the table. For a description, the last proba
 `share.lean` and `count.lean` prove this. How well the probabilities fit the counts is not claimed: this only changes how
 short the output is.
 
-**Choosing a table for a block.** `chooseComp` gets the same counts, the encoder `prev` of the block before and the
+**Choosing a table for a block.** `chooseComp` gets the same counts, with the largest of them and a code `rle` of the block, the encoder `prev` of the block before and the
 predefined one, which it leaves as they are. It returns no error, and one of these:
 
 - the predefined table or the previous one, only if it has each code that comes
-- the table for a block with one code, only if the block has just one
+- the table for a block with one code, only if `rle` is the only one of the block
 - a new table, as `normalizeCountMax` makes it, with a table log from 5 to the limit
 
 `approxSize` returns 2^32 - 1 for a table that lacks a code. The proof shows that every other estimate stays below that, also where Go's
@@ -232,6 +232,8 @@ and adds contracts and loop invariants as comments.
 - That `cTable`, `prevTable` and `oldTable` share no memory with each other. `compress` can go back to `prevTable` after `buildCTableLog` has written `cTable`. In the model they are copies, so
   the proof does not see it. The code only swaps the three. `annotate.py` stops when a line of `Compress1X`, `Compress4X`, `compress`, `compressReused`, `RestorePrevTable` or `TransferCTable` that
   uses the `Scratch` changes, and when the code of any other function gives one table a second name.
+- That the three encoders that zstd's `chooseComp` gets share no memory: neither the encoders nor the slices in their `ct`. It makes its new table in the memory of `cur`, and can return `prev` or the
+  predefined one after that. In the model each has its own, so the proof does not see it. zstd copies a table from one encoder to another, and never the slices.
 - That the input of `compress1xDo` and `compress4X` shares no memory with the output or the room behind it, and that `cTable` has room for 256. A caller that
   compresses a part of the `Scratch`'s last output again breaks the first, and gets wrong data.
 
@@ -378,7 +380,7 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
 - That the tables of a block have each code that it uses: that `genCodes` counts them right, and that `encodeBlock`
-  gives `chooseComp` what it needs: counts of which the last is not 0, three encoders that are not the same one, and a `seqMargin` below 2^19. That `setBits` adds the right number of extra bits to its tables, that `cState.init`
+  gives `chooseComp` what it needs: the counts of the block with the largest of them, the code of one of its sequences for `rle`, three encoders that share no memory, and a `seqMargin` below 2^19. That `setBits` adds the right number of extra bits to its tables, that `cState.init`
   finds a first state in them, and the rest of `encode`.
 - The headers of blocks and frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
@@ -394,7 +396,7 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, seven in `chooseComp` and what it calls, five in the predefined tables and those of one symbol, ten in
+loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
 It also plants thirty-nine in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see

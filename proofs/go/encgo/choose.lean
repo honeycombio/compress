@@ -91,6 +91,24 @@ theorem knows_of (h : covers d x) (t : tells e.count e.symbolLen x) (c : f.count
   refine ⟨h1, by rw [l, ← t1]; exact h2, fun k hk g => h3 k (by rw [t1, ← l]; exact hk) ?_⟩
   rw [t2 k (by rw [t1, ← l]; exact hk), ← c]; exact g
 
+/-! ### A block with one code -/
+theorem upto_two {f : Nat → Nat} {n i j : Nat} (hi : i < n) (hj : j < n) (h : i ≠ j) : f i + f j ≤ upto f n := by
+  have a := upto_update (f := f) (g := fun k => if k = i then 0 else f k) hi fun k hk => (ite_eq_right hk).symm
+  have b := upto_single (f := fun k => if k = i then 0 else f k) hj
+  rw [ite_eq_left rfl] at a; rw [ite_eq_right (Ne.symm h)] at b; omega
+/-- If the largest count is that of all sequences, the code that is there is the only one. -/
+theorem only_of {v : UInt8} (h : histogram d d.maxCount) (p : peaked d) (c : counts d v) (r : remade d e) : only e v := by
+  have ec : e.count = d.count := (have c := congrArg fseEncoder.count r.1; c)
+  have el : e.symbolLen = d.symbolLen := (have c := congrArg fseEncoder.symbolLen r.1; c)
+  obtain ⟨-, -, -, -, -, -, s⟩ := h
+  obtain ⟨-, i, hi, p⟩ := p
+  have z {j : Nat} (hj : j < d.symbolLen.toNat) (q : d.count.data[j]! ≠ 0) : j = i := Classical.byContradiction fun g => by
+    have := upto_two (f := ct d.count) hi hj (Ne.symm g)
+    have : (d.count.data[j]!).toNat ≠ 0 := fun t => q (UInt32.toNat_inj.1 t)
+    dsimp only [ct] at *; omega
+  unfold only counts; rw [ec, el]
+  exact ⟨c, fun k hk q => (z hk q).trans (z c.1 c.2).symm⟩
+
 /-! ### What the conditions need -/
 /-- What `vcgen` says where the two ways to a sum with the table log meet. -/
 theorem Est.join {s : UInt32} (j : (¬ a = 4294967295 ∧ ∃ f : fseEncoder, d = f ∧ s = a + conv f.actualTableLog) ∨ a = 4294967295 ∧ s = a) (h : (a.toNat : Int) = 4294967295 ∨ (a.toNat : Int) < 16777216 ∧ covers d x) : Est s d x := by
@@ -210,6 +228,7 @@ theorem blockEnc.chooseComp.correct : blockEnc.chooseComp.spec := by
       | with_reducible exact knows_new a! a! (UInt32.le_trans a! a!) (size_margin (size_log a!) a!) a! a! a!
       | with_reducible exact remade_new a!
       | with_reducible exact max_new a! a!
+      | with_reducible exact only_of a! a! a! a!
       | with_reducible exact remade_same a!
       | with_reducible exact histogram_of a!
       | with_reducible exact same_count a!
