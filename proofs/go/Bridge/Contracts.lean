@@ -151,7 +151,7 @@ theorem encodeSeqsChunk.contract (h : IsAsm) : spec := by
   obtain ⟨P, w, a, m, m', at_, hold, ran, e⟩ := h seqs last stop out b t1 t2 t3 n1 n2 n3 s1 s2 s3 (Int.ofNat_lt.1 a4) a1 a2 a3 b1 (by have : (out.data.size : Int) = out.size := rfl; omega) (Int.ofNat_lt.1 b3) c1 c2 c3
     p1 (Int.ofNat_le.1 c4) p2 (Int.ofNat_le.1 c5) p3 (Int.ofNat_le.1 c6)
   have h256 : ∀ p, ((tabs seqs t1 t2 t3 n1 n2 n3).tt p).data.size = 256 := fun p => by cases p <;> assumption
-  suffices r : Holds w m' (tabs seqs t1 t2 t3 n1 n2 n3) (slice m' w.out out.data.size out.size_lt) ∧ 0 ≤ (waits w m').pos.toInt ∧ wroteP (tabs seqs t1 t2 t3 n1 n2 n3) stop last (three s1 s2 s3) out b (states w m') (slice m' w.out out.data.size out.size_lt) (waits w m') from
+  suffices r : Holds w m' (tabs seqs t1 t2 t3 n1 n2 n3) (slice m' w.out out.data.size out.size_lt) ∧ 0 ≤ (waiting w m').pos.toInt ∧ wroteP (tabs seqs t1 t2 t3 n1 n2 n3) stop last (three s1 s2 s3) out b (states w m') (slice m' w.out out.data.size out.size_lt) (waiting w m') from
     ⟨_, e r.1, ⟨congrArg Int.ofNat slice_size, r.2.1⟩, r.2.2⟩
   cases ran with
   | amd64 bmi2 rd wr sp n => exact (n _ (encode_amd64 bmi2 at_ hold a1 a2 a3 b1 b2 (Int.ofNat_le.1 b4) b5 h256 f rd wr sp)).1

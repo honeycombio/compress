@@ -57,7 +57,7 @@ go_spec encodeStream.correct
 go_spec blockEnc.encodeLits.correct
 go_spec blockEnc.encodeRawTo.correct
 go_spec blockEnc.encodeRLE.correct
-attribute [local irreducible] small allCoded named blank good standing previous standard suits fronted said extended equal swapped huffReady huffEqual littered undone alone copied repeated blocked made numbered lastSet typeSet sizeSet behind encgo.eq restored logs able
+attribute [local irreducible] small allCoded named blank good standing previous standard suits fronted said extended equal swapped huffReady huffEqual littered undone alone copied repeated blocked made numbered lastSet typeSet sizeSet behind encgo.eq restored logs able waits
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4000 in
 set_option maxErrors 100000 in
@@ -108,7 +108,7 @@ theorem blockEnc.encodeBlock.correct : blockEnc.encodeBlock.spec := by
       | with_reducible assumption
       | exact rfl
       | omega
-      | with_reducible first | exact equal_rfl | exact eq_rfl | exact huffEqual_rfl | exact numbered_rfl | exact numbered_of a! | exact previous_standing a! | exact suits_equal a! a! | exact able_ready a!
+      | with_reducible first | exact equal_rfl | exact eq_rfl | exact waits_nil | exact waits_used | exact huffEqual_rfl | exact numbered_rfl | exact numbered_of a! | exact previous_standing a! | exact suits_equal a! a! | exact able_ready a!
       | with_reducible exact (a! : _ → huffReady _) a!
       | exact blocked_none a! (no_seqs a!) a!
       | exact blocked_bytes a!

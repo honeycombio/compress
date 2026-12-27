@@ -1013,10 +1013,11 @@ ensures b != nil && litEnc != nil && *b == *old(b) && alike(*old(litEnc), *litEn
 'func (b *blockEnc) minHuffLits(':"""requires b != nil
 ensures b != nil && *b == *old(b) && 6 <= result && result <= 17""",
 'func (b *blockEnc) encodeLits(':"""requires b != nil && 0 <= b.dictMargin && b.dictMargin < 1<<16 && len(output) < 1<<36 && len(lits) <= 1<<17
-requires litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffReady(*dictLitEnc))
+requires litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffReady(*dictLitEnc)) && waits(*litEnc, dictLitEnc, false)
 ensures failed == nil && b != nil && *b == *old(b) && len(result) <= len(old(output))+len(lits)+3
 ensures litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffEqual(*old(dictLitEnc), *dictLitEnc)) && eq(old(lits), lits)
-ensures alone(b.last, *old(litEnc), old(dictLitEnc), *litEnc, used, old(lits), old(output), result)""",
+ensures alone(b.last, *old(litEnc), old(dictLitEnc), *litEnc, used, old(lits), old(output), result)
+ensures waits(*litEnc, old(dictLitEnc), used)""",
 'func (b *blockEnc) encodeRawTo(':"""requires b != nil && len(dst) < 1<<36 && len(src) < 1<<21
 ensures b != nil && *b == *old(b) && eq(old(src), src) && copied(b.last, old(src), old(dst), result)""",
 'func (b *blockEnc) encodeRLE(':"""requires b != nil && len(output) < 1<<36 && length < 1<<21
@@ -1132,10 +1133,10 @@ ALL9=lambda f: ', '.join(f.replace('$',p) for p in PARTS)
 E.write('block.go','import "slices"\n','const '+E.const('zstdMinMatch').strip()+'\n','// compareSwap is the function that setPrev calls for each of the three parts.\n//\n'+lean("""requires current != nil && prev != nil && mode <= 3
 ensures current != nil && prev != nil && swapped(mode, *old(current), *old(prev), *current, *prev)""")+E.piece('	compareSwap := func(','	compareSwap(ll,'),
 '// encodeBlock encodes the block as one block.\n//\n'+lean('requires b != nil && 0 <= b.dictMargin && b.dictMargin < 1<<16 && len(output) < 1<<35 && len(org) <= 1<<17 && size == len(org) && made(org, literals, sequences)\n'
-+'requires litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffReady(*dictLitEnc))\n'
++'requires litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffReady(*dictLitEnc)) && waits(*litEnc, dictLitEnc, false)\n'
 +part('requires $Cur != nil && $Prev != nil && $Std != nil && blank(*$Cur) && previous(@, *$Prev) && standard(@, *$Std)')
 +'\nensures failed == nil && b != nil && b.highRatio == old(b).highRatio && b.ultra == old(b).ultra && b.last == old(b).last && b.dictMargin == old(b).dictMargin && len(result) <= len(old(output))+len(org)+3\n'
-+'ensures litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffEqual(*old(dictLitEnc), *dictLitEnc)) && eq(old(org), org) && eq(old(literals), literals) && numbered(old(sequences), sequences)\n'
++'ensures litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffEqual(*old(dictLitEnc), *dictLitEnc)) && eq(old(org), org) && eq(old(literals), literals) && numbered(old(sequences), sequences) && waits(*litEnc, old(dictLitEnc), used)\n'
 +part('ensures $Cur != nil && $Prev != nil && $Std != nil && blank(*$Cur) && previous(@, *$Prev) && equal(*old($Std), *$Std)')
 +f'\nensures blocked(b.last, *old(litEnc), old(dictLitEnc), *litEnc, used, popped, {ALL9("*old($Prev)")}, {ALL9("*$Prev")}, org, literals, old(sequences), old(output), result)')
 +E.piece('func (b *blockEnc) encodeBlock(',LITS[0])+f"""	result, huffSection, newTable, err := b.encodeLiterals(result, literals, raw, litEnc, dictLitEnc)

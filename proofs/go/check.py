@@ -274,6 +274,7 @@ MISTAKES={
  'the literals section wipes what is written before it':('encgo/lits.go','	result = slices.Clone(output)\n','	clear(output)\n	result = slices.Clone(output)\n','encgo.lits',r'^littered '),
  'compressed literals can be longer than raw ones':('encgo/lits.go','len(out)+5 > len(literals)','len(out) > len(literals)','encgo.lits',r'.'),
  'zstd takes literals for all the same when huff0 says that they do not get shorter':('encgo/helpers.go','err == huff0ErrIncompressible ==> hard(true,','err == huff0ErrIncompressible ==> uniform(true,','encgo.huff0',r'.'),
+ 'encodeLits says that the next block can use its own table while that of the dictionary waits':('encgo/blocks.go','\tif tiny || raw {\n\t\tbh.setType(blockTypeRaw)\n','\tif tiny || raw {\n\t\tlitEnc.Reuse = huff0ReusePolicyAllow\n\t\tbh.setType(blockTypeRaw)\n','encgo.blocks',r'^waits '),
  'a block of literals leaves out the number of sequences':('encgo/blocks.go','	result = append(result, 0)\n','','encgo.blocks',r'^alone '),
  'a block of literals says that it is one byte shorter':('encgo/blocks.go','uint32(len(out) + lh.size() + 1)','uint32(len(out) + lh.size())','encgo.blocks',r'^alone '),
  'encodeLits does not say that a block has used the table of the dictionary':('encgo/blocks.go','		used = true\n','','encgo.blocks',r'^alone '),

@@ -120,8 +120,8 @@ theorem seqs_eq {cap : Nat} (e : At v P m w g stop last cap b s) (h : Holds w m 
 /-- What a function leaves in memory is what the contract says. -/
 theorem wrote_of (e : At v P m w g stop last out.data.size b s) (h : Holds w m g out) (h1 : -1 ≤ stop.toInt) (h2 : last.toInt < g.seqs.data.size)
     (h256 : ∀ p, (g.tt p).data.size = 256) (f : fitsP g stop last s) (r : Enc.Post (given w g stop last out.data.size b) v P m m') :
-    Holds w m' g (slice m' w.out out.data.size out.size_lt) ∧ 0 ≤ (waits w m').pos.toInt ∧
-      wroteP g stop last s out b (states w m') (slice m' w.out out.data.size out.size_lt) (waits w m') := by
+    Holds w m' g (slice m' w.out out.data.size out.size_lt) ∧ 0 ≤ (waiting w m').pos.toInt ∧
+      wroteP g stop last s out b (states w m') (slice m' w.out out.data.size out.size_lt) (waiting w m') := by
   obtain ⟨k, n, r⟩ := r
   have E := seqs_eq e h h1 h2 h256 f
   have fit : b.pos.toInt.toNat + k + 8 ≤ out.data.size := r.fits
@@ -161,7 +161,7 @@ theorem wrote_of (e : At v P m w g stop last out.data.size b s) (h : Holds w m g
   let out' : Slice UInt8 := slice m' w.out out.data.size out.size_lt
   have os : out'.data.size = out.data.size := slice_size
   have ob : bn m' w.out out.data.size = nb out' := slice_bn.symm
-  let b' := waits w m'
+  let b' := waiting w m'
   let s' := states w m'
   have us := out.size_lt
   have pp : (m'.readW (w.ctx + 40) 64).toNat = b.pos.toInt.toNat + k := r.outPos
@@ -215,16 +215,16 @@ theorem encode_amd64 (bmi2 : Bool) {v : VG.X86_64.State} (e : At (AMD64.kind bmi
     (h2 : last.toInt < g.seqs.data.size) (h0 : 0 ≤ b.pos.toInt) (room : b.pos.toInt + 12 * (last.toInt - stop.toInt) + 16 ≤ out.data.size) (hb : b.nb.toNat ≤ 37) (hf : few b)
     (h256 : ∀ p, (g.tt p).data.size = 256) (f : fitsP g stop last s)
     (rd : v.rd = (given w g stop last out.data.size b).rd P) (wr : v.wr = (given w g stop last out.data.size b).wr (AMD64.kind bmi2) P) (sp : (v.gpr .rsp).toNat + 64 = P.toNat) :
-    VRun AMD64.vexec VG.X86_64.eval (AMD64.enc bmi2) (fun u => (Holds w u.mem g (slice u.mem w.out out.data.size out.size_lt) ∧ 0 ≤ (waits w u.mem).pos.toInt ∧
-      wroteP g stop last s out b (states w u.mem) (slice u.mem w.out out.data.size out.size_lt) (waits w u.mem)) ∧ u.gpr .rsp = v.gpr .rsp) (AMD64.enc bmi2 .entry) v :=
+    VRun AMD64.vexec VG.X86_64.eval (AMD64.enc bmi2) (fun u => (Holds w u.mem g (slice u.mem w.out out.data.size out.size_lt) ∧ 0 ≤ (waiting w u.mem).pos.toInt ∧
+      wroteP g stop last s out b (states w u.mem) (slice u.mem w.out out.data.size out.size_lt) (waiting w u.mem)) ∧ u.gpr .rsp = v.gpr .rsp) (AMD64.enc bmi2 .entry) v :=
   (AMD64.encodeSeqs_vg bmi2 (pre_of e h h1 h12 h2 h0 room hb hf h256 f) rd wr sp).mono fun _ r => ⟨wrote_of e h h1 h2 h256 f r.1, r.2⟩
 /-- arm64 -/
 theorem encode_arm64 {v : VG.AArch64.State} (e : At .arm64 P v.mem w g stop last out.data.size b s) (h : Holds w v.mem g out) (h1 : -1 ≤ stop.toInt) (h12 : stop.toInt < last.toInt)
     (h2 : last.toInt < g.seqs.data.size) (h0 : 0 ≤ b.pos.toInt) (room : b.pos.toInt + 12 * (last.toInt - stop.toInt) + 16 ≤ out.data.size) (hb : b.nb.toNat ≤ 37) (hf : few b)
     (h256 : ∀ p, (g.tt p).data.size = 256) (f : fitsP g stop last s)
     (rd : v.rd = (given w g stop last out.data.size b).rd P) (wr : v.wr = (given w g stop last out.data.size b).wr .arm64 P) (sp : v.sp.toNat + 72 = P.toNat) :
-    VRun ARM64.vexec VG.AArch64.eval ARM64.enc (fun u => (Holds w u.mem g (slice u.mem w.out out.data.size out.size_lt) ∧ 0 ≤ (waits w u.mem).pos.toInt ∧
-      wroteP g stop last s out b (states w u.mem) (slice u.mem w.out out.data.size out.size_lt) (waits w u.mem)) ∧ ARM64.Kept v u) (ARM64.enc .entry) v :=
+    VRun ARM64.vexec VG.AArch64.eval ARM64.enc (fun u => (Holds w u.mem g (slice u.mem w.out out.data.size out.size_lt) ∧ 0 ≤ (waiting w u.mem).pos.toInt ∧
+      wroteP g stop last s out b (states w u.mem) (slice u.mem w.out out.data.size out.size_lt) (waiting w u.mem)) ∧ ARM64.Kept v u) (ARM64.enc .entry) v :=
   (ARM64.encodeSeqs_vg (pre_of e h h1 h12 h2 h0 room hb hf h256 f) rd wr sp).mono fun _ r => ⟨wrote_of e h h1 h2 h256 f r.1, r.2⟩
 end encgo
 

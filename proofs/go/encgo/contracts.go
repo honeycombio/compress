@@ -279,6 +279,11 @@ func copied(last bool, src, old, new []byte) bool { return true }
 //lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ (Zstd.Written.top last 1 n.toNat ++ [v.toNat])
 func repeated(last bool, v byte, n uint32, old, new []byte) bool { return true }
 
+// waits says that huff0 can't use a table of its own in d while that of the dictionary waits: dict is there, and no block has used it.
+//
+//lean:def (pk% d).held.Waits (if used then none else dict.map fun s => (pk% s).held)
+func waits(d huff0Scratch, dict *huff0Scratch, used bool) bool { return true }
+
 // The next words are for encodeBlock.
 
 // made says that the sequences and the literals make org for some decoder, and that no offset is too large for a code.

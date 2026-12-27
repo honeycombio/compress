@@ -42,7 +42,7 @@ structure At (v : Huff.V) (P : Addr) (m : Mem) (w : Where) (g : Given) (stop las
   whole : w.seqs.toNat + 16 * g.seqs.data.size < 2 ^ 48 ∧ ∀ r ∈ (given w g stop last cap b).wr v P, r.Disjoint ⟨w.seqs, 16 * g.seqs.data.size⟩
 
 /-- The bits that wait and the states that are in memory. -/
-def waits (w : Where) (m : Mem) : bitState := { c := ⟨m.readW (w.ctx + 48) 64⟩, nb := ⟨m.readW (w.ctx + 56) 64⟩, pos := int m (w.ctx + 40) }
+def waiting (w : Where) (m : Mem) : bitState := { c := ⟨m.readW (w.ctx + 48) 64⟩, nb := ⟨m.readW (w.ctx + 56) 64⟩, pos := int m (w.ctx + 40) }
 def states (w : Where) (m : Mem) (p : Part) : UInt16 := ⟨m.readW (w.ctx + BitVec.ofNat 64 (112 + 2 * p.n)) 16⟩
 /-- The arguments of `encodeSeqsChunk` that it only reads. -/
 abbrev tabs (seqs : Slice seq) (t1 t2 t3 : Slice symbolTransform) (n1 n2 n3 : Slice UInt16) : Given := ⟨seqs, fun | .off => t1 | .ml => t2 | .ll => t3, fun | .off => n1 | .ml => n2 | .ll => n3⟩

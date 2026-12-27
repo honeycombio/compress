@@ -113,7 +113,7 @@ proves these from what `packgo` proves. No assembly is involved.
 
 **Blocks without sequences.** `encodeLits` writes a whole block of literals alone. It gets the same as `encodeLiterals`, returns no error, and adds at most 3 bytes more than there are literals.
 What it adds is a block of RFC 8878, 3.1.1.2, for each decoder that has the table that the encoder could use again: raw, one byte for all, or compressed, with no sequences. After it, the decoder
-again has the table that the encoder could use again. If the block doesn't use the table of the dictionary, the next one still can. `encodeRawTo` adds a raw block, and `encodeRLE` one for a byte
+again has the table that the encoder could use again. If the block doesn't use the table of the dictionary, the next one still can, and until then the encoder has none of its own. `encodeRawTo` adds a raw block, and `encodeRLE` one for a byte
 that is repeated, both for less than 2^21 bytes. `TCB/Block.lean` says this, and `encgo/blocks.lean` proves it.
 
 **A whole block.** `encodeBlock` gets a block of at most 2^17 bytes, the literals and sequences that make these bytes, an output below 2^35 bytes, the `Scratch`es as `encodeLiterals` does,
@@ -504,7 +504,7 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encodeBlock`, six in the bitstream around it, eight in the literals section, seven in blocks without sequences, eight in the rest of `encodeBlock` and `setPrev`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
+loop of `encodeBlock`, six in the bitstream around it, eight in the literals section, eight in blocks without sequences, eight in the rest of `encodeBlock` and `setPrev`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
 It also plants forty-seven in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see

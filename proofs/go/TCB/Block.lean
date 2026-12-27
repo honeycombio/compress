@@ -24,6 +24,9 @@ def Within (most : Nat) (out : List Nat) (l : List Num) (lits : List Nat) : Prop
 /-- `out` is a block of the literals `lits` alone, for each decoder that agrees with the encoder, and they agree afterwards. The tables for sequences stay. -/
 def Alone (last : Bool) (d : Held) (dict : Option Held) (e : Held) (dict' : Option Held) (out lits : List Nat) : Prop :=
   ∀ h : Keeps, (d.standing dict).Agrees h.tree → ∃ h', Block last h h' out [] lits ∧ h'.tables = h.tables ∧ (e.standing dict').Agrees h'.tree
+/-- While the table of a dictionary waits for the first block that uses it, the encoder can't ask for one of its own. zstd forgets the table of the dictionary behind each block, and `Alone` says nothing of
+the encoder's own table until then. -/
+def Held.Waits (d : Held) (dict : Option Held) : Prop := dict ≠ none → d.reuse = .none
 /-- What the encoder takes a decoder to have: the Huffman table, and the table of each part, or `none` if it says nothing of it. -/
 structure Thinks where
   lit : Held

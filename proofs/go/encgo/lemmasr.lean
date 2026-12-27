@@ -138,6 +138,8 @@ abbrev kpo3 (l f m : fseEncoder) : Zstd.Seq.Part → Option Kept | .ll => kpo l 
 /-- `blocked`, with the names from here. -/
 theorem blocked_of {popped : Bool} {blk : List Nat} (h : nb res = nb o ++ blk) (g : Encoded b ⟨hd s, dt d, kpo3 lp fp mp⟩ ⟨hd e, if used then none else dt d, kpo3 lp' fp' mp'⟩ popped blk (nums sq) (nb lits) (nb org)) :
     blocked b s d e used popped lp fp mp lp' fp' mp' org lits sq o res := ⟨blk, h, g⟩
+theorem waits_nil {b : Bool} : waits e none b := by unfold waits; cases b <;> exact fun n => absurd rfl n
+theorem waits_used : waits e d d.isSome := by unfold waits; cases d <;> exact fun n => absurd rfl n
 theorem gone_dict : (if d.isSome then none else dt d) = none := by cases d <;> rfl
 /-- No sequences. -/
 theorem blocked_none (M : made org lits sq) (z : sq.data.size = 0) (A : alone b s d e used lits o res) : blocked b s d e used false lp fp mp lp fp mp org lits sq o res := by

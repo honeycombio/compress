@@ -148,6 +148,12 @@ theorem tiny_block (a : alike s e) (z : (l.data.size : Int) ≤ 131072) (c : cop
   refine ⟨⟨_, c, ?_⟩, by omega⟩
   rw [q]
   exact alone_wait (congrArg (fun x : Pk => x.held.standing (t.map fun s => (pk% s).held)) a) (by rw [← q]; omega)
+/-- It still waits, or it is used. -/
+theorem waits_tiny (a : alike s e) (w : waits s t false) : waits e t false := by
+  have a : (pk% e) = (pk% s) := a
+  unfold waits; rw [a]; exact w
+theorem waits_took (g : Took s t xs used) : waits e t used := by
+  unfold waits; rw [g.t]; exact fun n => absurd rfl n
 theorem raw_alone (g : Took s t xs used) (e : Ended k (xs.getD default) l fresh xs2 err out again single) (z : (l.data.size : Int) ≤ 131072) (i : Err.isSentinel err INC = true) (c : copied b l o res) :
     alone b s t (xs2.getD default) used l o res ∧ (res.data.size : Int) ≤ o.data.size + l.data.size + 3 := by
   obtain ⟨w, rfl, -, st⟩ := g.s
@@ -313,6 +319,8 @@ theorem blockEnc.encodeLits.correct : blockEnc.encodeLits.spec := by
       | exact short_of e5.2.1 e5.2.2
       | exact m6.1
       | exact (tiny_block a! a! a!).1
+      | exact waits_tiny a! a!
+      | exact waits_took g
       | exact m8.1
       | exact m8.2
       | (simp only [Int64.le_iff_toInt_le, len_int] at *; have : Int64.toInt 1024 = 1024 := rfl; omega)

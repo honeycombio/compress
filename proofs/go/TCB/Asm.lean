@@ -122,5 +122,5 @@ def encodeSeqsChunk.IsAsm : Prop := ∀ seqs last stop out b t1 t2 t3 n1 n2 n3 s
     Ran AMD64.enc ARM64.enc .entry (64, 72) ((given w (tabs seqs t1 t2 t3 n1 n2 n3) stop last out.data.size b).rd P)
       (fun a => (given w (tabs seqs t1 t2 t3 n1 n2 n3) stop last out.data.size b).wr a P) P a m m' ∧
     (Holds w m' (tabs seqs t1 t2 t3 n1 n2 n3) (slice m' w.out out.data.size out.size_lt) → encodeSeqsChunk seqs last stop out b t1 t2 t3 n1 n2 n3 s1 s2 s3 =
-      .ok (waits w m', states w m' .off, states w m' .ml, states w m' .ll, slice m' w.out out.data.size out.size_lt))
+      .ok (waiting w m', states w m' .off, states w m' .ml, states w m' .ll, slice m' w.out out.data.size out.size_lt))
 end encgo
