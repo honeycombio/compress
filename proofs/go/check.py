@@ -257,6 +257,7 @@ MISTAKES={
  'the states for offsets begin at the code of a match length':('encgo/stream.go','of.init(&ofEnc.ct, ofB)','of.init(&ofEnc.ct, mlB)','encgo.stream',r'^lands '),
  'the last offset of a block has no room in the bit writer':('encgo/stream.go','	wr.addBits32NC(s.matchLen, mlB.outBits)\n	wr.flush32()\n','	wr.addBits32NC(s.matchLen, mlB.outBits)\n','encgo.stream',r'nBits'),
  'offsets get the extra bits of match lengths':('encgo/stream.go','ofEnc.setBits(nil)','ofEnc.setBits(slices.Clone(mlBitsTable[:]))','encgo.stream',r'^extended 1 '),
+ 'encodeStream wipes what is written before it begins':('encgo/stream.go','	wr := new(bitWriter)\n','	clear(output)\n	wr := new(bitWriter)\n','encgo.stream',r'^said '),
  'the last sequence of a block is written twice':('encgo/stream.go','	seq--\n','','encgo.stream',r'^\(sq\.len - 1\)\.toInt = '),
  'appendHeader counts a weight that no table has':('fencgo/header.go','		s.fse.SetHistogram(hist)\n','		hist[31] = 1\n		huffMax = 31\n		s.fse.SetHistogram(hist)\n','fencgo.header',r'^gathered '),
  'appendHeader writes to the bytes that it got':('fencgo/header.go','	op := slices.Clone(dst)\n','	if len(dst) > 0 {\n		dst[0] = 0\n	}\n	op := slices.Clone(dst)\n','fencgo.header',r'.'),

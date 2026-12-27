@@ -997,7 +997,7 @@ E.write('stream.go','import "slices"\n','const (\n'+'\n'.join(map(E.const,('maxL
 '''+lean(f'''requires 1 <= len(sequences) && len(sequences) <= 65535 && named(sequences) && len(output) < 1<<38
 requires llEnc != nil && ofEnc != nil && mlEnc != nil && suits(0, *llEnc, sequences) && suits(1, *ofEnc, sequences) && suits(2, *mlEnc, sequences)
 ensures llEnc != nil && ofEnc != nil && mlEnc != nil && {KEPT}
-ensures said(output, result, sequences, *old(llEnc), *old(ofEnc), *old(mlEnc))''')+
+ensures said(old(output), result, old(sequences), *old(llEnc), *old(ofEnc), *old(mlEnc))''')+
 '''func encodeStream(output []byte, sequences []seq, llEnc, ofEnc, mlEnc *fseEncoder) []byte {
 '''+E.piece('	wr := &b.wr','	for seq >= 0 {\n		n := (len(buf)')+f'''	buf, w, ofState, mlState, llState = encodeSeqs(sequences, seq, buf, w, {TA}, ofState, mlState, llState)
 '''+E.piece('	wr.bitContainer, wr.nBits, wr.out =','\n	// Literals only would code')+'}\n')

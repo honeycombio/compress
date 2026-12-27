@@ -424,8 +424,8 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
 - That the tables of a block have each code that it uses: that `encodeBlock` and `BuildDict` give `genCodes`, and `encodeBlock` and `estSeqs` give `chooseComp`,
-  what they need: numbers that have a code, the counts of the block with the largest of them, the code of one of its sequences for `rle`, encoders that share no memory, and a `seqMargin` below 2^19. That `setBits` gets the right
-  list for the predefined tables, that `encodeStream` gets the tables that `chooseComp` has chosen, and the rest of `encode` and `encodeBlock`.
+  what they need: numbers that have a code, the counts of the block with the largest of them, the code of one of its sequences for `rle`, encoders that share no memory, and a `seqMargin` below 2^19. That the predefined tables and those of a
+  dictionary have the right extra bits, which `initPredefined` and `newDictSeqEncoder` give them, that `encodeStream` gets the tables that `chooseComp` has chosen, and the rest of `encode` and `encodeBlock`.
 - The headers of frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
   and what they use from `enc_base.go` and `matchlen.go`. They describe a block as literals and copies of earlier bytes.

@@ -30,7 +30,7 @@ var mlBitsTable = [maxMLCode + 1]byte{
 //lean:requires 1 <= len(sequences) && len(sequences) <= 65535 && named(sequences) && len(output) < 1<<38
 //lean:requires llEnc != nil && ofEnc != nil && mlEnc != nil && suits(0, *llEnc, sequences) && suits(1, *ofEnc, sequences) && suits(2, *mlEnc, sequences)
 //lean:ensures llEnc != nil && ofEnc != nil && mlEnc != nil && extended(0, *old(llEnc), *llEnc) && extended(1, *old(ofEnc), *ofEnc) && extended(2, *old(mlEnc), *mlEnc)
-//lean:ensures said(output, result, sequences, *old(llEnc), *old(ofEnc), *old(mlEnc))
+//lean:ensures said(old(output), result, old(sequences), *old(llEnc), *old(ofEnc), *old(mlEnc))
 func encodeStream(output []byte, sequences []seq, llEnc, ofEnc, mlEnc *fseEncoder) []byte {
 	wr := new(bitWriter)
 	wr.reset(output)
