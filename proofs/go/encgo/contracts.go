@@ -81,6 +81,33 @@ func equal(d, e fseEncoder) bool { return true }
 //lean:def if d.useRLE = true then out.data.toList = old.data.toList ++ [d.rleVal] else if d.preDefined = true ∨ d.reUsed = true then out = old else Bridge.Writing.Tabled d.norm d.symbolLen d.actualTableLog old out
 func headed(d fseEncoder, old, out []byte) bool { return true }
 
+// The next words are for chooseComp.
+
+// knows says that the table of d has each code that cur counts.
+//
+//lean:def d.useRLE = false ∧ cur.symbolLen.toNat ≤ d.symbolLen.toNat ∧ ∀ k : Nat, k < cur.symbolLen.toNat → cur.count.data[k]! ≠ 0 → d.norm.data[k]! ≠ 0
+func knows(d, cur fseEncoder) bool { return true }
+
+// usable says that d has room for all entries, or that approxSize refuses it: it has no symbols yet, or it is for blocks with one code.
+//
+//lean:def d.norm.data.size = 256 ∧ (d.useRLE = true ∨ d.symbolLen = 0 ∨ d.ct.symbolTT.data.size = 256)
+func usable(d fseEncoder) bool { return true }
+
+// topped says that the last code is counted.
+//
+//lean:def d.count.data[d.symbolLen.toNat - 1]! ≠ 0
+func topped(d fseEncoder) bool { return true }
+
+// single says that d is the table for a block with the one code val: it has one state, and needs no bits.
+//
+//lean:def d.useRLE = true ∧ d.rleVal = val ∧ d.actualTableLog = 0 ∧ d.ct.stateTable.data.size = 1 ∧ d.ct.symbolTT.data.size = 256 ∧ (d.ct.symbolTT.data[val.toNat]!).deltaNbBits = 0 ∧ (d.ct.symbolTT.data[val.toNat]!).deltaFindState = 0
+func single(d fseEncoder, val byte) bool { return true }
+
+// remade says that d and e have the same fields, but for the probabilities, their log, the tables, zeroBits, useRLE and rleVal.
+//
+//lean:def e = { d with norm := e.norm, actualTableLog := e.actualTableLog, ct := e.ct, zeroBits := e.zeroBits, useRLE := e.useRLE, rleVal := e.rleVal } ∧ e.norm.data.size = 256
+func remade(d, e fseEncoder) bool { return true }
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.

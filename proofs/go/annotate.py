@@ -112,7 +112,8 @@ SHARED={
   'func (s *sequenceDecs) executeSimple(':('out|hist|literals','382b11eb0ae524d6'),
   'func (s *sequenceDecs) decodeSyncSimple(':('br|in|dt|out|hist|dict|literals','fb4d86775cf8d8b8')},
  'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8')},
- 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr\\.out','17f7a7efb562d8e1')},
+ 'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr\\.out','17f7a7efb562d8e1'),
+  'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7')},
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress4X(':('dst|out','f2f5305d2368287e')},
  'huff0/decompress.go':{'func ReadTable(':('huffWeight|hw|w|b|fse','1ce6eaf777bf6f64')},
  'huff0/huff0.go':{'func (c cTable) appendHeader(':('dst|op|hist|huffWeight|b|fse','1d0651c6fad5f00e'),
@@ -233,6 +234,9 @@ ensures len(dst) == len(old(dst)) && each(base, bits, dst)''',
 }
 CONTRACTS|=TCONTRACTS
 Z=Package('zstdgo','zstd',None,CUTS,LOOPS,CONTRACTS)
+# The cuts leave out what only runs if one of these is true.
+for n,v in dict(debug='false',debugEncoder='debug',debugDecoder='debug',debugAsserts='debug || false',debugSequences='false',forcePreDef='false').items():
+    if Z.const(n).split('= ',1)[1]!=v: die(f'zstd has another value for {n}, so Go runs code that the cuts leave out')
 consts=['tablelogAbsoluteMax','maxMemoryUsage','maxTableLog','maxTablesize','minTablelog','maxSymbolValue','debug','debugAsserts','tableLiteralLengths','tableOffsets','tableMatchLengths',
  'maxLiteralLengthSymbol','maxOffsetLengthSymbol','maxMatchLengthSymbol']
 Z.write('fse.go','import (\n\t"errors"\n\t"fmt"\n)\n',Z.line('type tableIndex')+'\n','const (\n'+'\n'.join(map(Z.const,consts))+'\n)\n\nvar '+Z.find(r'^\t(maxTableSymbol = .*)$','maxTableSymbol').group(1)+'\n',
@@ -832,8 +836,39 @@ ensures result == nil && s != nil && normalized(*old(s), *s) && 5 <= s.actualTab
 ensures !s.useRLE ==> shared(*s) && sized(*s) && encodes(*s)''',
 'func (s *fseEncoder) writeCount(':'''requires s != nil && len(dst) < 1<<45 && (!s.useRLE && !s.preDefined && !s.reUsed ==> describable(*s))
 ensures result1 == nil && equal(*old(s), *s) && headed(*s, dst, result0)''',
+'func (s *fseEncoder) setRLE(':'''requires s != nil && s.actualTableLog <= 9 && len(s.norm) == 256
+ensures s != nil && remade(*old(s), *s) && single(*s, val)''',
+'func (s *fseEncoder) bitCost(':'''requires s != nil && len(s.ct.symbolTT) == 256
+ensures true''',
+'func (s *fseEncoder) approxSize(':'''requires s != nil && usable(*s) && 1 <= len(hist) && len(hist) <= 53
+ensures result == math.MaxUint32 || result < 1<<24 && covers(*s, hist)''',
+'func log2Fix8(':'''requires true
+ensures true''',
+'func minNewSize(':'''requires len(hist) <= 53
+ensures result < 1<<25''',
+'func (s *fseEncoder) maxHeaderSize(':'''requires s != nil && s.symbolLen <= 53 && s.actualTableLog <= 9
+ensures result <= 512 && (!s.preDefined ==> 8 <= result)''',
+'func (b *blockEnc) chooseComp(':'''requires b != nil && cur != nil && prev != nil && preDef != nil && b.seqMargin < 1<<19 && len(hdr) == 0 && 8 <= maxLog && maxLog <= 9
+requires histogram(*cur, nSeq) && topped(*cur) && !cur.reUsed && !cur.preDefined && cur.actualTableLog <= 9 && usable(*prev) && usable(*preDef)
+ensures result3 == nil && result0 != nil && cur != nil && remade(*old(cur), *cur) && cur.actualTableLog <= 9 && result1 <= 3 && equal(*old(prev), *prev) && equal(*old(preDef), *preDef)
+ensures result1 == compModePredefined ==> equal(*result0, *preDef) && knows(*preDef, *cur)
+ensures result1 == compModeRLE ==> equal(*result0, *cur) && single(*cur, rle) && cur.maxCount == nSeq
+ensures result1 == compModeFSE ==> equal(*result0, *cur) && !cur.useRLE && cur.maxCount != nSeq && 5 <= cur.actualTableLog && cur.actualTableLog <= maxLog && shared(*cur) && sized(*cur) && encodes(*cur)
+ensures result1 == compModeRepeat ==> equal(*result0, *prev) && knows(*prev, *cur)''',
 }
 COUNTED=['func (s *fseEncoder) '+x+'(' for x in ('optimalTableLog','normalizeCountMax','normalizeCount2','writeCount')]
+CHOSEN=['func (s *fseEncoder) setRLE(','func (s *fseEncoder) bitCost(','func (s *fseEncoder) approxSize(','func log2Fix8(','func minNewSize(','func (s *fseEncoder) maxHeaderSize(','func (b *blockEnc) chooseComp(']
+LEFT='in go2lean, what holds in a loop must also hold where the function returns from it: missing says that it did'
+RAN='what Go never runs is left out'
+for f,x in (('fse_encoder.go',CHOSEN[0]),('fse_encoder.go',CHOSEN[1]),('blockenc.go',CHOSEN[-1])):
+    t=re.search('^'+re.escape(x)+r'(?:.*\n)*?\}$',open(os.path.join(ROOT,'zstd',f)).read(),re.M).group(0)
+    ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts) \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]
+ECUTS+=[(' || forcePreDef','',RAN),('hist := cur.count[:cur.symbolLen]\n','hist := headCount(cur.count, cur.symbolLen)\n',COUNTS),
+('	var cost uint32\n	for i, v := range hist {','	var cost uint32\n	missing := false\n	for i, v := range hist {',LEFT),
+('		if s.norm[i] == 0 {\n			return math.MaxUint32\n','		if s.norm[i] == 0 {\n			missing = true\n			return math.MaxUint32\n',LEFT),
+('	return cost >> kAccuracyLog\n','	if missing {\n		return math.MaxUint32\n	}\n	return cost >> kAccuracyLog\n',LEFT)]
+ELOOPS+=[('	for i, v := range hist {','invariant missing || covers0(*s, hist, i)'),
+('	for i, c := range slices.Backward(hist) {','invariant int(nnz)+int(zeros) <= iterations() && iterations() <= len(hist) && int(hdr) <= 4+64*int(nnz)')]
 E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go'],ECUTS,ELOOPS,ECONTRACTS)
 E.write('encode.go','import "slices"\n',E.find('^const seqMaxBytes = .*$','seqMaxBytes').group(0)+'\n',*(E.decl(f'type {t} struct') for t in ('symbolTransform','seq','bitState')),
 '''// encodeSeqs is the loop of encode that writes the sequences, as a function of its own: its parameters are the variables that encode has there,
@@ -850,8 +885,10 @@ f'''func encodeSeqs(seqs []seq, seq int, wrOut []byte, w bitState, {TT}, ofState
 '''+E.piece('	for seq >= 0 {\n		n := (len(buf)','	wr.bitContainer, wr.nBits, wr.out =')+'''	return buf, w, ofState, mlState, llState
 }
 ''')
-E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED]))
+E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
+E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio bool\n'+E.fields('blockEnc',['seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',
+ E.find(r'^const \(\n\tcompModePredefined seqCompMode(?:.*\n)*?\)$','compModePredefined').group(0)+'\n','const (\n'+E.const('maxEncTableLog')+'\n)\n',*map(E.fn,CHOSEN))
 E.done()
 
 # fse's Decompress, which decodes the weights of a Huffman table for huff0.

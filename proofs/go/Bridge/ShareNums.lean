@@ -541,7 +541,8 @@ elab "z_some" : tactic => do
         if a.isFVar && b.isAppOf ``Option.none then
           liftMetaTactic fun g => do
             let #[n, s] ← g.cases a.fvarId! | throwError "z_some: not an option"
-            n.mvarId.contradiction
+            -- `contradiction` looks at all hypotheses, and gives up at a number such as 2^32 - 1.
+            n.mvarId.withContext do n.mvarId.assign (← mkFalseElim (← n.mvarId.getType) (mkApp (n.subst.get d.fvarId) (← mkEqRefl (n.subst.apply b))))
             return [s.mvarId]
           return true
       return false

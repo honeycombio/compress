@@ -10,7 +10,7 @@ keeps its side. This directory shows that the Go code does, for seven of the cal
 - the loop in zstd's `encode` that writes the sequences of a block
 
 It also shows that the functions that make the tables for these make the right ones: huff0's
-`ReadTable`, with fse's `Decompress` for compressed weights, zstd's `initialize`, `normalizeCountMax`, `buildCTable`, `writeCount`, and the
+`ReadTable`, with fse's `Decompress` for compressed weights, zstd's `initialize`, `chooseComp`, `normalizeCountMax`, `buildCTable`, `writeCount`, and the
 code for the predefined tables and those of one symbol. And it shows that huff0 writes Huffman coded data as
 the format wants it: `buildCTableLog` makes the code, `appendHeader`, with fse's `Compress`, writes its table, and `compress1xDo` and
 `compress4X` write the streams. `Compress1X` and `Compress4X` call these, and choose between a new table and the one that the decoder has.
@@ -102,6 +102,16 @@ probability, no other code has one, they fill a table within the limit, and `bui
 code, or nothing if the decoder has the table. For a description, the last probability must not be 0. `encgo/norm.lean`,
 `share.lean` and `count.lean` prove this. How well the probabilities fit the counts is not claimed: this only changes how
 short the output is.
+
+**Choosing a table for a block.** `chooseComp` gets the same counts, the encoder `prev` of the block before and the
+predefined one, which it leaves as they are. It returns no error, and one of these:
+
+- the predefined table or the previous one, only if it has each code that comes
+- the table for a block with one code, only if the block has just one
+- a new table, as `normalizeCountMax` makes it, with a table log from 5 to the limit
+
+`approxSize` returns 2^32 - 1 for a table that lacks a code. The proof shows that every other estimate stays below that, also where Go's
+sums overflow. Which of the possible tables is the smallest is not claimed. `encgo/pick.lean` and `choose.lean` prove this.
 
 **Making a Huffman code.** huff0's `buildCTableLog` chooses the code from how often each symbol comes. Given 2 to 256 symbols of which the last
 and at least one other are used, counts that add up to at most 2^19 - 2, and a limit of 1 to 11 bits that is enough for that many used symbols:
@@ -333,6 +343,12 @@ In `normalizeCountMax`, `normalizeCount2` and `writeCount`:
 - What only runs with `debugAsserts` is left out, and so are the numbers in the text of an error.
 - `writeCount` writes to a copy of the output that it gets, and `grow` stands for the lines that make room, as in `encode`.
 
+In `chooseComp`, `approxSize`, `bitCost` and `setRLE`:
+
+- `blockEnc` has only the two fields that `chooseComp` reads, and `hist` is a copy of the counts.
+- What only runs with `debugEncoder`, `debugAsserts` or `forcePreDef` is left out.
+- `missing` says that `approxSize` returned from its loop. go2lean wants what holds in the loop to hold there too.
+
 In `buildCTableLog`, `huffSort` and `setMaxHeight`, which are in `treego/`:
 
 - `nodes`, `huffNode` and `huffNode0` are written out as `s.nodes`, which begins at its second element here. The first, which stands behind the index -1, is a variable.
@@ -361,9 +377,9 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That the Go code between these functions passes on what each needs: that `prepareSequences` chooses the
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
-- That the tables of a block have each code that it uses: that `genCodes` counts them right, and that `chooseComp`
-  takes a table that has them all and calls `normalizeCountMax` and `writeCount` with what they need. That `setBits` adds the right number of extra bits to its tables, that `cState.init`
-  finds a first state in them, `setRLE`, and the rest of `encode`.
+- That the tables of a block have each code that it uses: that `genCodes` counts them right, and that `encodeBlock`
+  gives `chooseComp` what it needs: counts of which the last is not 0, three encoders that are not the same one, and a `seqMargin` below 2^19. That `setBits` adds the right number of extra bits to its tables, that `cState.init`
+  finds a first state in them, and the rest of `encode`.
 - The headers of blocks and frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
   and what they use from `enc_base.go` and `matchlen.go`. They describe a block as literals and copies of earlier bytes.
@@ -378,11 +394,11 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, five in the predefined tables and those of one symbol, ten in
+loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, seven in `chooseComp` and what it calls, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants thirty-eight in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-three. The other fifteen write to the input of a decoder, or to huff0's
+It also plants thirty-nine in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-four. The other fifteen write to the input of a decoder, or to huff0's
 histogram through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.

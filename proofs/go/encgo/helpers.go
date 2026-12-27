@@ -175,3 +175,15 @@ func zeros(d fseEncoder, i, j uint16) bool { return true }
 //
 //lean:def Bridge.Writing.Waits i j n
 func owed(i, j uint16, n uint) bool { return true }
+
+// The rest is for chooseComp.
+
+// covers says that d is a table with a probability for each code that hist counts.
+//
+//lean:def d.useRLE = false ∧ hist.data.size ≤ d.symbolLen.toNat ∧ ∀ k : Nat, k < hist.data.size → hist.data[k]! ≠ 0 → d.norm.data[k]! ≠ 0
+func covers(d fseEncoder, hist []uint32) bool { return true }
+
+// covers0 says it of the first n of them.
+//
+//lean:def ∀ k : Nat, k < n.toInt.toNat → hist.data[k]! ≠ 0 → d.norm.data[k]! ≠ 0
+func covers0(d fseEncoder, hist []uint32, n int) bool { return true }
