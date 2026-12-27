@@ -149,6 +149,7 @@ theorem fseDecoder.readAndBuild.of (h : fseDecoder.readNCount.spec) : fseDecoder
   intro s b t ext
   vcgen [fseDecoder.readAndBuild, h]
   all_goals first
+    | (unfold equal; rfl)
     | (simp_all; done)
     | (rename_i _ d _ _ _ _ _ _ _
        first

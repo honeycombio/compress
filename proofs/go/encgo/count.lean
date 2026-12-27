@@ -43,6 +43,7 @@ theorem half_most (h : r < t) (h1 : 1 ≤ r.toInt) (pw : Power t m) : r.toInt < 
 theorem half_less (h : r < t) (h1 : 1 ≤ r.toInt) (pw : Power t m) : (t >>> 1).toInt.toNat < t.toInt.toNat := (pw.half h h1).2.2
 /-- The two bytes of the zeros fit. -/
 theorem zeros_two (w : Waits i j n) (z : Zeros nm len i j) (h3 : ¬ i + 3 ≤ j) (h : At nm len l old i most true false c n out o) (h16 : 16 < n + 2) (T : Table nm len l) : o.toInt.toNat + 2 ≤ out.data.size := last_two h z h3 w h16 T
+theorem equal_rfl : equal d d := rfl
 set_option Elab.async false
 set_option maxErrors 1000
 set_option maxRecDepth 8000 in
@@ -108,6 +109,7 @@ theorem fseEncoder.writeCount.correct : fseEncoder.writeCount.spec := by
       | with_reducible exact Zeros.less_on a! T (by decide) (by decide) a!
       | with_reducible exact headed_code a! a! a!
       | with_reducible exact headed_none a! a!
+      | with_reducible exact equal_rfl
       | (rw [T.head]; have := T.head_le; c_num)
       | c_num
       | (exfalso; c_num)

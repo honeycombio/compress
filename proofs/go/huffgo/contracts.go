@@ -46,6 +46,11 @@ func nothing(d Decoder, src []byte, room int) bool { return true }
 //lean:def a = b
 func eq(a, b []byte) bool { return true }
 
+// equal says that d and e are the same.
+//
+//lean:def d = e
+func equal(d, e Decoder) bool { return true }
+
 // load32 stands for internal/le's Load32, which needs unsafe.
 //
 //lean:trusted

@@ -39,6 +39,7 @@ valid block one always does. Without one, `readNCount` can refuse a table that i
   its stream decodes to. If it returns an error, the four streams decode to nothing of that size.
   This is for a buffer of 800 bytes or more, or a table log above 8. A smaller block goes to
   `decompress4X8bit`, which has no assembly, and nothing is claimed for it.
+- Both leave the table of the `Decoder` as it is, also when they return an error.
 
 `ReadTable` makes such a table, or returns an error: its codes are a prefix code that leaves no bits
 unused, and all entries that begin with the same code are equal, which `Decompress4X` needs. It is the
@@ -95,9 +96,9 @@ extra bits, and a first state that is in the table: `FitsOf` says this.
 
 **Probabilities for a block.** `normalizeCountMax` gets how often each code comes in a block of 1 to 65,535 sequences,
 for at most 53 codes, and a limit of 8 or 9 for the table log. It returns no error. If `maxCount` is the number of sequences,
-it only sets `useRLE`. If not, each code that comes has a probability, no other code has one, they fill a table within
-the limit, and `buildCTable` has made its tables for them. `writeCount` then adds to the output what says which table
-comes, and nothing more: the description of the probabilities as RFC 8878, 4.1.1, has it, one byte for a block with one
+it sets `useRLE`, and nothing is claimed of the probabilities, their log and the tables. If not, each code that comes has a
+probability, no other code has one, they fill a table within the limit, and `buildCTable` has made its tables for them.
+`writeCount` then leaves the encoder as it is, and adds to the output what says which table comes, and nothing more: the description of the probabilities as RFC 8878, 4.1.1, has it, one byte for a block with one
 code, or nothing if the decoder has the table. For a description, the last probability must not be 0. `encgo/norm.lean`,
 `share.lean` and `count.lean` prove this. How well the probabilities fit the counts is not claimed: this only changes how
 short the output is.
@@ -374,9 +375,9 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 ## Mistakes
 
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
-four around the call in `buildDtable`, eight in `Decompress1X` and its bit reader, nine in
+four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, ten in `normalizeCountMax` and `writeCount`, five in the predefined tables and those of one symbol, ten in
+loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
 It also plants thirty-seven in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see

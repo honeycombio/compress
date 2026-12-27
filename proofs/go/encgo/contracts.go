@@ -71,6 +71,11 @@ func shared(d fseEncoder) bool { return true }
 //lean:def Bridge.Writing.Table d.norm d.symbolLen d.actualTableLog
 func describable(d fseEncoder) bool { return true }
 
+// equal says that d and e are the same.
+//
+//lean:def d = e
+func equal(d, e fseEncoder) bool { return true }
+
 // headed says that out is old and what says which table comes, and nothing more: the one code of the block, nothing if the decoder has the table, or the table as RFC 8878, 4.1.1, writes it.
 //
 //lean:def if d.useRLE = true then out.data.toList = old.data.toList ++ [d.rleVal] else if d.preDefined = true ∨ d.reUsed = true then out = old else Bridge.Writing.Tabled d.norm d.symbolLen d.actualTableLog old out

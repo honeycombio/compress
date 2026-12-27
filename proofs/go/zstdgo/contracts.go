@@ -19,6 +19,11 @@ func good(t tableIndex, d fseDecoder) bool { return true }
 //lean:def ext.data.size = 53
 func full(ext symbolExt) bool { return true }
 
+// equal says that d and e are the same.
+//
+//lean:def d = e
+func equal(d, e symbolExt) bool { return true }
+
 // readAndBuild is the end of zstd's readNCount: it reads the description, and builds the table.
 //
 //lean:requires s != nil && len(s.norm) == 256 && len(s.dt) == 512 && ext != nil && full(*ext)
@@ -28,6 +33,7 @@ func full(ext symbolExt) bool { return true }
 //lean:ensures result == nil ==> b != nil && 0 <= b.off && b.off <= len(b.b) && same(old(b).b, b.b)
 //lean:ensures result == nil ==> read(old(b).b, old(b.off), *s, b.off)
 //lean:ensures result != nil ==> refused(t, old(b).b, old(b.off))
+//lean:ensures equal(*old(ext), *ext)
 func (s *fseDecoder) readAndBuild(b *byteReader, t tableIndex, ext *symbolExt) error {
 	if err := s.readNCount(b, t); err != nil {
 		return err

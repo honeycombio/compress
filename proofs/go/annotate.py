@@ -244,7 +244,7 @@ Z.write('tables.go','import (\n\t"fmt"\n\t"math"\n)\n','const (\n'+Z.const('maxO
  made('literalLengthRows','ensures means(0, result)','		tmp := make([]baseOffset, 36)\n','tableLiteralLengths'),made('matchLengthRows','ensures means(2, result)','		tmp = make([]baseOffset, 53)\n','tableMatchLengths'),
  made('offsetRows','ensures means(1, result)','		tmp = make([]baseOffset, maxOffsetBits+1)\n','tableOffsets'),
  lean('requires i <= 2 && means(i, t)\nensures full(result) && rows(i, result)')+'func extRows(i tableIndex, t []baseOffset) symbolExt {\n	var ext symbolExt\n'+Z.piece('			for j, lu := range t {\n','		}\n\n		// Fill predefined')+'	return ext\n}\n',
- lean('requires i <= 2 && ext != nil && full(*ext) && rows(i, *ext)\nensures result1 == nil && result0 != nil && good(i, *result0) && standard(i, *result0)')+'func predefined(i tableIndex, ext *symbolExt) (*fseDecoder, error) {\n	f := new(fseDecoder)\n'+
+ lean('requires i <= 2 && ext != nil && full(*ext) && rows(i, *ext)\nensures result1 == nil && result0 != nil && good(i, *result0) && standard(i, *result0) && equal(*old(ext), *ext)')+'func predefined(i tableIndex, ext *symbolExt) (*fseDecoder, error) {\n	f := new(fseDecoder)\n'+
  Z.piece('			switch tableIndex(i) {\n','			if err := f.buildDtable(')+'	err := f.buildDtable(ext)\n	return f, err\n}\n')
 Z.done()
 
@@ -400,11 +400,11 @@ DEC='func (d *Decoder) Decompress1X('; DEC4='func (d *Decoder) Decompress4X('
 HCONTRACTS[DEC4]='''requires d != nil && valid(*d) && codes(*d) && len(dst) < 1<<45 && len(src) < 1<<45
 ensures result1 == nil && (len(old(dst)) >= fallback8BitSize || d.actualTableLog > 8) ==> len(result0) == len(old(dst)) && decodes4(*d, src, result0)
 ensures result1 != nil && (len(old(dst)) >= fallback8BitSize || d.actualTableLog > 8) ==> nothing4(*d, src, old(dst))
-ensures eq(src, old(src))'''
+ensures eq(src, old(src)) && equal(*old(d), *d)'''
 HCONTRACTS[DEC]='''requires d != nil && valid(*d) && 0 <= room && room < 1<<45 && len(src) < 1<<45
 ensures result1 == nil ==> len(result0) <= room && decodes(*d, src, result0)
 ensures result1 != nil ==> bad(src) || nothing(*d, src, room)
-ensures eq(src, old(src))'''
+ensures eq(src, old(src)) && equal(*old(d), *d)'''
 READ='func ReadTable('
 S1='go2lean has one way to say which struct a result is: ReadTable writes to s, and does not return it too'
 S2='go2lean has no two names for the same memory: after, before and weights give copies of parts of a slice'
@@ -830,7 +830,7 @@ ensures result == nil && s != nil && uncounted(*old(s), *s) && shared(*s)''',
 ensures result == nil && s != nil && normalized(*old(s), *s) && 5 <= s.actualTableLog && s.actualTableLog <= maxLog && s.useRLE == (s.maxCount == length)
 ensures !s.useRLE ==> shared(*s) && sized(*s) && encodes(*s)''',
 'func (s *fseEncoder) writeCount(':'''requires s != nil && len(dst) < 1<<45 && (!s.useRLE && !s.preDefined && !s.reUsed ==> describable(*s))
-ensures result1 == nil && headed(*s, dst, result0)''',
+ensures result1 == nil && equal(*old(s), *s) && headed(*s, dst, result0)''',
 }
 COUNTED=['func (s *fseEncoder) '+x+'(' for x in ('optimalTableLog','normalizeCountMax','normalizeCount2','writeCount')]
 E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go'],ECUTS,ELOOPS,ECONTRACTS)

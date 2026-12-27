@@ -12,6 +12,7 @@ open Zstd.Huff
 abbrev rd (b : bitReaderShifted) : Rd := ⟨b.off.toNat, b.bitsRead.toNat, b.value.toNat⟩
 
 theorem eq_rfl {b : Slice UInt8} : eq b b := rfl
+theorem equal_rfl {d : Decoder} : equal d d := rfl
 /-- `value |= x << ((bitsRead - 8k) & 63)`, with `k` bytes `x` from just below the window. -/
 theorem within_load {b : bitReaderShifted} {k : Nat} {x : UInt64} (h : within b b.«in») (h1 : k ≤ b.off.toNat) (h2 : 8 * k ≤ b.bitsRead.toNat) (h0 : 0 < k) (h5 : k ≤ 8)
     (hx : x.toNat = stream (nb b.«in») / 2 ^ (8 * (b.off.toNat - k)) % 2 ^ (8 * k)) :

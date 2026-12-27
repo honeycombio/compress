@@ -169,10 +169,12 @@ theorem predefined.correct : predefined.spec := by
   all_goals z_ptr
   case vc6 | vc7 | vc8 | vc9 | vc10 | vc11 | vc12 | vc13 =>
     t_pre [4, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 1, 1, 1, 1, 1, -1, -1, -1, -1]
-  case vc19 | vc20 | vc21 | vc22 | vc23 | vc24 | vc25 | vc26 =>
+  case vc20 | vc21 | vc22 | vc23 | vc24 | vc25 | vc26 | vc27 =>
     t_pre [1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1]
-  case vc32 | vc33 | vc34 | vc35 | vc36 | vc37 | vc38 | vc39 =>
+  case vc34 | vc35 | vc36 | vc37 | vc38 | vc39 | vc40 | vc41 =>
     t_pre [1, 4, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1]
-  all_goals exact absurd (two_of (i := i) a! a! a!) a!
+  all_goals first
+    | (unfold equal; rfl)
+    | exact absurd (two_of (i := i) a! a! a!) a!
 end zstdgo
