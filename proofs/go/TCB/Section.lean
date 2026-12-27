@@ -23,6 +23,9 @@ def howMany (n : Nat) : List Nat := if n < 128 then [n] else if n < 0x7f00 then 
 /-- What stands in front of the bitstream of `n` sequences: how many they are, the modes, and the tables. A decoder that had the tables `old` then has `k`. -/
 def Front (old : Part → Option Kept) (n : Nat) (k : Part → Kept) (front : List Nat) : Prop := ∃ (mode : Part → Nat) (bytes : Part → List Nat),
   (∀ p, Described p (old p) (mode p) (bytes p) (k p)) ∧ front = howMany n ++ (64 * mode .ll + 16 * mode .off + 4 * mode .ml) :: (bytes .ll ++ bytes .off ++ bytes .ml)
+/-- To prove: that has one meaning, whatever comes behind it. A decoder can have tables that the encoder knows nothing of: `old p` is `none` then. -/
+def OneFront : Prop := ∀ (old had : Part → Option Kept) (n n' : Nat) (k k' : Part → Kept) (a a' x y : List Nat), (∀ p t, old p = some t → had p = some t) → (∀ v ∈ a ++ x, v < 256) →
+  Front old n k a → Front had n' k' a' → a ++ x = a' ++ y → n = n' ∧ k = k' ∧ a = a' ∧ x = y
 /-- The three numbers of a sequence as they are written: how many literals, the length of the match, and Offset_Value, which can stand for a repeated offset. -/
 structure Num where
   (ll ml off : Nat)

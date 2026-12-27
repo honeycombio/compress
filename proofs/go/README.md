@@ -96,7 +96,7 @@ literals with which no offset is 0 and no literals are missing. The probabilitie
 **What stands in front of it.** `encodeTables` is the part of `encodeBlock` that writes how many sequences there are, the three modes, and the
 descriptions of the three tables. It gets 1 to 65,535 sequences whose numbers have codes, an output below 2^37 bytes, and for each table an encoder for
 a new one, the encoder of the block before, and the one with the predefined table. It returns no error, and adds only these bytes to the output. RFC 8878
-gives them one meaning, and it is the tables that `encodeTables` returns. Each of these has the codes of all sequences, as `encodeStream` needs. The
+gives them one meaning, whatever comes behind them (`Bridge/FrontFacts.lean`): that number, and the tables that `encodeTables` returns. Each of these has the codes of all sequences, as `encodeStream` needs. The
 table of the block before is only asked for if it is one that a decoder can use again. `encgo/tables.lean` proves this.
 
 **Encoding tables.** Given probabilities that `readNCount` would accept, for at most 255 symbols,
@@ -436,7 +436,7 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
 - That `encodeBlock` gives `encodeTables` what it needs: sequences whose numbers have codes, encoders that share no memory, a `seqMargin` below 2^19,
-  and the encoder of the block before with a table that fits, or marked as one not to use. That `encodeStream` gets what `encodeTables` returns.
+  and as the encoder of the block before one with the table that the decoder has from that block, or one marked as not to use. That `encodeStream` gets what `encodeTables` returns.
 - That the predefined tables and those of a dictionary are right, with the extra bits of their codes. `initPredefined` and `newDictSeqEncoder` make them.
 - That `BuildDict` and `estSeqs`, which call `genCodes` and `chooseComp` too, give them what they need, and the rest of `encode` and `encodeBlock`.
 - The headers of frames.

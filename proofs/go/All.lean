@@ -33,6 +33,7 @@ import Bridge.PackedFacts
 import packgo.call
 import packgo.calls
 import Bridge.WrittenFacts
+import Bridge.FrontFacts
 import Bridge.FitFacts
 import Bridge.Enc
 import Bridge.Contracts
@@ -101,6 +102,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms packgo.Scratch.write.contract
 #print axioms packgo.Scratch.compressor.contract
 #print axioms Zstd.Written.packedBack
+#print axioms Zstd.Written.oneFront
 #print axioms Zstd.Written.chain
 #print axioms zstdgo.fseDecoder.fillDtable.contract
 #print axioms huffgo.Decoder.decompress1x_4b_main_loop_asm.contract

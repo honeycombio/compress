@@ -42,6 +42,7 @@ roots = [
   "Bridge.ExeSpec",
   "Bridge.Fill",
   "Bridge.FitFacts",
+  "Bridge.FrontFacts",
   "Bridge.HeightFacts",
   "Bridge.HeightLoops",
   "Bridge.Huff1",
