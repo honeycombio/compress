@@ -15,7 +15,7 @@ code for the predefined tables and those of one symbol. And it shows that huff0 
 the format wants it: `buildCTableLog` makes the code, `appendHeader`, with fse's `Compress`, writes its table, and `compress1xDo` and
 `compress4X` write the streams. `Compress1X` and `Compress4X` call these, and choose between a new table and the one that the decoder has.
 Zstd's `encodeBlock` puts all of this together: the block that it writes gives a decoder the same bytes back, if the sequences that it gets are right.
-`encode` does so too, where it writes a block in several parts.
+`encode` does so too, where it writes a block in several parts, and `EncodeAll` writes a whole file from such blocks.
 
 `proofs/check/check.py`, which CI runs, checks this too. `./check.py` checks only this, once the
 other has run. The first run takes about half an hour.
@@ -139,8 +139,20 @@ This is so wherever `splitParts` cuts: the estimates of the sizes can be any num
 counted on. `resolveReps` writes those offsets in full. If the parts are longer than one block can be, `restore` brings back the tables and offsets from before, and the block is written whole.
 The contract doesn't say which repeated offsets `encode` leaves in `blockEnc`. `encgo/parts.lean`, `cuts.lean` and `whole.lean` prove this, with `Bridge/PartFacts.lean`.
 
-**One content.** `TCB/File.lean` also writes down what a frame of RFC 8878, 3.1.1, is, with a dictionary or without. `Bridge/FileFacts.lean` proves that a frame has only one content, whatever comes behind it (`OneFrame`).
-That `EncodeAll` writes such a frame is not proved yet.
+**A whole file.** `EncodeAll` gets an input below 2^40 bytes, a `dst` below 2^33 bytes, and options as zstd allows them: a window of 2^10 to 2^29 bytes, blocks of at most 2^17 bytes that are no longer than the
+window, and padding of at most 2^30. **If the match finder keeps its promise** (see "What is trusted"), then for an input of at least one byte:
+
+- It adds one frame of RFC 8878, 3.1.1, to `dst`: a header, one block or many, and the checksum if it is on. `File` in `TCB/Whole.lean` says this.
+- The header has the length of the input, the window, the number of the dictionary and whether there is a checksum, as `asked` in `TCB/File.lean` says. The length is left out only if it is below 256
+  and the frame is not a single segment.
+- A decoder that reads a frame from there, with the dictionary if there is one, gets the input, whatever comes behind the file. This is `OneFile`. A frame has only one content: `OneFrame`.
+- With padding, the length of the result, with what was in `dst`, is a multiple of it. What is added for that is one skippable frame. Without padding there is none.
+- It leaves the input and the dictionary as they are, and its encoder good for the next call.
+
+For an empty input it returns `dst` as it is, or with `WithZeroFrames` adds a frame of no bytes, which every decoder can read.
+
+The dictionary here is what the encoder has loaded: tables, repeated offsets and content. That these are the ones of the dictionary's bytes is not proved. How long the result is, is not claimed.
+`encgo/frame.lean` proves this of the header, `tail.lean` of the checksum and the padding, `loads.lean` of how a file begins, `files.lean` of the blocks and `file.lean` of the whole, with `Bridge/WholeFacts.lean` and `FileFacts.lean`.
 
 **Encoding tables.** Given probabilities that `readNCount` would accept, for at most 255 symbols,
 `buildCTable` returns no error, and its tables fit the decoding table that RFC 8878 defines for the
@@ -292,6 +304,11 @@ and adds contracts and loop invariants as comments.
   say, what is proved of the output holds. `annotate.py` has hashes of both and of what they call, and of `cTable.write` and `compress1X`.
 - That zstd's `estLits` and `estSeqs` return, and change nothing but the fields of `blockSplit` that are for estimates. `annotate.py` has hashes of both, of huff0's `EstimateSizes`, of `newBlockSplit` and of `copyFrom`. And that
   a `blockSplit` shares no memory with the encoders, the sequences or the output: `annotate.py` stops when a line of `encode` or `splitParts` that names them changes.
+- **What the match finders promise.** `parse` in `encgo/contracts.go` stands for them, and its contract is the one assumption about them: for whatever decoder has read the blocks so far, the literals and sequences
+  that it returns make the next block, with offsets that stay inside the window or the dictionary. `Found` in `TCB/Whole.lean` and `Finds` in `TCB/File.lean` say this. If zstd may split the block, the repeated
+  offsets that the match finder began with are those of the decoder, or 0. It also says that a match finder changes nothing else of the block and its encoders. A match finder that finds nothing keeps this promise: `Found.nothing`.
+- That each `Reset` of a match finder does to the block and its encoders what `resetBase` does, and nothing more. `annotate.py` has hashes of `resetBase`, `reset`, `initNewEncode` and `pushOffsets`, and stops when a `Reset` doesn't call it once.
+- That the checksum is a number that depends only on the bytes of the input (`hashed`), and that `crypto/rand` gives as many bytes as it is asked for (`random`). If it fails, `EncodeAll` panics. `stale` stands for old memory with anything in it.
 - That a function leaves its input as it was, where that is all a contract says: such a line is always true in Lean. It rests on go2lean, which
   refuses a function that writes to memory with a second name. It can't see the second name where `annotate.py` has put a copy in the place of shared
   memory. There are three such pairs in `appendHeader` and fse's `Compress`. For the input and the reader's copy of it, `Compress`'s contract says that the reader still has the
@@ -324,6 +341,7 @@ The words of what is proved are in `TCB/`, in the files `contracts.go`, and in w
 | `TCB/Enc`, `Code` | The same for sequences, and for their encoding tables |
 | `TCB/Counts` | When probabilities are good for the counts of a block, and that they are written as the RFC says |
 | `TCB/Header`, `Literals`, `Section`, `Block` | What a block is: its header, the literals, and the sequences with their tables |
+| `TCB/File`, `Whole` | What a frame is, with a dictionary or without, what the match finders promise, and what `EncodeAll` writes |
 | `TCB/Steps` | What one claim gives the next |
 | `TCB/Asm`, `Call/`, `Values` | That a call is a run of the machine code, and where it finds Go's values |
 | `contracts.go` in each package | The same words for go2lean, and the contracts of the functions that it takes as given |
@@ -335,7 +353,7 @@ there. So what this page says of `buildCTableLog`, `appendHeader`, `compress1xDo
 
 ## What is left out or changed
 
-go2lean cannot translate all of the code yet. `CUTS`, `HCUTS`, `DCUTS`, `ECUTS`, `FCUTS`, `WCUTS`, `APCUTS`, `TREECUTS`, `STREAMCUTS` and `PACKCUTS` in `annotate.py` list
+go2lean cannot translate all of the code yet. `CUTS`, `HCUTS`, `DCUTS`, `ECUTS`, `FCUTS`, `WCUTS`, `APCUTS`, `TREECUTS`, `STREAMCUTS`, `PACKCUTS`, `SCUTS` and `ACUTS` in `annotate.py` list
 every change with its reason, and `./annotate.py -v` prints the reasons.
 
 In `readNCount`, the last line, `s.buildDtable(&symbolExtX[t])`, is taken out. `readAndBuild` in
@@ -431,7 +449,16 @@ In `encode` and what it calls to split a block:
 - The sequences of a part are a copy, which goes back behind `encodeBlock`. `unused` stands for `dictLitEnc`, which is nil once a part has used that table. Loops go by the index.
 - `testCuts`, which only tests set, is left out.
 
-`encodeLits` and `encodeRLE` are changed in the same way. `encodeLits` also returns whether zstd sets `dictLitEnc` to nil.
+In `EncodeAll`, which is `encodeAll` here, and what it calls:
+
+- What it uses of the `Encoder`, of the match finder and of its block are parameters. So nothing is said of `Encoder.initialize`, or of the pool that `EncodeAll` takes an encoder from.
+- `parse` stands for `Encode` and `EncodeNoHist` of the match finders, and `begin` for what `Reset` does to the block and its encoders. What an input of one block needs is a function of its own, `encodeOne`.
+- The output of a block is new memory, and `src` and `dst` are copies in the loop over the blocks. Room that is only made in advance is left out.
+- The checksum is that of the whole input at once, where zstd adds one block after the other.
+- The four bytes of `frameMagic` are written out, and so are those of the dictionary's number. The numbers in the text of an error are left out.
+- `seed`, a function inside `seedPrevFromDict`, is a function of its own, and `copy` is a loop there.
+
+`encodeLits` and `encodeRLE` are changed in the same way as `encodeBlock`. `encodeLits` also returns whether zstd sets `dictLitEnc` to nil.
 
 In `buildCTable`:
 
@@ -509,30 +536,30 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That the Go code between these functions passes on what each needs: that `prepareSequences` chooses the
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
-- That the callers of `encode` give it what it needs: sequences and literals that make the block, for a decoder with the repeated offsets that it has then, a `Scratch` and encoders that are new or that
-  such calls have left, and encoders that share no memory. That they go from one block to the next with what `encode` leaves.
-- After a block of one repeated byte, zstd has other repeated offsets than a decoder. That does no harm if no later block uses an offset from before it. The match finders see to that, and it is not proved. Between the parts of a block that `encode` splits, it is.
-- That the predefined tables and those of a dictionary are right, with the extra bits of their codes. `initPredefined` and `newDictSeqEncoder` make them.
+- The streaming `Encoder`, which also calls `encode`.
+- That a new encoder is what `EncodeAll` needs for its first call. What a call leaves is what the next one needs.
+- After a block of one repeated byte, zstd has other repeated offsets than a decoder. That does no harm if no later block uses an offset from before it. That is a part of what the match finders promise. Between the parts of a block that `encode` splits, it is.
+- That the predefined tables and those of a dictionary are right, with the extra bits of their codes. `initPredefined` and `newDictSeqEncoder` make them. So it is not proved that `loadDict` gives the encoder what a decoder gets from the same bytes, which `Dictionary` in `TCB/File.lean` writes down.
+  If it didn't, files written with that dictionary could decode to other data, or not at all.
 - That `BuildDict` and `estSeqs`, which call `genCodes` and `chooseComp` too, give them what they need. That `encode` splits a block where it saves the most.
-- `EncodeAll`: that it writes the header of the frame, all blocks and the checksum as `TCB/File.lean` says. The streaming `Encoder`.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
   and what they use from `enc_base.go` and `matchlen.go`. They describe a block as literals and copies of earlier bytes.
   If one describes it wrongly, the encoder can write a file that decodes to other data, or one that can't be decoded,
   and no proof here would notice. The checksum, which is on by default, shows the first when the file is decoded.
   Their proofs are left for later.
 - huff0's `EstimateSizes`, `BuildCTable` and `compress4Xp`.
-- The Go code around the xxhash functions.
+- The Go code around the xxhash functions, and that these compute XXH64. If they didn't, other decoders would refuse files with a checksum.
 
 ## Mistakes
 
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encodeBlock`, six in the bitstream around it, eight in the literals section, eight in blocks without sequences, eight in the rest of `encodeBlock` and `setPrev`, ten in `encode` and how it splits a block, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
+loop of `encodeBlock`, six in the bitstream around it, eight in the literals section, eight in blocks without sequences, eight in the rest of `encodeBlock` and `setPrev`, ten in `encode` and how it splits a block, eleven in `encodeAll` and what it calls, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants forty-nine in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at thirty-two. The other seventeen write to the input of a decoder, or to huff0's
+It also plants fifty-two in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at thirty-five. The other seventeen write to the input of a decoder, or to huff0's
 histogram, zstd's state table or its lists of extra bits through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.

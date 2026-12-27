@@ -545,3 +545,55 @@ func putBack(sp blockSplit, old, new []seq, i int) bool { return true }
 //
 //lean:def (pk% k.litPrev).held.prev = (pk% s).held.prev ∧ k.reuse = s.Reuse ∧ k.llPrev = ll ∧ k.ofPrev = of ∧ k.mlPrev = ml
 func saved(k splitSaved, s huff0Scratch, ll, of, ml fseEncoder) bool { return true }
+
+// framed says that new is old and the header of a frame with what f says. Without a single segment, the size is only there from 256 on.
+//
+//lean:def ∃ head, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ head ∧ Zstd.Written.Heads ⟨if f.SingleSegment then f.ContentSize.toNat else f.WindowSize.toNat, if f.SingleSegment = false ∧ f.ContentSize.toNat < 256 then none else some f.ContentSize.toNat, f.DictID.toNat, f.Checksum⟩ head
+func framed(f frameHeader, old, new []byte) bool { return true }
+
+// windowed says that w is a power of two from 2^10 to 2^31.
+//
+//lean:def ∃ k : Nat, 10 ≤ k ∧ k ≤ 31 ∧ w.toNat = 2 ^ k
+func windowed(w uint32) bool { return true }
+
+// between says where the encoder is between two blocks: new is old and those of all without rest, and it is right about each decoder that has read them.
+//
+//lean:def ∃ done blocks, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ blocks ∧ (all.data.toList.map (·.toNat)) = done ++ (rest.data.toList.map (·.toNat)) ∧ Zstd.Written.Between (d.map fun d => (⟨d.litEnc.map fun s => (pk% s).held, (fun | .ll => d.llEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .off => d.ofEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .ml => d.mlEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat)))), ⟨(d.offsets.data[0]!).toInt.toNat, (d.offsets.data[1]!).toInt.toNat, (d.offsets.data[2]!).toInt.toNat⟩, (d.content.data.toList.map (·.toNat))⟩ : Zstd.Written.FromDict)) window.toInt.toNat (rest.data.size = 0) blocks done ⟨(pk% e).held, dict.map fun s => (pk% s).held, (fun | .ll => (if ll.useRLE = true ∨ ll.symbolLen = 0 then none else some (.fse ll.actualTableLog.toNat ((ll.norm.data.toList.map (·.toInt)).take ll.symbolLen.toNat))) | .off => (if of.useRLE = true ∨ of.symbolLen = 0 then none else some (.fse of.actualTableLog.toNat ((of.norm.data.toList.map (·.toInt)).take of.symbolLen.toNat))) | .ml => (if ml.useRLE = true ∨ ml.symbolLen = 0 then none else some (.fse ml.actualTableLog.toNat ((ml.norm.data.toList.map (·.toInt)).take ml.symbolLen.toNat))))⟩
+func between(d *dict, window int, all, rest, old, new []byte, e huff0Scratch, dict *huff0Scratch, ll, of, ml fseEncoder) bool {
+	return true
+}
+
+// skipped says that new is old, and a skippable frame if n is not 0.
+//
+//lean:def ∃ skip, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ skip ∧ (skip = [] ∨ Zstd.Written.Skippable skip)
+func skipped(old, new []byte) bool { return true }
+
+// joined says that new is old and the four bytes of the checksum of data.
+//
+//lean:def (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ Zstd.Written.le 4 (Zstd.Written.sum64 (data.data.toList.map (·.toNat)))
+func joined(old, new, data []byte) bool { return true }
+
+// seeded says that d has the table of s, or none.
+//
+//lean:def (if d.useRLE = true ∨ d.symbolLen = 0 then none else some (Zstd.Written.Kept.fse d.actualTableLog.toNat ((d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat))) = s.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (Zstd.Written.Kept.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat)))
+func seeded(d fseEncoder, s *fseEncoder) bool { return true }
+
+// taken says that the first n of a are in b.
+//
+//lean:def ∀ k : Nat, (k : Int) < n.toInt → b.data[k]! = a.data[k]!
+func taken(a, b []symbolTransform, n int) bool { return true }
+
+// begun says that the encoder is right about each decoder that begins with d.
+//
+//lean:def ∀ a, Zstd.Written.Starts (d.map fun d => (⟨d.litEnc.map fun s => (pk% s).held, (fun | .ll => d.llEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .off => d.ofEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .ml => d.mlEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat)))), ⟨(d.offsets.data[0]!).toInt.toNat, (d.offsets.data[1]!).toInt.toNat, (d.offsets.data[2]!).toInt.toNat⟩, (d.content.data.toList.map (·.toNat))⟩ : Zstd.Written.FromDict)) a → Zstd.Written.Thinks.Right ⟨(pk% e).held, dict.map fun s => (pk% s).held, (fun | .ll => (if ll.useRLE = true ∨ ll.symbolLen = 0 then none else some (.fse ll.actualTableLog.toNat ((ll.norm.data.toList.map (·.toInt)).take ll.symbolLen.toNat))) | .off => (if of.useRLE = true ∨ of.symbolLen = 0 then none else some (.fse of.actualTableLog.toNat ((of.norm.data.toList.map (·.toInt)).take of.symbolLen.toNat))) | .ml => (if ml.useRLE = true ∨ ml.symbolLen = 0 then none else some (.fse ml.actualTableLog.toNat ((ml.norm.data.toList.map (·.toInt)).take ml.symbolLen.toNat))))⟩ a.keeps
+func begun(d *dict, e huff0Scratch, dict *huff0Scratch, ll, of, ml fseEncoder) bool { return true }
+
+// spans says that w is the window that asked says.
+//
+//lean:def w.toInt = ((if n.toInt.toNat < most.toInt.toNat then max 1024 (2 ^ (Nat.log2 n.toInt.toNat + 1)) else most.toInt.toNat : Nat) : Int) ∧ ∃ k : Nat, 10 ≤ k ∧ k ≤ 30 ∧ w.toInt = 2 ^ k
+func spans(most int32, n int64, w int32) bool { return true }
+
+// blocks says that new is old and all blocks of a frame for src.
+//
+//lean:def ∃ out, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ out ∧ ∀ a, Zstd.Written.Starts (d.map fun d => (⟨d.litEnc.map fun s => (pk% s).held, (fun | .ll => d.llEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .off => d.ofEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .ml => d.mlEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat)))), ⟨(d.offsets.data[0]!).toInt.toNat, (d.offsets.data[1]!).toInt.toNat, (d.offsets.data[2]!).toInt.toNat⟩, (d.content.data.toList.map (·.toNat))⟩ : Zstd.Written.FromDict)) a → ∃ b, Zstd.Written.Steps window.toInt.toNat a.hist.length true a out b ∧ b.hist = a.hist ++ (src.data.toList.map (·.toNat))
+func blocks(d *dict, window int, src, old, new []byte) bool { return true }

@@ -6,6 +6,7 @@
 //lean:import TCB.Section
 //lean:import TCB.Literals
 //lean:import TCB.Block
+//lean:import TCB.Whole
 package encgo
 
 import "slices"
@@ -420,3 +421,79 @@ func unused(d *huff0Scratch, used bool) *huff0Scratch {
 	}
 	return &huff0Scratch{count: d.count, Out: slices.Clone(d.Out), OutTable: slices.Clone(d.OutTable), OutData: slices.Clone(d.OutData), srcLen: d.srcLen, TableLog: d.TableLog, Reuse: d.Reuse, WantLogLess: d.WantLogLess, OptimalDepth: d.OptimalDepth, ReuseMargin: d.ReuseMargin, symbolLen: d.symbolLen, maxCount: d.maxCount, clearCount: d.clearCount, actualTableLog: d.actualTableLog, prevTableLog: d.prevTableLog, prevTable: slices.Clone(d.prevTable), cTable: slices.Clone(d.cTable), oldTable: slices.Clone(d.oldTable), oldTableLog: d.oldTableLog, canRestore: d.canRestore}
 }
+
+// wide says that w is a window that an encoder can have.
+//
+//lean:def ∃ k : Nat, 10 ≤ k ∧ k ≤ 29 ∧ w.toInt = 2 ^ k
+func wide(w int32) bool { return true }
+
+// loaded says that the encoder can take the tables of d.
+//
+//lean:def (∀ s, d.litEnc = some s → huffReady s) ∧ (∀ e, d.llEnc = some e → e.norm.data.size = 256 ∧ good 0 e) ∧ (∀ e, d.ofEnc = some e → e.norm.data.size = 256 ∧ good 1 e) ∧ (∀ e, d.mlEnc = some e → e.norm.data.size = 256 ∧ good 2 e) ∧ d.offsets.data.size = 3 ∧ ∀ k : Nat, k < 3 → 0 ≤ (d.offsets.data[k]!).toInt
+func loaded(d dict) bool { return true }
+
+// sameDict says that d and e are the same.
+//
+//lean:def e = d
+func sameDict(d, e *dict) bool { return true }
+
+// found is what the match finder promises: whatever decoder has read the blocks so far, the sequences and the literals make org for it.
+//
+//lean:def ∃ p, (split = true → p = ⟨(reps.data[0]!).toNat, (reps.data[1]!).toNat, (reps.data[2]!).toNat⟩) ∧ Zstd.Written.Found (d.map fun d => (⟨d.litEnc.map fun s => (pk% s).held, (fun | .ll => d.llEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .off => d.ofEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .ml => d.mlEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat)))), ⟨(d.offsets.data[0]!).toInt.toNat, (d.offsets.data[1]!).toInt.toNat, (d.offsets.data[2]!).toInt.toNat⟩, (d.content.data.toList.map (·.toNat))⟩ : Zstd.Written.FromDict)) window.toInt.toNat (blocks.data.toList.map (·.toNat)) p (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (literals.data.toList.map (·.toNat)) (org.data.toList.map (·.toNat))
+func found(d *dict, window int, blocks, org, literals []byte, seqs []seq, reps [3]uint32, split bool) bool {
+	return true
+}
+
+// written says that new is old and a file for src. Only with padding can there be a skippable frame.
+//
+//lean:def ∃ file, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ file ∧ Zstd.Written.File Zstd.Written.sum64 (o.pad.toInt = 0) (Zstd.Written.asked o.windowSize.toInt.toNat ((d.map fun d => d.id.toNat).getD 0) o.crc (match o.single with | none => decide (1024 < src.data.size ∧ (src.data.size : Int) ≤ o.windowSize.toInt) | some b => b) src.data.size) (d.map fun d => (⟨d.litEnc.map fun s => (pk% s).held, (fun | .ll => d.llEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .off => d.ofEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat))) | .ml => d.mlEnc.bind fun e => (if e.useRLE = true ∨ e.symbolLen = 0 then none else some (.fse e.actualTableLog.toNat ((e.norm.data.toList.map (·.toInt)).take e.symbolLen.toNat)))), ⟨(d.offsets.data[0]!).toInt.toNat, (d.offsets.data[1]!).toInt.toNat, (d.offsets.data[2]!).toInt.toNat⟩, (d.content.data.toList.map (·.toNat))⟩ : Zstd.Written.FromDict)) (src.data.toList.map (·.toNat)) file
+func written(o encoderOptions, d *dict, src, old, new []byte) bool { return true }
+
+// nothing says that new is old and a frame of no bytes, which any decoder can read.
+//
+//lean:def ∃ file, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ file ∧ ∀ d, Zstd.Written.File Zstd.Written.sum64 True ⟨0, some 0, 0, false⟩ d [] file
+func nothing(old, new []byte) bool { return true }
+
+// summed says that crc is the checksum of data.
+//
+//lean:def crc.data.size = 8 ∧ [(crc.data[7]!).toNat, (crc.data[6]!).toNat, (crc.data[5]!).toNat, (crc.data[4]!).toNat] = Zstd.Written.le 4 (Zstd.Written.sum64 (data.data.toList.map (·.toNat)))
+func summed(data []byte, crc [8]byte) bool { return true }
+
+// finder stands for a match finder. any is what it keeps.
+type finder struct {
+	maxMatchOff int32
+	any         int
+}
+
+// parse stands for Reset, Encode and EncodeNoHist of the match finders.
+//
+//lean:trusted
+//lean:requires f != nil && b != nil && len(org) <= 1<<17
+//lean:ensures f != nil && b != nil && f.maxMatchOff == old(f).maxMatchOff && b.last == old(b).last && 0 <= b.dictMargin && b.dictMargin < 1<<16
+//lean:ensures found(d, window, blocks, org, literals, sequences, startReps, postSplit) && len(startReps) == 3 && (postSplit ==> near(startReps))
+func (f *finder) parse(b *blockEnc, d *dict, window int, blocks, org []byte) (literals []byte, sequences []seq, startReps [3]uint32, postSplit bool) {
+	// zstd's match finders set all of these.
+	f.any++
+	b.highRatio, b.ultra, b.dictMargin = false, false, 0
+	return slices.Clone(org), nil, startReps, false
+}
+
+// hashed stands for xxhash: some number for all bytes that were written.
+//
+//lean:trusted
+//lean:ensures summed(data, crc)
+func hashed(data []byte) (crc [8]byte) { return crc }
+
+// random stands for crypto/rand.
+//
+//lean:trusted
+//lean:requires 0 <= n
+//lean:ensures len(result) == n
+func random(n int) (result []byte) { return make([]byte, n) }
+
+// stale stands for old memory with n elements.
+//
+//lean:trusted
+//lean:requires 0 <= n
+//lean:ensures len(result) == n
+func stale(n int) (result []symbolTransform) { return make([]symbolTransform, n) }

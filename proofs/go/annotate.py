@@ -93,7 +93,12 @@ class Package:
 # or is a function that a cut leaves out.
 # A change of it stops here, so that somebody reads it: see "What is trusted" in README.md. The numbers are hashes of the file's //go:build line and the code without its doc comment.
 TRUSTED={
- 'zstd/blockenc.go':{'func newBlockSplit(':'54da20e8f109fd84','func (b *blockEnc) estLits(':'aec2578eb2545f19','func (b *blockEnc) estSeqs(':'f4d648ea2e19bd43'},
+ 'zstd/blockenc.go':{'func (b *blockEnc) reset(':'e0f4c19a21a8f480','func (b *blockEnc) initNewEncode(':'91b92a6d9a67e1bb','func (b *blockEnc) pushOffsets(':'3356011dac4178d8','func newBlockSplit(':'54da20e8f109fd84','func (b *blockEnc) estLits(':'aec2578eb2545f19','func (b *blockEnc) estSeqs(':'f4d648ea2e19bd43'},
+ 'zstd/encoder.go':{'func (e *Encoder) EncodeAll(':'7868af0a63535ce9'},
+ 'zstd/encoder_options.go':{'func (o encoderOptions) encoder(':'f252c402f4aeaa75'},
+ 'zstd/enc_base.go':{'func (e *fastBase) resetBase(':'f4191be0423bbda0','func (e *fastBase) CRC(':'1301b6d36904fe12','func (e *fastBase) Block(':'e42cb447bbd417f7'},
+ 'zstd/enc_ultra.go':{'func (e *ultraEncoder) WindowSize(':'3dd7599228593fa5'},
+ 'zstd/dict.go':{'func (d *dict) ID(':'041e592f76b2ed45'},
  'zstd/fse_encoder.go':{'func (s *fseEncoder) copyFrom(':'5d509d07248c9edc','func (s *fseEncoder) Histogram(':'32494fde6b81e3db'},
  'zstd/fse_decoder_asm.go':{'type buildDtableAsmContext struct':'74be6e6abc9b5160','func (s *fseDecoder) fillDtable(':'760311d975895044'},
  'zstd/seqenc_asm.go':{'type seqEncCtx struct':'30a95fb7fb250f05','func encodeSeqsChunk(':'df2584c8ebb183cf'},
@@ -134,7 +139,9 @@ SHARED={
  'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8'),
   'func (c *cState) init(':('bw|stateTable','b0cd5b8d564951a2')},
  'zstd/bitwriter.go':{'func (b *bitWriter) reset(':('out','00a77efff46da3da')},
- 'zstd/seqenc.go':{'func (s *seqCoders) setPrev(':('used|current|prev|prevEnc|c|p','6ce9540cf8536fc5')},
+ 'zstd/encoder.go':{'func (e *Encoder) encodeAll(':('src|dst|blk|enc|fh|oldout','8aa16283e66d669f'),'func (e *Encoder) encodeAllBlocks(':('src|dst|todo|blk|enc','d004938e2da4e10b')},
+ 'zstd/frameenc.go':{'func (f frameHeader) appendTo(':('tmp|dictIDContent|dst','dbcfe294beb34dbb'),'func skippableFrame(':('dst|r','3989f2b23322a8ec')},
+ 'zstd/seqenc.go':{'func (s *seqCoders) seedPrevFromDict(':('seed|dst|src|ct|s|d','639ba6bd8dca1f90'),'func (s *seqCoders) setPrev(':('used|current|prev|prevEnc|c|p','6ce9540cf8536fc5')},
  'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('org|buf|wr|[lm]l|of|(?:ll|of|ml)(?:Enc|Prev|TT|Tab)|fsePredefEnc|seqs|sequences|output|out|literals|litEnc|dictLitEnc','b0cc793c0babec94'),
   'func (b *blockEnc) encodeLits(':('output|out|lits|litEnc|dictLitEnc','9eb56bccb87c223d'),'func (b *blockEnc) encodeRLE(':('output','52af70af4d3c52ac'),
   'func (b *blockEnc) genCodes(':('llEnc|ofEnc|mlEnc|llH|ofH|mlH|seqs|seq','897f2137c0c65d67'),
@@ -1131,6 +1138,8 @@ E.write('blocks.go','import "slices"\n',E.find(r'^const \(\n\tblockTypeRaw(?:.*\
 part=lambda s: '\n'.join(s.replace('@',str(i)).replace('$',p) for i,p in enumerate(PARTS))
 order='	compareSwap(ll, &s.llEnc, &s.llPrev)\n	compareSwap(ml, &s.mlEnc, &s.mlPrev)\n	compareSwap(of, &s.ofEnc, &s.ofPrev)\n}\n'
 if E.find(r'^func \(s \*seqCoders\) setPrev\((?:.*\n)*?\}\n','setPrev').group(0).count(order)!=1 or 'func (s *seqCoders) setPrev(ll, ml, of *fseEncoder) {\n	compareSwap :=' not in E.find(r'^func \(s \*seqCoders\) setPrev\((?:.*\n)*?\}\n','setPrev').group(0): die('zstd: setPrev no longer calls compareSwap for each of its three encoders, and does no more')
+CUTTING=[l for f in sorted(os.listdir(os.path.join(ROOT,'zstd'))) if f.endswith('.go') and not f.endswith('_test.go') for l in (re.sub(r'//.*','',l).strip() for l in open(os.path.join(ROOT,'zstd',f))) if 'testCuts' in l]
+if CUTTING!=['testCuts []int','if p.seqs < splitMinSeqs && b.testCuts == nil {','cuts := b.testCuts']: die('zstd: the lines that say testCuts have changed. The proofs leave it out, because only tests set it.')
 if E.find(r'^func \(b \*blockEnc\) popOffsets\((?:.*\n)*?\}\n','popOffsets').group(0)!='func (b *blockEnc) popOffsets() {\n\tb.recentOffsets = b.prevRecentOffsets\n}\n': die('zstd: popOffsets no longer only goes back to prevRecentOffsets, which popped stands for')
 ALL9=lambda f: ', '.join(f.replace('$',p) for p in PARTS)
 E.write('block.go','import "slices"\n','const '+E.const('zstdMinMatch').strip()+'\n','// compareSwap is the function that setPrev calls for each of the three parts.\n//\n'+lean("""requires current != nil && prev != nil && mode <= 3
@@ -1249,7 +1258,7 @@ ensures sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffR
 requires postSplit ==> len(startReps) == 3 && near(startReps) && parsed(startReps, org, literals, sequences) && sp != nil && kept != nil && able(kept.litPrev)
 requires {TABLES}
 ensures failed == nil && b != nil && {STAY} && b.last == old(b).last && len(result) <= len(old(output))+len(org)+3
-ensures postSplit ==> sp != nil && kept != nil && able(kept.litPrev)
+ensures old(sp) != nil && old(kept) != nil && able(old(kept).litPrev) ==> sp != nil && kept != nil && able(kept.litPrev)
 ensures litEnc != nil && huffReady(*litEnc) && {DLIT} && eq(old(org), org) && eq(old(literals), literals) && waits(*litEnc, old(dictLitEnc), used)
 {THREE("ensures",SAME)}
 ensures splits(b.last, postSplit, {FROM}, org, literals, old(sequences), old(output), result)'''}
@@ -1283,6 +1292,182 @@ SP.write('split.go','import "slices"\n','const (\n'+SP.const('splitMinSeqs')+'\n
  '// encodeParts is the loop of encode, as a function of its own.\n//\n'+lean(PARTED)+f'func (b *blockEnc) encodeParts(sp *blockSplit, output, org, literals []byte, sequences []seq, startReps [3]uint32, raw, rawAllLits bool, litEnc, dictLitEnc *huff0Scratch, {ENCODERS} *fseEncoder) (result []byte, used bool, failed error) {{\n	result = slices.Clone(output)\n	last := b.last\n'+whole[a:z]+'	b.last = last\n	return result, used, nil\n}\n',
  whole[:a]+f'	result, used, failed = b.encodeParts(sp, output, org, literals, sequences, startReps, raw, rawAllLits, litEnc, dictLitEnc, {ENCODERS})\n	if failed != nil {{\n		return result, used, failed\n	}}\n'+whole[z+len('	b.last = last\n'):])
 SP.done()
+# encodeAll, which writes a whole file.
+ALONE='what encodeAll uses of the Encoder, the match finder and its block are parameters, as in encodeBlock'
+FINDER='the match finder is not proved: parse stands for its Reset, Encode and EncodeNoHist, and begin for what each Reset does to the block and its encoders'
+SUMMED='hashed stands for the checksum of all bytes that the CRC got: the whole input'
+ANYTHING='random stands for what crypto/rand gives, and stale for old memory. If crypto/rand fails, zstd panics'
+FINDING=lambda blocks,org: f'literals, parsed, startReps, postSplit := f.parse(b, d, window, {blocks}, {org})\n		sequences := slices.Clone(parsed)\n'
+STATE=f'b *blockEnc, sp *blockSplit, kept *splitSaved, litEnc *huff0Scratch, {ENCODERS} *fseEncoder'
+HANDED=f'b, sp, kept, litEnc, {ENCODERS}'
+BEGUN='begin(b, d, litEnc, llCur, ofCur, mlCur, llPrev, ofPrev, mlPrev)'
+CODED=lambda out,org: f'b.encode(postSplit, sp, kept, {out}, {org}, literals, sequences, len({org}), startReps, o.noEntropy, !o.allLitEntropy, litEnc, dictLitEnc, {ENCODERS})'
+ACUTS=[('e.o.','o.',ALONE),('func (e *Encoder) encodeAll','func encodeAll',ALONE),
+('encodeAll(enc encoder, src, dst []byte) []byte {\n',f'encodeAll(o encoderOptions, d *dict, f *finder, {STATE}, src, dst []byte) (result []byte) {{\n',ALONE),
+('encodeAllBlocks(enc encoder, src, dst []byte) []byte {\n',f'encodeAllBlocks(o encoderOptions, d *dict, f *finder, window int, {STATE}, src, dst []byte) (result []byte) {{\n',ALONE),
+('	fh := frameHeader{\n		ContentSize:   uint64(len(src)),\n','	var id uint32\n	if d != nil {\n		id = d.id\n	}\n	fh := frameHeader{\n		ContentSize:   uint64(len(src)),\n',ALONE),
+('o.dict.ID()','id',ALONE),('enc.WindowSize(','f.WindowSize(',ALONE),
+('''	// If less than 1MB, allocate a buffer up front.
+	if len(dst) == 0 && cap(dst) == 0 && len(src) < 1<<20 && !o.lowMem {
+		dst = make([]byte, 0, len(src))
+	}
+''','''	window := int(fh.WindowSize)
+	if single {
+		window = len(src)
+	}
+''','a slice has no room behind its end in the model. Window is only for the contracts: what the header allows, which the match finder has to keep to'),
+('''		enc.Reset(o.dict, true)
+		// Slightly faster with no history and everything in one block.
+		if o.crc {
+			_, _ = enc.CRC().Write(src)
+		}
+		blk := enc.Block()
+		blk.last = true
+		if o.dict == nil {
+			enc.EncodeNoHist(blk, src)
+		} else {
+			enc.Encode(blk, src)
+		}
+
+		// If we got the exact same number of literals as input,
+		// assume the literals cannot be compressed.
+		oldout := blk.output
+		// Output directly to dst
+		blk.output = dst
+
+		err := blk.encode(src, o.noEntropy, !o.allLitEntropy)
+		if err != nil {
+			panic(err)
+		}
+		dst = blk.output
+		blk.output = oldout
+''',f'		dst = encodeOne(o, d, f, window, {HANDED}, src, dst)\n','what encodeAll does with an input that fits in one block is a function of its own. '+FINDER),
+('e.encodeAllBlocks(enc, src, dst)',f'encodeAllBlocks(o, d, f, window, {HANDED}, src, dst)',ALONE),('enc.AppendCRC(dst)','appendCRC(dst, src)',SUMMED),('skippableFrame(dst, add, rand.Reader)','skippableFrame(dst, add)',ANYTHING),
+# encodeAllBlocks
+('''	enc.Reset(o.dict, false)
+	if o.dict == nil && len(src) < maxInPlaceLen-3*o.windowSize {
+		enc.inPlace(src[:0])
+		defer enc.inPlace(nil)
+	}
+	blk := enc.Block()
+''',f'	dictLitEnc := {BEGUN}\n	result = slices.Clone(dst)\n	rest := slices.Clone(src)\n',FINDER+'. '+MEMORY),
+('	for len(src) > 0 {\n		todo := src\n','	for len(rest) > 0 {\n		todo := slices.Clone(rest)\n',MEMORY),('			todo = todo[:o.blockSize]\n','			todo = slices.Clone(rest[:o.blockSize])\n',MEMORY),
+('''		src = src[len(todo):]
+		if o.crc {
+			_, _ = enc.CRC().Write(todo)
+		}
+		blk.pushOffsets()
+		enc.Encode(blk, todo)
+		if len(src) == 0 {
+			blk.last = true
+		}
+		err := blk.encode(todo, o.noEntropy, !o.allLitEntropy)
+''',f'		rest = rest[len(todo):]\n		{FINDING("slices.Clone(result[len(dst):])","todo")}		if len(rest) == 0 {{\n			b.last = true\n		}}\n		var output []byte\n		output, _, err := {CODED("output","todo")}\n',FINDER+'. '+SUMMED),
+('		dst = append(dst, blk.output...)\n		blk.reset(nil)\n	}\n	return dst\n','		result = append(result, output...)\n		b.last = false\n		dictLitEnc = nil\n	}\n	return result\n',ALONE),
+# the header, the checksum and the padding
+('append(dst, frameMagic...)','append(dst, 0x28, 0xb5, 0x2f, 0xfd)','go2lean does not append a string: the four bytes of frameMagic are written out'),
+('		var tmp [4]byte\n','',MEMORY),('			tmp[0] = uint8(f.DictID)\n			dictIDContent = tmp[:1]\n','			dictIDContent = []byte{uint8(f.DictID)}\n',MEMORY),
+('			binary.LittleEndian.PutUint16(tmp[:2], uint16(f.DictID))\n			dictIDContent = tmp[:2]\n','			dictIDContent = []byte{uint8(f.DictID), uint8(f.DictID >> 8)}\n',MEMORY),
+('			binary.LittleEndian.PutUint32(tmp[:4], f.DictID)\n			dictIDContent = tmp[:4]\n','			dictIDContent = []byte{uint8(f.DictID), uint8(f.DictID >> 8), uint8(f.DictID >> 16), uint8(f.DictID >> 24)}\n',MEMORY),
+('func (e *fastBase) AppendCRC(','func appendCRC(',ALONE),('func appendCRC(dst []byte) []byte {\n	crc := e.crc.Sum(e.tmp[:0])\n','func appendCRC(dst, src []byte) []byte {\n	crc := hashed(src)\n',SUMMED),
+('func (e *fastBase) WindowSize(','func (f *finder) WindowSize(',ALONE),('e.maxMatchOff','f.maxMatchOff',ALONE),
+('skippableFrame(dst []byte, total int, r io.Reader) ([]byte, error) {\n','skippableFrame(dst []byte, total int) (result []byte, err error) {\n',ANYTHING),
+('fmt.Errorf("requested skippable frame (%d) < 8", total)','errSkip','the text of an error is not in the model'),('fmt.Errorf("requested skippable frame (%d) > max uint32", total)','errSkip','the text of an error is not in the model'),
+('	dst = append(dst, 0x50, 0x2a, 0x4d, 0x18)\n','	result = slices.Clone(dst)\n	result = append(result, 0x50, 0x2a, 0x4d, 0x18)\n',MEMORY),('	dst = append(dst, uint8(f), uint8(f>>8), uint8(f>>16), uint8(f>>24))\n','	result = append(result, uint8(f), uint8(f>>8), uint8(f>>16), uint8(f>>24))\n',MEMORY),
+('	start := len(dst)\n	dst = append(dst, make([]byte, f)...)\n	_, err := io.ReadFull(r, dst[start:])\n	return dst, err\n','	result = append(result, random(int(f))...)\n	return result, nil\n',ANYTHING),
+# the tables of a dictionary
+('	seed := func(dst, src *fseEncoder) {\n','func seed(t int, dst, src *fseEncoder) {\n','a function inside seedPrevFromDict is a function of its own. T says for which part it is, for the contract'),
+('		ct := dst.ct\n','',MEMORY),('		ct.stateTable = append(ct.stateTable[:0], src.ct.stateTable...)\n','		dst.ct.stateTable = slices.Clone(src.ct.stateTable)\n',MEMORY),
+('''		if cap(ct.symbolTT) < len(src.ct.symbolTT) {
+			ct.symbolTT = make([]symbolTransform, len(src.ct.symbolTT))
+		}
+		ct.symbolTT = ct.symbolTT[:len(src.ct.symbolTT)]
+		copy(ct.symbolTT, src.ct.symbolTT[:src.symbolLen])
+		dst.ct = ct
+''','''		symbolTT := stale(len(src.ct.symbolTT))
+		for i := range int(src.symbolLen) {
+			symbolTT[i] = src.ct.symbolTT[i]
+		}
+		dst.ct.symbolTT = symbolTT
+''',ANYTHING+'. A loop stands for copy')]
+FILEC={
+'func (e *Encoder) encodeAll(':'''requires f != nil && b != nil && sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && (d != nil ==> loaded(*d))
+requires 0 < o.blockSize && o.blockSize <= 1<<17 && o.blockSize <= o.windowSize && o.windowSize == int(f.maxMatchOff) && wide(f.maxMatchOff) && 0 <= o.pad && o.pad <= 1<<30 && len(src) < 1<<40 && len(dst) < 1<<33
+requires llCur != nil && llPrev != nil && llStd != nil && blank(*llCur) && previous(0, *llPrev) && standard(0, *llStd)
+requires ofCur != nil && ofPrev != nil && ofStd != nil && blank(*ofCur) && previous(1, *ofPrev) && standard(1, *ofStd)
+requires mlCur != nil && mlPrev != nil && mlStd != nil && blank(*mlCur) && previous(2, *mlPrev) && standard(2, *mlStd)
+ensures f != nil && f.maxMatchOff == old(f).maxMatchOff && b != nil && sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc)
+ensures llCur != nil && llPrev != nil && llStd != nil && blank(*llCur) && previous(0, *llPrev) && standard(0, *llStd)
+ensures ofCur != nil && ofPrev != nil && ofStd != nil && blank(*ofCur) && previous(1, *ofPrev) && standard(1, *ofStd)
+ensures mlCur != nil && mlPrev != nil && mlStd != nil && blank(*mlCur) && previous(2, *mlPrev) && standard(2, *mlStd)
+ensures sameDict(old(d), d) && eq(old(src), src)
+ensures len(src) == 0 && !o.fullZero ==> eq(result, old(dst))
+ensures len(src) == 0 && o.fullZero ==> nothing(old(dst), result)
+ensures len(src) > 0 ==> written(o, old(d), old(src), old(dst), result) && (o.pad > 0 ==> len(result)%o.pad == 0)''',
+'func (e *Encoder) encodeAllBlocks(':'''requires f != nil && b != nil && sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && (d != nil ==> loaded(*d))
+requires 0 < o.blockSize && o.blockSize <= 1<<17 && 0 < len(src) && len(src) < 1<<40 && len(dst) < 1<<42 && (window >= len(src) || window >= o.blockSize)
+requires llCur != nil && llPrev != nil && llStd != nil && blank(*llCur) && previous(0, *llPrev) && standard(0, *llStd)
+requires ofCur != nil && ofPrev != nil && ofStd != nil && blank(*ofCur) && previous(1, *ofPrev) && standard(1, *ofStd)
+requires mlCur != nil && mlPrev != nil && mlStd != nil && blank(*mlCur) && previous(2, *mlPrev) && standard(2, *mlStd)
+ensures f != nil && f.maxMatchOff == old(f).maxMatchOff && b != nil && sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && sameDict(old(d), d) && eq(old(src), src) && blocks(d, window, src, old(dst), result) && len(result) <= len(old(dst))+4*len(src)
+ensures llCur != nil && llPrev != nil && llStd != nil && blank(*llCur) && previous(0, *llPrev) && standard(0, *llStd)
+ensures ofCur != nil && ofPrev != nil && ofStd != nil && blank(*ofCur) && previous(1, *ofPrev) && standard(1, *ofStd)
+ensures mlCur != nil && mlPrev != nil && mlStd != nil && blank(*mlCur) && previous(2, *mlPrev) && standard(2, *mlStd)''',
+'func (f frameHeader) appendTo(':'''requires (!f.SingleSegment ==> windowed(f.WindowSize)) && len(dst) < 1<<46
+ensures framed(old(f), old(dst), result) && len(result) <= len(old(dst)) + 18''',
+'func (e *fastBase) WindowSize(':'''requires f != nil && wide(f.maxMatchOff) && 0 < size
+ensures f != nil && spans(old(f).maxMatchOff, size, result) && f.maxMatchOff == old(f).maxMatchOff''',
+'func (e *fastBase) AppendCRC(':'''requires len(dst) < 1<<46
+ensures joined(old(dst), result, src) && len(result) == len(old(dst))+4''',
+'func calcSkippableFrame(':'''requires 0 <= written && 0 < wantMultiple && written < 1<<46 && wantMultiple <= 1<<30
+ensures (result == 0 || 8 <= result) && result < 1<<30+8 && (written+int64(result))%wantMultiple == 0''',
+'func skippableFrame(':'''requires (total == 0 || 8 <= total) && total < 1<<31 && len(dst) < 1<<46
+ensures err == nil && skipped(old(dst), result) && len(result) == len(old(dst))+total'''}
+ONEC='''requires f != nil && b != nil && sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && (d != nil ==> loaded(*d))
+requires len(src) <= o.blockSize && 0 < o.blockSize && o.blockSize <= 1<<17 && 0 < len(src) && len(src) < 1<<40 && len(dst) < 1<<34 && (window >= len(src) || window >= o.blockSize)
+requires llCur != nil && llPrev != nil && llStd != nil && blank(*llCur) && previous(0, *llPrev) && standard(0, *llStd)
+requires ofCur != nil && ofPrev != nil && ofStd != nil && blank(*ofCur) && previous(1, *ofPrev) && standard(1, *ofStd)
+requires mlCur != nil && mlPrev != nil && mlStd != nil && blank(*mlCur) && previous(2, *mlPrev) && standard(2, *mlStd)
+ensures f != nil && f.maxMatchOff == old(f).maxMatchOff && b != nil && sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && sameDict(old(d), d) && eq(old(src), src) && blocks(d, window, src, old(dst), result) && len(result) <= len(old(dst))+4*len(src)
+ensures llCur != nil && llPrev != nil && llStd != nil && blank(*llCur) && previous(0, *llPrev) && standard(0, *llStd)
+ensures ofCur != nil && ofPrev != nil && ofStd != nil && blank(*ofCur) && previous(1, *ofPrev) && standard(1, *ofStd)
+ensures mlCur != nil && mlPrev != nil && mlStd != nil && blank(*mlCur) && previous(2, *mlPrev) && standard(2, *mlStd)'''
+BEGINC='''requires b != nil && litEnc != nil && huffReady(*litEnc) && (d != nil ==> loaded(*d))
+requires llCur != nil && llPrev != nil && blank(*llCur) && previous(0, *llPrev)
+requires ofCur != nil && ofPrev != nil && blank(*ofCur) && previous(1, *ofPrev)
+requires mlCur != nil && mlPrev != nil && blank(*mlCur) && previous(2, *mlPrev)
+ensures b != nil && b.last == false && litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffReady(*dictLitEnc)) && waits(*litEnc, dictLitEnc, false) && begun(d, *litEnc, dictLitEnc, *llPrev, *ofPrev, *mlPrev)
+ensures llCur != nil && llPrev != nil && blank(*llCur) && previous(0, *llPrev)
+ensures ofCur != nil && ofPrev != nil && blank(*ofCur) && previous(1, *ofPrev)
+ensures mlCur != nil && mlPrev != nil && blank(*mlCur) && previous(2, *mlPrev)'''
+SEEDC='''requires dst != nil && previous(t, *dst) && 0 <= t && t <= 2 && (src != nil ==> len(src.norm) == 256 && good(t, *src))
+requires src == nil ==> dst.symbolLen == 0
+ensures dst != nil && previous(t, *dst) && seeded(*dst, src)'''
+ALOOPS=[('	for len(rest) > 0 {','''invariant f != nil && f.maxMatchOff == old(f).maxMatchOff && b != nil && sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && b.last == false && sameDict(old(d), d) && eq(old(src), src)
+invariant (dictLitEnc != nil ==> huffReady(*dictLitEnc)) && waits(*litEnc, dictLitEnc, false) && len(rest) <= len(src)
+invariant len(old(dst)) <= len(result) && len(result) <= len(old(dst))+4*(len(src)-len(rest))
+invariant between(d, window, src, rest, old(dst), result, *litEnc, dictLitEnc, *llPrev, *ofPrev, *mlPrev)
+invariant llCur != nil && llPrev != nil && llStd != nil && blank(*llCur) && previous(0, *llPrev) && standard(0, *llStd)
+invariant ofCur != nil && ofPrev != nil && ofStd != nil && blank(*ofCur) && previous(1, *ofPrev) && standard(1, *ofStd)
+invariant mlCur != nil && mlPrev != nil && mlStd != nil && blank(*mlCur) && previous(2, *mlPrev) && standard(2, *mlStd)
+decreases len(rest)'''),
+('	for toAdd < skippableFrameHeader {','''invariant 0 < toAdd && toAdd < 1<<30+8 && (written+toAdd)%wantMultiple == 0
+decreases 8 - toAdd'''),
+('		for i := range int(src.symbolLen) {','''invariant len(symbolTT) == len(src.ct.symbolTT) && taken(src.ct.symbolTT, symbolTT, i)''')]
+FP=Package('encgo','zstd',['encoder.go','enc_base.go','frameenc.go','framedec.go','seqenc.go','dict.go','encoder_options.go'],ACUTS,ALOOPS,FILEC)
+if FP.const('frameMagic').split('= ')[-1].strip()!=r'"\x28\xb5\x2f\xfd"': die('zstd: frameMagic is not what the model writes')
+RESETS=[m.group(0) for _,s in FP.all for m in re.finditer(r'^func \(e \*\w+\) Reset\(d \*dict, singleBlock bool\) \{\n(?:.*\n)*?\}\n',s,re.M)]
+if len(RESETS)!=8 or any(len(re.findall(r'^\te\.(?:resetBase|fastEncoder\.Reset)\(d, singleBlock\)$',r,re.M))!=1 for r in RESETS): die("zstd has a new match finder, or one whose Reset does not call resetBase, or fastEncoder's Reset, once. The proofs take resetBase for what each Reset does to the block and its encoders.")
+SEEDS=FP.fn('func (s *seqCoders) seedPrevFromDict(').split('	seed(s.')
+if [x.strip() for x in SEEDS[1:]]!=['llPrev, d.llEnc)','mlPrev, d.mlEnc)','ofPrev, d.ofEnc)\n}'] or 'seedPrevFromDict(d *dict) {\nfunc seed(' not in SEEDS[0]: die('zstd: seedPrevFromDict no longer calls seed for each of its three encoders, and does no more')
+FP.write('file.go','import (\n\t"errors"\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','const (\n'+FP.const('MinWindowSize')+'\n)\n',FP.line('const skippableFrameHeader')+'\n','var errSkip = errors.New("requested skippable frame has a wrong size")\n',FP.decl('type frameHeader struct'),
+ '// dict has the fields of zstd\'s dict that the encoder reads.\ntype dict struct {\n'+FP.fields('dict',['id','litEnc','llEnc, ofEnc, mlEnc','offsets','content']).replace('huff0.','huff0')+'\n}\n',
+ '// encoderOptions has the fields of zstd\'s encoderOptions that encodeAll reads.\ntype encoderOptions struct {\n'+FP.fields('encoderOptions',['single','pad','blockSize','windowSize','crc','fullZero','noEntropy','allLitEntropy'])+'\n}\n',
+ lean(SEEDC)+SEEDS[0][SEEDS[0].index('func seed('):],
+ '// begin is what resetBase does to a block and its encoders, with reset, initNewEncode and seedPrevFromDict, which it calls.\n//\n'+lean(BEGINC)+'func begin(b *blockEnc, d *dict, litEnc *huff0Scratch, llCur, ofCur, mlCur, llPrev, ofPrev, mlPrev *fseEncoder) (dictLitEnc *huff0Scratch) {\n\tb.last = false\n\tlitEnc.Reuse = huff0ReusePolicyNone\n\tcompareSwap(compModePredefined, llCur, llPrev)\n\tcompareSwap(compModePredefined, mlCur, mlPrev)\n\tcompareSwap(compModePredefined, ofCur, ofPrev)\n\tif d == nil {\n\t\treturn nil\n\t}\n\tseed(0, llPrev, d.llEnc)\n\tseed(2, mlPrev, d.mlEnc)\n\tseed(1, ofPrev, d.ofEnc)\n\treturn unused(d.litEnc, false)\n}\n',
+ '// encodeOne is what encodeAll does with an input that fits in one block.\n//\n'+lean(ONEC)+f'func encodeOne(o encoderOptions, d *dict, f *finder, window int, {STATE}, src, dst []byte) (result []byte) {{\n\tdictLitEnc := {BEGUN}\n\tb.last = true\n\t{FINDING("nil","src")}\tvar err error\n\tresult, _, err = {CODED("dst","src")}\n\tif err != nil {{\n\t\tpanic(err)\n\t}}\n\treturn result\n}}\n',
+ *map(FP.fn,FILEC))
+FP.done()
 E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED+WRITES+HEADERS+HUFFED+BLOCKS]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
 E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio, ultra bool\n'+E.fields('blockEnc',['last','dictMargin','seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',

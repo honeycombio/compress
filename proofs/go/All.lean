@@ -29,6 +29,7 @@ import encgo.lits
 import encgo.blocks
 import encgo.block
 import encgo.whole
+import encgo.file
 import encgo.huff0
 import fencgo.main
 import fencgo.header
@@ -41,6 +42,7 @@ import Bridge.WrittenFacts
 import Bridge.FrontFacts
 import Bridge.OneBlock
 import Bridge.FileFacts
+import Bridge.WholeFacts
 import Bridge.DictFacts
 import Bridge.FitFacts
 import Bridge.Enc
@@ -100,6 +102,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms encgo.blockEnc.encodeRLE.correct
 #print axioms encgo.blockEnc.encodeBlock.correct
 #print axioms encgo.blockEnc.encode.correct
+#print axioms encgo.encodeAll.correct
 #print axioms encgo.huff0_possible
 #print axioms Zstd.Enc.fits_of
 #print axioms fencgo.Compress.correct
@@ -107,6 +110,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms Zstd.Written.readBack
 #print axioms Zstd.Written.assumed
 #print axioms Zstd.Written.oneFrame
+#print axioms Zstd.Written.oneFile
 #print axioms treego.Scratch.buildCTableLog.correct
 #print axioms streamgo.Scratch.compress1xDo.correct
 #print axioms streamgo.Scratch.compress4X.correct

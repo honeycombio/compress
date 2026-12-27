@@ -27,6 +27,7 @@
 /encgo/counts.go
 /encgo/ctable.go
 /encgo/encode.go
+/encgo/file.go
 /encgo/header.go
 /encgo/lits.go
 /encgo/split.go
