@@ -32,56 +32,10 @@ theorem put_drop {N p v n : Nat} : (below (put N p v n) (p + n)).drop n = below 
 theorem exact_push {L : Nat} {c : List Int} {T : Zstd.Enc.Table} (f : T.For L c) {s i a N p : Nat} {ws : List Nat} (hi : i < c.length) (h0 : c.getD i 0 ≠ 0) (s1 : 2 ^ L ≤ s) (s2 : s < 2 * 2 ^ L)
     (hN : N < 2 ^ p) (h : Exact (cell L c) a (s - 2 ^ L) (below N p) ws) :
     Exact (cell L c) (T.step s i - 2 ^ L) a (below (put N p s (T.out s i)) (p + T.out s i)) (i :: ws) := by
-  obtain ⟨-, -, -, -, -, e1, e2, e3⟩ := f i s hi h0 s1 s2
+  obtain ⟨-, -, -, -, -, e1, e2, e3⟩ := f.1 i s hi h0 s1 s2
   have q := Exact.next (t := cell L c) (state := T.step s i - 2 ^ L) (other := a) (bs := below (put N p s (T.out s i)) (p + T.out s i)) (ws := ws)
     (by rw [e2, below_length]; omega) (by rw [e2, put_value hN, e3, put_drop]; exact h)
   rwa [e1] at q
-/-- What `init` starts from: the first cell of the symbol. It needs bits, so the stream can end there. -/
-theorem first_of {L : Nat} {c : List Int} {T : Zstd.Enc.Table} (v : Valid L c)
-    (n : ∀ u, u < 2 ^ L → T.next (first c (symbol (2 ^ L) c u) + before L c u (symbol (2 ^ L) c u)) = 2 ^ L + u)
-    (e : ∀ i, i < c.length → c.getD i 0 ≠ 0 → Zstd.Enc.Entry L (cells (c.getD i 0)) (first c i) (T.bits i) (T.find i))
-    {i : Nat} (hi : i < c.length) (h0 : c.getD i 0 ≠ 0) (few : cells (c.getD i 0) < 2 ^ L) :
-    let o := (T.bits i + 32768) / 65536
-    let lu := (((65536 * o - T.bits i) / 2 ^ o : Nat) : Int) + T.find i
-    T.bits i ≤ 65536 * o ∧ o ≤ L ∧ 0 ≤ lu ∧ lu.toNat < 2 ^ L ∧ 2 ^ L ≤ T.next lu.toNat ∧ T.next lu.toNat < 2 * 2 ^ L ∧
-      (cell L c (T.next lu.toNat - 2 ^ L)).sym = i ∧ 0 < (cell L c (T.next lu.toNat - 2 ^ L)).bits := by
-  have e := e i hi h0
-  have g := v.ge i
-  have fit := v.first_fit hi
-  have al := v.all hi
-  have hn : 1 ≤ cells (c.getD i 0) := by unfold cells; split <;> omega
-  have hs : cell L c = fun u => ⟨symbol (2 ^ L) c u, L - (cells (c.getD (symbol (2 ^ L) c u) 0) + before L c u (symbol (2 ^ L) c u)).log2,
-    (cells (c.getD (symbol (2 ^ L) c u) 0) + before L c u (symbol (2 ^ L) c u)) * 2 ^ (L - (cells (c.getD (symbol (2 ^ L) c u) 0) + before L c u (symbol (2 ^ L) c u)).log2) - 2 ^ L⟩ := rfl
-  obtain ⟨m, hm⟩ : ∃ m, cells (c.getD i 0) = m := ⟨_, rfl⟩
-  rw [hm] at e hn fit al few
-  have y : 2 ^ L ≤ 512 := Nat.pow_le_pow_right (n := 2) (by decide) v.log.2
-  have y1 : 32 ≤ 2 ^ L := Nat.pow_le_pow_right (n := 2) (i := 5) (by decide) v.log.1
-  have hb := e.bits
-  have key : ∃ o, (T.bits i + 32768) / 65536 = o ∧ o ≤ L ∧ T.bits i ≤ 65536 * o ∧ (65536 * o - T.bits i) / 2 ^ o = m := by
-    by_cases h1 : m = 1
-    · subst h1; rw [ite_eq_left rfl] at hb
-      have q : 65536 * L - (65536 * L - 2 ^ L) = 2 ^ L := by have := v.log.1; omega
-      exact ⟨L, by rw [hb]; have := v.log.1; omega, Nat.le_refl _, by rw [hb]; omega, by rw [hb, q]; exact Nat.div_self (Nat.two_pow_pos L)⟩
-    · rw [ite_eq_right h1] at hb
-      have l1 := Nat.log2_self_le (n := m - 1) (by omega)
-      have l2 := Nat.lt_log2_self (n := m - 1)
-      have l3 : (m - 1).log2 < L := (Nat.log2_lt (by omega)).2 (by omega)
-      generalize (m - 1).log2 = k at *
-      have p : m * 2 ^ (L - k) ≤ 2 * 2 ^ L := by
-        have : m * 2 ^ (L - k) ≤ 2 ^ (k + 1) * 2 ^ (L - k) := Nat.mul_le_mul_right _ (by omega)
-        rw [← Nat.pow_add, show k + 1 + (L - k) = L + 1 by omega, Nat.pow_succ] at this; omega
-      refine ⟨L - k, by rw [hb]; omega, by omega, by rw [hb]; omega, ?_⟩
-      rw [hb, show 65536 * (L - k) - (65536 * (L - k) - m * 2 ^ (L - k)) = m * 2 ^ (L - k) by omega]
-      exact Nat.mul_div_cancel _ (Nat.two_pow_pos _)
-  obtain ⟨o, o1, o2, o3, o4⟩ := key
-  obtain ⟨u, u1, u2, u3⟩ := Zstd.Fse.before_at (L := L) (c := c) (T := 2 ^ L) (i := i) (k := 0) (by omega)
-  have nx := n u u1
-  rw [u2, u3, Nat.add_zero] at nx
-  dsimp only
-  rw [o1, o4, show ((m : Nat) : Int) + T.find i = (first c i : Nat) by rw [e.find]; omega, Int.toNat_natCast, nx, Nat.add_sub_cancel_left, hs]
-  dsimp only
-  rw [u2, u3, hm, Nat.add_zero]
-  exact ⟨o3, o2, by omega, by omega, by omega, by omega, rfl, by have := (Nat.log2_lt (n := m) (k := L) (by omega)).2 few; omega⟩
 /-- **The end**: both states and the mark. The first state is read first. -/
 theorem exact_close {t : Nat → Cell} {L a b N p : Nat} {ws l : List Nat} (h : Exact t (a - 2 ^ L) (b - 2 ^ L) (below N p) ws) (hN : N < 2 ^ p) (a1 : 2 ^ L ≤ a) (a2 : a < 2 * 2 ^ L)
     (b1 : 2 ^ L ≤ b) (b2 : b < 2 * 2 ^ L) (hl : ∀ x ∈ l, x < 256) (e : stream l = put (put N p b L) (p + L) a L + 2 ^ (p + 2 * L)) (len : l.length = (p + 2 * L) / 8 + 1) :

@@ -30,7 +30,7 @@ theorem heldN.goes (h : ready d) (q : known d src) (hp : pre p src) (g : heldN d
   have hs := hp.2
   obtain ⟨m1, m2⟩ := (show Has (pr d) (nats src) from q) _ (nats_mem (k := i.toInt.toNat) (by omega))
   obtain ⟨_, _, g⟩ := g
-  obtain ⟨h1, h2, h3, -⟩ := h.at.2.2.2.1 _ _ m1 m2 g.b1 g.b2
+  obtain ⟨h1, h2, h3, -⟩ := h.at.2.2.2.1.1 _ _ m1 m2 g.b1 g.b2
   have t := tt_get (d := d) (k := (src.data[i.toInt.toNat]!).toNat) (by rw [h.at.2.2.1]; exact (src.data[i.toInt.toNat]!).toNat_lt)
   unfold fencgo.goes; dsimp only
   rw [hp.at (by omega), at_u8, ← t.1, ← t.2, h.at.2.1]
@@ -44,7 +44,7 @@ theorem heldN.step (h : ready d) (q : known d src) (hp : pre p src) (g : heldN d
   have t := tt_get (d := d) (k := (src.data[i.toInt.toNat]!).toNat) (by rw [h.at.2.2.1]; exact (src.data[i.toInt.toNat]!).toNat_lt)
   obtain ⟨m1, m2⟩ := (show Has (pr d) (nats src) from q) _ (nats_mem (k := i.toInt.toNat) (by omega))
   obtain ⟨x, e, g⟩ := g
-  obtain ⟨h1, -⟩ := h.at.2.2.2.1 _ _ m1 m2 g.b1 g.b2
+  obtain ⟨h1, -⟩ := h.at.2.2.2.1.1 _ _ m1 m2 g.b1 g.b2
   unfold gone at o; dsimp only at o
   rw [hp.at (by omega), at_u8, ← t.1, ← t.2] at o
   obtain ⟨o1, o2, o3, o4⟩ := o

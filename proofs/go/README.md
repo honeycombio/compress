@@ -88,7 +88,8 @@ gives the sequences back is proved in `proofs/Zstd/Enc/Inverse.lean`.
 **Encoding tables.** Given probabilities that `readNCount` would accept, for at most 255 symbols,
 `buildCTable` returns no error, and its tables fit the decoding table that RFC 8878 defines for the
 same probabilities: from the state and bits that they give for a symbol, a decoder gets that symbol
-and the state before it. `encgo/ctable.lean` and `Bridge/CodeFacts.lean` prove this. No assembly is
+and the state before it. The place that `cState.init` looks at for the last code of a block has a state for that
+code. `encgo/ctable.lean` and `Bridge/CodeFacts.lean` prove this. No assembly is
 involved. Such tables are what the loop in `encode` needs, for codes with a probability above 0, not too many
 extra bits, and a first state that is in the table: `FitsOf` says this.
 

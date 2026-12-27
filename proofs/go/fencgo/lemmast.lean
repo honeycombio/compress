@@ -1,4 +1,5 @@
 import fencgo.fencgo_gen
+import fencgo.lemmasc
 import encgo.lemmasd
 import Bridge.WrittenStream
 /-! fse's `buildCTable` is zstd's: what it knows of a `Scratch`, zstd's proof knows of an `fseEncoder` with the same fields. -/
@@ -151,7 +152,12 @@ theorem ready_of (g : entries v i n) (h2 : ¬ i < xs.len) (f : encgo.filed (enc 
   have t : ∃ i j, i ≠ j ∧ (probs v).getD i 0 ≠ 0 ∧ (probs v).getD j 0 ≠ 0 := by
     have e : probs v = probs d0 := by obtain ⟨a, b, c⟩ := q'; show encgo.pr _ = encgo.pr _; unfold encgo.pr; rw [a, c]
     rw [e]; exact t
-  exact ⟨vv, (sized.at sz).2.1, (sized.at sz).2.2, Zstd.Enc.for_of vv f en, fun k hk h0 => by refine Zstd.Written.first_of vv ?_ ?_ hk h0 (few_of vv t hk) <;> first | exact f | exact en⟩
+  exact ⟨vv, (sized.at sz).2.1, (sized.at sz).2.2, Zstd.Enc.for_of vv f en, fun k hk h0 => by
+    have b := (Zstd.Enc.start_of (T := tab v) vv f en hk h0).2.2.2.2.2.2.2
+    have h0 : (probs v).getD k 0 ≠ 0 := h0
+    have g := vv.ge k
+    have := (Nat.log2_lt (k := elg v) (show cells ((probs v).getD k 0) ≠ 0 by unfold cells; split <;> omega)).2 (few_of vv t hk)
+    exact Nat.lt_of_lt_of_eq (by omega) b.symm⟩
 /-- What `mid_low` and `mid_other` say, for what `vcgen` says where the two ways meet. -/
 theorem mid_of {a a' : Slice Int16} {h' : UInt32} (hv : encgo.valid (enc d0))
     (o : (d.norm.data[(conv (d.symbolLen - 1) : Int64).toInt.toNat]! = -1 ∧ ∃ (_ : Int16) (b : Slice Int16), (b.data.size = a.data.size ∧ ∀ k : Nat, b.data[k]! = if k = (conv (d.symbolLen - 1) + 1 : Int64).toInt.toNat then

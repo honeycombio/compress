@@ -4,13 +4,8 @@ namespace Zstd.Written
 open Zstd.Input
 open Zstd.Huff (stream)
 open Zstd.Fse (Cell cell cells first before symbol Valid)
-/-- Where a state starts with a symbol, as `init` finds it. -/
-abbrev startBits (T : Zstd.Enc.Table) (i : Nat) : Nat := (T.bits i + 32768) / 65536
-abbrev startPlace (T : Zstd.Enc.Table) (i : Nat) : Int := (((65536 * startBits T i - T.bits i) / 2 ^ startBits T i : Nat) : Int) + T.find i
-/-- What `init` finds is a cell of the symbol that needs bits. -/
-def Starts (T : Zstd.Enc.Table) (L : Nat) (c : List Int) : Prop := ∀ i, i < c.length → c.getD i 0 ≠ 0 →
-  T.bits i ≤ 65536 * startBits T i ∧ startBits T i ≤ L ∧ 0 ≤ startPlace T i ∧ (startPlace T i).toNat < 2 ^ L ∧ 2 ^ L ≤ T.next (startPlace T i).toNat ∧ T.next (startPlace T i).toNat < 2 * 2 ^ L ∧
-    (cell L c (T.next (startPlace T i).toNat - 2 ^ L)).sym = i ∧ 0 < (cell L c (T.next (startPlace T i).toNat - 2 ^ L)).bits
+/-- The cell that `init` finds needs bits, so the stream can end there. -/
+def Ends (T : Zstd.Enc.Table) (L : Nat) (c : List Int) : Prop := ∀ i, i < c.length → c.getD i 0 ≠ 0 → 0 < (cell L c (T.next (T.first i).toNat - 2 ^ L)).bits
 /-- All symbols of `src` have cells. -/
 def Has (c : List Int) (src : List Nat) : Prop := ∀ i ∈ src, i < c.length ∧ c.getD i 0 ≠ 0
 /-- The symbols from number `k` on are written. State `a` was the last to write, and `b` is next. -/
@@ -23,13 +18,15 @@ structure Midway (L : Nat) (c : List Int) (src : List Nat) (k a b : Nat) (w : Bi
   b2 : b < 2 * 2 ^ L
   back : Exact (cell L c) (a - 2 ^ L) (b - 2 ^ L) (below w.all w.at) (src.drop k)
 variable {T : Zstd.Enc.Table} {L : Nat} {c : List Int} {src : List Nat} {k a b : Nat} {w w' : Bits}
-theorem Midway.start (st : Starts T L c) (h : Has c src) (h2 : 2 ≤ src.length) (ha : a = T.next (startPlace T (src.getD (src.length - 2) 0)).toNat)
-    (hb : b = T.next (startPlace T (src.getD (src.length - 1) 0)).toNat) : Midway L c src (src.length - 2) a b ⟨0, 0, []⟩ := by
+theorem Midway.start (f : T.For L c) (st : Ends T L c) (h : Has c src) (h2 : 2 ≤ src.length) (ha : a = T.next (T.first (src.getD (src.length - 2) 0)).toNat)
+    (hb : b = T.next (T.first (src.getD (src.length - 1) 0)).toNat) : Midway L c src (src.length - 2) a b ⟨0, 0, []⟩ := by
   have g (j : Nat) (hj : j < src.length) : src.getD j 0 ∈ src := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; exact List.getElem_mem hj
   have x := h _ (g (src.length - 2) (by omega))
   have y := h _ (g (src.length - 1) (by omega))
-  obtain ⟨-, -, -, -, a1, a2, a3, a4⟩ := st _ x.1 x.2
-  obtain ⟨-, -, -, -, b1, b2, b3, b4⟩ := st _ y.1 y.2
+  obtain ⟨-, -, -, -, a1, a2, a3⟩ := f.2 _ x.1 x.2
+  have a4 := st _ x.1 x.2
+  obtain ⟨-, -, -, -, b1, b2, b3⟩ := f.2 _ y.1 y.2
+  have b4 := st _ y.1 y.2
   rw [← ha] at a1 a2 a3 a4; rw [← hb] at b1 b2 b3 b4
   refine ⟨⟨by simp, by simp⟩, by simp [Bits.at], a1, a2, b1, b2, ?_⟩
   have e : src.drop (src.length - 2) = [src.getD (src.length - 2) 0, src.getD (src.length - 1) 0] := by
@@ -43,7 +40,7 @@ theorem Midway.step (f : T.For L c) (hL : L ≤ 9) (h : Has c src) (g : Midway L
     (ad : w.Added w' b (T.out b (src.getD (k - 1) 0))) : Midway L c src (k - 1) (T.step b (src.getD (k - 1) 0)) a w' := by
   have m : src.getD (k - 1) 0 ∈ src := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; exact List.getElem_mem _
   obtain ⟨m1, m2⟩ := h _ m
-  obtain ⟨o1, -, -, s1, s2, -⟩ := f _ b m1 m2 g.b1 g.b2
+  obtain ⟨o1, -, -, s1, s2, -⟩ := f.1 _ b m1 m2 g.b1 g.b2
   obtain ⟨q1, q2, q3⟩ := ad.all g.ok
   have e : src.drop (k - 1) = src.getD (k - 1) 0 :: src.drop k := by
     rw [List.drop_eq_getElem_cons (by omega), show k - 1 + 1 = k by omega, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl

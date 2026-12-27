@@ -189,10 +189,9 @@ structure Placed (L : Nat) (c : List Int) (u : Nat) (cum : List Int) (next : Lis
 /-- The first `i` symbols have their entries. -/
 def Entries (L : Nat) (c : List Int) (i : Nat) (bits : List Nat) (find : List Int) : Prop :=
   ∀ j, j < i → c.getD j 0 ≠ 0 → Entry L (cells (c.getD j 0)) (first c j) (bits.getD j 0) (find.getD j 0)
-/-- **The table that `buildCTable` makes is one for the decoding table of RFC 8878.** -/
-theorem for_of {L : Nat} {c : List Int} {T : Table} (v : Valid L c)
+theorem steps_of {L : Nat} {c : List Int} {T : Table} (v : Valid L c)
     (n : ∀ u, u < 2 ^ L → T.next (first c (symbol (2 ^ L) c u) + before L c u (symbol (2 ^ L) c u)) = 2 ^ L + u)
-    (e : ∀ i, i < c.length → c.getD i 0 ≠ 0 → Entry L (cells (c.getD i 0)) (first c i) (T.bits i) (T.find i)) : T.For L c := by
+    (e : ∀ i, i < c.length → c.getD i 0 ≠ 0 → Entry L (cells (c.getD i 0)) (first c i) (T.bits i) (T.find i)) : T.Steps L c := by
   intro i s hi h0 s1 s2
   have e := e i hi h0
   have g := v.ge i
@@ -226,4 +225,53 @@ theorem for_of {L : Nat} {c : List Int} {T : Table} (v : Valid L c)
     exact Nat.mul_le_mul_right _ ((Nat.le_div_iff_mul_le p).2 (by rw [← Nat.pow_add, show L - o + o = L by omega]; exact s1))
   have := Nat.div_add_mod' s (2 ^ o)
   omega
+/-- What `init` starts from: the first cell of the symbol. -/
+theorem start_of {L : Nat} {c : List Int} {T : Table} (v : Valid L c)
+    (n : ∀ u, u < 2 ^ L → T.next (first c (symbol (2 ^ L) c u) + before L c u (symbol (2 ^ L) c u)) = 2 ^ L + u)
+    (e : ∀ i, i < c.length → c.getD i 0 ≠ 0 → Entry L (cells (c.getD i 0)) (first c i) (T.bits i) (T.find i))
+    {i : Nat} (hi : i < c.length) (h0 : c.getD i 0 ≠ 0) :
+    T.bits i ≤ 65536 * T.lead i ∧ T.lead i ≤ L ∧ 0 ≤ T.first i ∧ (T.first i).toNat < 2 ^ L ∧ 2 ^ L ≤ T.next (T.first i).toNat ∧ T.next (T.first i).toNat < 2 * 2 ^ L ∧
+      (Fse.cell L c (T.next (T.first i).toNat - 2 ^ L)).sym = i ∧ (Fse.cell L c (T.next (T.first i).toNat - 2 ^ L)).bits = L - (cells (c.getD i 0)).log2 := by
+  have e := e i hi h0
+  have g := v.ge i
+  have fit := v.first_fit hi
+  have al := v.all hi
+  have hn : 1 ≤ cells (c.getD i 0) := by unfold cells; split <;> omega
+  have hs : Fse.cell L c = fun u => ⟨symbol (2 ^ L) c u, L - (cells (c.getD (symbol (2 ^ L) c u) 0) + before L c u (symbol (2 ^ L) c u)).log2,
+    (cells (c.getD (symbol (2 ^ L) c u) 0) + before L c u (symbol (2 ^ L) c u)) * 2 ^ (L - (cells (c.getD (symbol (2 ^ L) c u) 0) + before L c u (symbol (2 ^ L) c u)).log2) - 2 ^ L⟩ := rfl
+  obtain ⟨m, hm⟩ : ∃ m, cells (c.getD i 0) = m := ⟨_, rfl⟩
+  rw [hm] at e hn fit al
+  have y : 2 ^ L ≤ 512 := Nat.pow_le_pow_right (n := 2) (by decide) v.log.2
+  have y1 : 32 ≤ 2 ^ L := Nat.pow_le_pow_right (n := 2) (i := 5) (by decide) v.log.1
+  have hb := e.bits
+  have key : ∃ o, (T.bits i + 32768) / 65536 = o ∧ o ≤ L ∧ T.bits i ≤ 65536 * o ∧ (65536 * o - T.bits i) / 2 ^ o = m := by
+    by_cases h1 : m = 1
+    · subst h1; rw [ite_eq_left rfl] at hb
+      have q : 65536 * L - (65536 * L - 2 ^ L) = 2 ^ L := by have := v.log.1; omega
+      exact ⟨L, by rw [hb]; have := v.log.1; omega, Nat.le_refl _, by rw [hb]; omega, by rw [hb, q]; exact Nat.div_self (Nat.two_pow_pos L)⟩
+    · rw [ite_eq_right h1] at hb
+      have l1 := Nat.log2_self_le (n := m - 1) (by omega)
+      have l2 := Nat.lt_log2_self (n := m - 1)
+      have l3 : (m - 1).log2 < L := (Nat.log2_lt (by omega)).2 (by omega)
+      generalize (m - 1).log2 = k at *
+      have p : m * 2 ^ (L - k) ≤ 2 * 2 ^ L := by
+        have : m * 2 ^ (L - k) ≤ 2 ^ (k + 1) * 2 ^ (L - k) := Nat.mul_le_mul_right _ (by omega)
+        rw [← Nat.pow_add, show k + 1 + (L - k) = L + 1 by omega, Nat.pow_succ] at this; omega
+      refine ⟨L - k, by rw [hb]; omega, by omega, by rw [hb]; omega, ?_⟩
+      rw [hb, show 65536 * (L - k) - (65536 * (L - k) - m * 2 ^ (L - k)) = m * 2 ^ (L - k) by omega]
+      exact Nat.mul_div_cancel _ (Nat.two_pow_pos _)
+  obtain ⟨o, o1, o2, o3, o4⟩ := key
+  obtain ⟨u, u1, u2, u3⟩ := before_at (L := L) (c := c) (T := 2 ^ L) (i := i) (k := 0) (by omega)
+  have nx := n u u1
+  rw [u2, u3, Nat.add_zero] at nx
+  unfold Table.first Table.lead
+  rw [o1, o4, show ((m : Nat) : Int) + T.find i = (first c i : Nat) by rw [e.find]; omega, Int.toNat_natCast, nx, Nat.add_sub_cancel_left, hs]
+  dsimp only
+  rw [u2, u3, hm, Nat.add_zero]
+  exact ⟨o3, o2, by omega, by omega, by omega, by omega, rfl, rfl⟩
+/-- **The table that `buildCTable` makes is one for the decoding table of RFC 8878.** -/
+theorem for_of {L : Nat} {c : List Int} {T : Table} (v : Valid L c)
+    (n : ∀ u, u < 2 ^ L → T.next (first c (symbol (2 ^ L) c u) + before L c u (symbol (2 ^ L) c u)) = 2 ^ L + u)
+    (e : ∀ i, i < c.length → c.getD i 0 ≠ 0 → Entry L (cells (c.getD i 0)) (first c i) (T.bits i) (T.find i)) : T.For L c :=
+  ⟨steps_of v n e, fun _ hi h0 => by obtain ⟨a, b, c, d, e, f, g, -⟩ := start_of v n e hi h0; exact ⟨a, b, c, d, e, f, g⟩⟩
 end Zstd.Enc

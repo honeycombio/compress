@@ -7,7 +7,7 @@ abbrev lg (d : Scratch) : Nat := d.actualTableLog.toNat
 abbrev tab (d : Scratch) : Zstd.Enc.Table := ⟨fun i => (d.ct.symbolTT.data.toList.map (·.deltaNbBits.toNat)).getD i 0, fun i => (d.ct.symbolTT.data.toList.map (·.deltaFindState.toInt)).getD i 0, fun _ => 0,
   fun i => (d.ct.stateTable.data.toList.map (·.toNat)).getD i 0⟩
 variable {d : Scratch} {src p p' : Slice UInt8} {a b s s' : UInt16} {w w' : bitWriter} {i : Int64}
-theorem ready.at (h : ready d) : Zstd.Fse.Valid (lg d) (pr d) ∧ d.ct.stateTable.data.size = 2 ^ lg d ∧ d.ct.symbolTT.data.size = 256 ∧ (tab d).For (lg d) (pr d) ∧ Starts (tab d) (lg d) (pr d) := h
+theorem ready.at (h : ready d) : Zstd.Fse.Valid (lg d) (pr d) ∧ d.ct.stateTable.data.size = 2 ^ lg d ∧ d.ct.symbolTT.data.size = 256 ∧ (tab d).For (lg d) (pr d) ∧ Ends (tab d) (lg d) (pr d) := h
 theorem log_le (h : ready d) : lg d ≤ 9 ∧ 2 ^ lg d ≤ 512 := by
   have := h.at.1.log.2; exact ⟨this, Nat.pow_le_pow_right (n := 2) (by decide) this⟩
 theorem tt_get {k : Nat} (h : k < d.ct.symbolTT.data.size) : (tab d).bits k = (d.ct.symbolTT.data[k]!).deltaNbBits.toNat ∧ (tab d).find k = (d.ct.symbolTT.data[k]!).deltaFindState.toInt := by
@@ -19,7 +19,7 @@ theorem nats_mem {k : Nat} (h : k < src.data.size) : (src.data[k]!).toNat ∈ na
   rw [← nats_get h, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h)]; exact List.getElem_mem _
 theorem lands_of (h : ready d) (q : known d src) {k : Nat} (hk : k < src.data.size) : lands d.ct.stateTable d.ct.symbolTT.data[(conv src.data[k]! : Int64).toInt.toNat]! := by
   obtain ⟨m1, m2⟩ := (show Has (pr d) (nats src) from q) _ (nats_mem hk)
-  obtain ⟨h1, h2, h3, h4, -⟩ := h.at.2.2.2.2 _ m1 m2
+  obtain ⟨h1, h2, h3, h4, -⟩ := h.at.2.2.2.1.2 _ m1 m2
   have t := tt_get (d := d) (k := (src.data[k]!).toNat) (by rw [h.at.2.2.1]; exact (src.data[k]!).toNat_lt)
   have l := log_le h
   unfold lands; dsimp only
@@ -35,7 +35,7 @@ theorem held_start (h : ready d) (q : known d src) {i j : Nat} {bw : bitWriter} 
   rw [at_u8, ← (t i).1, ← (t i).2, ← nats_get (by omega)] at x
   rw [at_u8, ← (t j).1, ← (t j).2, ← nats_get (by omega)] at y
   refine ⟨[], by rw [show bw.out = d.Out from o]; simp, ?_⟩
-  have g := Midway.start h.at.2.2.2.2 (show Has (pr d) (nats src) from q) (a := a.toNat) (b := b.toNat) (by omega) (by rw [x, l, hi]) (by rw [y, l, hj])
+  have g := Midway.start h.at.2.2.2.1 h.at.2.2.2.2 (show Has (pr d) (nats src) from q) (a := a.toNat) (b := b.toNat) (by omega) (by rw [x, l, hi]) (by rw [y, l, hj])
   rw [l, ← hp] at g
   rw [show bw.bitContainer.toNat = 0 by omega, show bw.nBits.toNat = 0 by omega]; exact g
 end fencgo
