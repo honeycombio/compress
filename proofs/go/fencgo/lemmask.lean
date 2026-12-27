@@ -1,3 +1,4 @@
+import encgo.close
 import fencgo.lemmasm
 import Bridge.WrittenFacts
 /-! What huff0's `appendHeader` needs: the weights, their histogram, and the two forms of a header. -/

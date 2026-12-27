@@ -110,7 +110,7 @@ SHARED={
  'zstd/seqdec_asm.go':{'func (s *sequenceDecs) decode(':('br|in|dt','deab54fd113561b4'),
   'func (s *sequenceDecs) executeSimple(':('out|hist|literals','382b11eb0ae524d6'),
   'func (s *sequenceDecs) decodeSyncSimple(':('br|in|dt|out|hist|dict|literals','fb4d86775cf8d8b8')},
- 'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf')},
+ 'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8')},
  'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr\\.out','17f7a7efb562d8e1')},
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress4X(':('dst|out','f2f5305d2368287e')},
  'huff0/decompress.go':{'func ReadTable(':('huffWeight|hw|w|b|fse','1ce6eaf777bf6f64')},
@@ -765,17 +765,74 @@ decreases rest(*s, position)'''),
 ('		for u, v := range s.ct.tableSymbol {',f'invariant {KEEP} && spread(*s) && placed(*s, cumul, u)'),
 ('		for i, v := range head(s.norm, s.symbolLen) {',f'invariant {KEEP} && filed(*s) && entries(*s, i, total)'),
 ]
-ELOOPS+=table(KEEP,'gone')
+# The loops of normalizeCount and normalizeCount2, zstd's and fse's. N is how many values are counted, if the words don't know it from the struct.
+HC='for i, cnt := range headCount(s.count, s.symbolLen) {\n'
+UN='s != nil && uncounted(*old(s), *s)'
+def counts(N,has=UN): return [('	'+HC+'		// already handled',f'invariant {has} && first1(*s, {N}i, stillToDistribute, largest, largestP)'),
+('	'+HC+'		if cnt == 0 {\n			s.norm[i] = 0\n			continue\n		}\n		if cnt <= lowThreshold {\n			s.norm[i] = -1\n			distributed++',f'invariant {UN} && rare(*s, {N}i, distributed, total, lowOne)'),
+('		'+HC+'			if (s.norm[i] == notYetAssigned) && (cnt <= lowOne) {',f'invariant {UN} && second(*s, {N}i, distributed, total, lowOne)'),
+('	'+HC+'		if s.norm[i] == notYetAssigned {',f'invariant {UN} && rest1(*s, i, distributed, total, mid, rStep, tmpTotal)'),
+('		for i := uint32(0); toDistribute > 0; i = (i + 1) % (uint32(s.symbolLen)) {',f'invariant {UN} && rounds(*s, i, toDistribute)\ndecreases turns(*s, i, toDistribute)')]
+ELOOPS+=table(KEEP+' && aside(*old(s), *s)','gone')+counts('length, ','s != nil && renormed(*old(s), *s, tableLog)')
+COUNTS='go2lean has no range over a part of an array: the loop goes over a copy'
+ECUTS+=[('for i, cnt := range s.count[:s.symbolLen] {','for i, cnt := range headCount(s.count, s.symbolLen) {',COUNTS),
+('''		if debugAsserts {
+			err = s.validateNorm()
+			if err != nil {
+				return err
+			}
+		}
+''','','what Go never runs is left out'),
+('''	if debugAsserts {
+		err := s.validateNorm()
+		if err != nil {
+			return err
+		}
+	}
+''','','what Go never runs is left out')]
+OUT='go2lean does not assign to a parameter that a function writes to: out begins as a copy'
+ECUTS+=[('writeCount(out []byte) ([]byte, error) {\n','writeCount(dst []byte) ([]byte, error) {\n	out := slices.Clone(dst)\n',OUT),('		return append(out, s.rleVal), nil\n','		out = append(out, s.rleVal)\n		return out, nil\n','go2lean wants an append in a statement of its own'),
+('''	if cap(out) < outP+maxHeaderSize {
+		out = append(out, make([]byte, maxHeaderSize*3)...)
+		out = out[:len(out)-maxHeaderSize*3]
+	}
+	out = out[:outP+maxHeaderSize]
+''','	out = grow(out, maxHeaderSize)\n','go2lean has no capacity: grow has the least that Go guarantees, and puts the longer slice in new memory'),
+('fmt.Errorf("internal error: %d > %d, maxheader: %d, sl: %d, tl: %d, normcount: %v", outP+2, len(out), maxHeaderSize, s.symbolLen, int(tableLog), s.norm[:s.symbolLen])','errors.New("internal error: too long")','the text of an error')]
+def cw(i,p): return f'counting(*s, dst, {i}, remaining, {p}, bitStream, bitCount, out, outP)'
+ELOOPS+=[
+('	for remaining > 1 {',f'''invariant {cw('charnum','previous0')} && 1 <= bitCount && bitCount <= 16
+invariant power(threshold, nbBits) && threshold <= remaining && int(remaining) < 2*int(threshold)
+decreases 300 - int(charnum)'''),
+('			for s.norm[charnum] == 0 {','''invariant zeros(*s, start, charnum)
+decreases 300 - int(charnum)'''),
+('			for charnum >= start+24 {',f'''invariant {cw('start','true')} && 1 <= bitCount && bitCount <= 16 && zeros(*s, start, charnum)
+decreases 300 - int(start)'''),
+('			for charnum >= start+3 {',f'''invariant {cw('start','true')} && owed(start, charnum, bitCount) && zeros(*s, start, charnum)
+decreases 300 - int(start)'''),
+('		for remaining < threshold {','''invariant power(threshold, nbBits) && 1 <= remaining && int(remaining) < 2*int(threshold)
+decreases threshold'''),
+]
 ECONTRACTS={
 'func tableStep(':'''requires tableSize <= 512
 ensures steps(tableSize, result)''',
-'func highBit(':'''requires val != 0 && val < 65536
+'func highBit(':'''requires val < 65536
 ensures logOf(val, n)''',
 'func (s *fseEncoder) allocCtable(':'''requires s != nil && s.actualTableLog <= 9
-ensures s != nil && same(*old(s), *s) && sized(*s)''',
+ensures s != nil && same(*old(s), *s) && sized(*s) && aside(*old(s), *s)''',
 'func (s *fseEncoder) buildCTable(':'''requires s != nil && valid(*s)
-ensures result == nil && s != nil && same(*old(s), *s) && sized(*s) && encodes(*s)''',
+ensures result == nil && s != nil && same(*old(s), *s) && sized(*s) && encodes(*s) && aside(*old(s), *s)''',
+'func (s *fseEncoder) optimalTableLog(':'''requires s != nil && histogram(*s, length) && 8 <= maxLog && maxLog <= 9
+ensures s != nil && relogged(*old(s), *s) && s.actualTableLog <= maxLog && tally(*s, length)''',
+'func (s *fseEncoder) normalizeCount2(':'''requires s != nil && tally(*s, length)
+ensures result == nil && s != nil && uncounted(*old(s), *s) && shared(*s)''',
+'func (s *fseEncoder) normalizeCountMax(':'''requires s != nil && histogram(*s, length) && !s.reUsed && 8 <= maxLog && maxLog <= 9
+ensures result == nil && s != nil && normalized(*old(s), *s) && 5 <= s.actualTableLog && s.actualTableLog <= maxLog && s.useRLE == (s.maxCount == length)
+ensures !s.useRLE ==> shared(*s) && sized(*s) && encodes(*s)''',
+'func (s *fseEncoder) writeCount(':'''requires s != nil && len(dst) < 1<<45 && (!s.useRLE && !s.preDefined && !s.reUsed ==> describable(*s))
+ensures result1 == nil && headed(*s, dst, result0)''',
 }
+COUNTED=['func (s *fseEncoder) '+x+'(' for x in ('optimalTableLog','normalizeCountMax','normalizeCount2','writeCount')]
 E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go'],ECUTS,ELOOPS,ECONTRACTS)
 E.write('encode.go','import "slices"\n',E.find('^const seqMaxBytes = .*$','seqMaxBytes').group(0)+'\n',*(E.decl(f'type {t} struct') for t in ('symbolTransform','seq','bitState')),
 '''// encodeSeqs is the loop of encode that writes the sequences, as a function of its own: its parameters are the variables that encode has there,
@@ -792,7 +849,8 @@ f'''func encodeSeqs(seqs []seq, seq int, wrOut []byte, w bitState, {TT}, ofState
 '''+E.piece('	for seq >= 0 {\n		n := (len(buf)','	wr.bitContainer, wr.nBits, wr.out =')+'''	return buf, w, ofState, mlState, llState
 }
 ''')
-E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,ECONTRACTS))
+E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED]))
+E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
 E.done()
 
 # fse's Decompress, which decodes the weights of a Huffman table for huff0.
@@ -983,12 +1041,7 @@ WCUTS+=[('	for i, v := range s.count[:] {\n','	for i, v := range s.count {\n','g
 # What holds while the zeros behind a zero are written: those before start are, those up to charnum are not.
 OWED='''invariant counting(*s, start, remaining, true, bitStream, bitCount, out, outP) && space(*s, start, remaining, true, bitCount, outP)
 invariant 1 <= bitCount && bitCount+uint(charnum) <= uint(start)+28 && roomy(*s, out) && zeros(*s, start, charnum)'''
-HC='for i, cnt := range headCount(s.count, s.symbolLen) {\n'
-WLOOPS=[('	'+HC+'		// already handled','invariant s != nil && uncounted(*old(s), *s) && first1(*s, i, stillToDistribute, largest, largestP)'),
-('	'+HC+'		if cnt == 0 {','invariant s != nil && uncounted(*old(s), *s) && rare(*s, i, distributed, total, lowOne)'),
-('		'+HC+'			if (s.norm[i] == notYetAssigned) && (cnt <= lowOne) {','invariant s != nil && uncounted(*old(s), *s) && half(*s, distributed, total) && enough(total, lowOne, toDistribute, i)'),
-('	'+HC+'		if s.norm[i] == notYetAssigned {','invariant s != nil && uncounted(*old(s), *s) && rest1(*s, i, distributed, total, mid, rStep, tmpTotal)'),
-('	for i := uint8(0); i < nbBytes; i++ {',"""invariant b != nil && b.bitContainer == old(b).bitContainer && aligning(*old(b), b.out, i) && i <= nbBytes
+WLOOPS=counts('')+[('	for i := uint8(0); i < nbBytes; i++ {',"""invariant b != nil && b.bitContainer == old(b).bitContainer && aligning(*old(b), b.out, i) && i <= nbBytes
 decreases int(nbBytes) - int(i)"""),
 ('		for ; len(src) >= 4; src = src[:len(src)-4] {','''invariant s != nil && bw != nil && clean(*bw) && bw.nBits <= 63 && pre(src, old(src)) && int(len(src))%4 == 0 && held(*s, old(src), src, c1.state, c2.state, *bw)
 decreases len(src)''',True),
@@ -1003,7 +1056,6 @@ decreases 300 - int(start)'''),
 decreases 300 - int(start)'''),
 ('		for remaining < threshold {','''invariant power(threshold, nbBits) && 1 <= remaining && int(remaining) < 2*int(threshold)
 decreases threshold'''),
-('		for i := uint32(0); toDistribute > 0; i = (i + 1) % (uint32(s.symbolLen)) {','decreases toDistribute'),
 ('	for _, v := range in {\n		s.count[v]++','invariant s != nil && len(s.count) == 256'),
 ]
 WCUTS+=[('	return s.count[:]\n','	return slices.Clone(s.count[:])\n','the memory of the histogram, as in appendHeader')]
@@ -1040,7 +1092,7 @@ ensures s != nil && bw != nil && unwritten(*old(s), *s) && (result == nil ==> co
 WCONTRACTS.update({
 'func tableStep(':ECONTRACTS['func tableStep('],
 'func highBits(':ECONTRACTS['func highBit('],
-'func (s *Scratch) allocCtable(':ECONTRACTS['func (s *fseEncoder) allocCtable(']+' && eq(s.Out, old(s).Out) && counted(*old(s), *s)',
+'func (s *Scratch) allocCtable(':ECONTRACTS['func (s *fseEncoder) allocCtable('].replace('aside(*old(s), *s)','eq(s.Out, old(s).Out) && counted(*old(s), *s)'),
 'func (b byteReader) remain() ':'''requires 0 <= b.off && b.off <= len(b.b)
 ensures result == len(b.b)-b.off''',
 'func (s *Scratch) normalizeCount(':'''requires s != nil && tally(*s)

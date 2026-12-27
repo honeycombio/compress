@@ -20,7 +20,7 @@ func head(norm [256]int16, n uint16) []int16 { return slices.Clone(norm[:n]) }
 // headCount is count[:n].
 //
 //lean:requires len(count) == 256 && n <= 256
-//lean:ensures len(result) == int(n) && tells(count, result)
+//lean:ensures len(result) == int(n) && tells(count, n, result)
 func headCount(count [256]uint32, n uint16) []uint32 { return slices.Clone(count[:n]) }
 
 // SetHistogram puts back what Histogram gives. In Go they are the same memory.

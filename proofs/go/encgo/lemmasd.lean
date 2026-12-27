@@ -114,11 +114,11 @@ theorem mid_of {xs : Slice Int16} (hv : valid d0)
         (conv (conv (d.symbolLen - 1) : Int64) : UInt8) else w.ct.tableSymbol.data[k]!) ∧ v = { w with ct := { w.ct with tableSymbol := t } } ∧ h' = h - 1 ∧ a' = b) ∨
       ¬ d.norm.data[(conv (d.symbolLen - 1) : Int64).toInt.toNat]! = -1 ∧ ∃ (_ : Int16) (b : Slice Int16), (b.data.size = a.data.size ∧ ∀ k : Nat, b.data[k]! = if k = (conv (d.symbolLen - 1) + 1 : Int64).toInt.toNat then
         a.data[(conv (d.symbolLen - 1) : Int64).toInt.toNat]! + d.norm.data[(conv (d.symbolLen - 1) : Int64).toInt.toNat]! else a.data[k]!) ∧ v = d ∧ h' = h ∧ a' = b)
-    (q' : same d0 d) (z : sized d) (g : sums d a i) (l : lows d i h) (h0 : 0 ≤ i.toInt) (h1 : i.toInt ≤ Int64.toInt xs.len) (h2 : ¬ i < xs.len) {e : fseEncoder} (ls : (xs.data.size : Int) = (e.symbolLen - 1).toNat) (q : same d0 e) :
-    same d0 v ∧ sized v ∧ sums v a' (conv v.symbolLen) ∧ lows v (conv v.symbolLen) h' := by
+    (q' : same d0 d) (z : sized d) (g : sums d a i) (l : lows d i h) (h0 : 0 ≤ i.toInt) (h1 : i.toInt ≤ Int64.toInt xs.len) (h2 : ¬ i < xs.len) {e : fseEncoder} (ls : (xs.data.size : Int) = (e.symbolLen - 1).toNat) (q : same d0 e) (k : aside d0 d) :
+    aside d0 v ∧ same d0 v ∧ sized v ∧ sums v a' (conv v.symbolLen) ∧ lows v (conv v.symbolLen) h' := by
   rcases o with ⟨x, _, b, ⟨hb, eb⟩, _, rfl, t, ⟨ht, et⟩, rfl, rfl, rfl⟩ | ⟨x, _, b, ⟨hb, eb⟩, rfl, rfl, rfl⟩
-  · exact ⟨q', mid_low hv q' z g l h0 h1 h2 ls q x hb eb ht et⟩
-  · exact ⟨q', z, mid_other hv q' z g l h0 h1 h2 ls q x hb eb⟩
+  · exact ⟨k, q', mid_low hv q' z g l h0 h1 h2 ls q x hb eb ht et⟩
+  · exact ⟨k, q', z, mid_other hv q' z g l h0 h1 h2 ls q x hb eb⟩
 /-- Go's check of the sum holds. -/
 theorem check_of (hv : valid d0) (q : same d0 v) (g : sums v a (conv v.symbolLen)) : (conv (a.data[(conv v.symbolLen : Int64).toInt.toNat]!) : UInt32) = ts d0 := by
   have w := valid_same hv q
@@ -303,9 +303,9 @@ theorem more_entry {w : fseEncoder} {n : Int16} {hb : UInt32} (x : ¬ (xs.data[i
   have w' := valid_same hv q'
   have k := w'.nums; have m := q.nums; have m' := q'.nums.1; have p := pow_le w'
   obtain ⟨a1, a2, a3⟩ := high_arg x x0 b hv ls q h0 hi
-  have lg : hb.toNat = _ := lg
+  have lg : hb.toNat = if (conv (xs.data[i.toInt.toNat]! - 1) : UInt32) = 0 then _ else _ := lg
+  rw [ite_eq_right fun z => by rw [z] at a3; change 0 = _ at a3; omega, a3] at lg
   rw [q.2.1, ← q'.2.1] at a2
-  rw [a3] at lg
   obtain ⟨i1, i2⟩ := idx h0 hi (Nat.le_refl _)
   have y := head_val (v := v) hv b ls (Nat.le_refl _) q q' i1
   have c : cells (xs.data[i.toInt.toNat]!).toInt = (xs.data[i.toInt.toNat]!).toInt.toNat := cells_other (by omega)

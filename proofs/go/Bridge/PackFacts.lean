@@ -62,10 +62,6 @@ theorem upto_beyond {f : Nat → Nat} {m n : Nat} (h : ∀ k, m ≤ k → k < n 
     by_cases q : m = n + 1
     · rw [q]
     · simp only [upto, ih (fun k a b => h k a (by omega)) (by omega), h n (by omega) (by omega)]; omega
-theorem upto_mono {f g : Nat → Nat} {n : Nat} (h : ∀ k, k < n → f k ≤ g k) : upto f n ≤ upto g n := by
-  induction n with
-  | zero => exact Nat.le_refl _
-  | succ n ih => simp only [upto]; exact Nat.add_le_add (ih fun k hk => h k (by omega)) (h n (by omega))
 
 /-- All counts up to the last used symbol are those of the input. -/
 theorem Tally.sum {c src : List Nat} {n : Nat} (h : Tally c src) (l : Last c n) (b : ∀ x ∈ src, x < 256) : upto (fun k => c.getD k 0) n = src.length := by

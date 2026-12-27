@@ -2,6 +2,7 @@
 //
 //lean:import TCB.Enc
 //lean:import TCB.Code
+//lean:import TCB.Counts
 package encgo
 
 import "slices"
@@ -45,6 +46,36 @@ func sized(d fseEncoder) bool { return true }
 //lean:def (⟨fun c => (d.ct.symbolTT.data.toList.map (·.deltaNbBits.toNat)).getD c 0, fun c => (d.ct.symbolTT.data.toList.map (·.deltaFindState.toInt)).getD c 0, fun c => (d.ct.symbolTT.data.toList.map (·.outBits.toNat)).getD c 0, fun i => (d.ct.stateTable.data.toList.map (·.toNat)).getD i 0⟩ : Zstd.Enc.Table).For d.actualTableLog.toNat ((d.norm.data.toList.map (·.toInt)).take d.symbolLen.toNat)
 func encodes(d fseEncoder) bool { return true }
 
+// aside says that d and e have the same fields, but for the tables, zeroBits, and those of same.
+//
+//lean:def e.count = d.count ∧ e.maxCount = d.maxCount ∧ e.clearCount = d.clearCount ∧ e.useRLE = d.useRLE ∧ e.preDefined = d.preDefined ∧ e.reUsed = d.reUsed ∧ e.rleVal = d.rleVal ∧ e.maxBits = d.maxBits
+func aside(d, e fseEncoder) bool { return true }
+
+// histogram says that d has the counts of length codes, all of them below symbolLen, which is at most 53.
+//
+//lean:def d.norm.data.size = 256 ∧ d.count.data.size = 256 ∧ 1 ≤ d.symbolLen.toNat ∧ d.symbolLen.toNat ≤ 53 ∧ 1 ≤ length.toInt ∧ length.toInt < 65536 ∧ Zstd.Written.upto (Bridge.Sharing.ct d.count) d.symbolLen.toNat = length.toInt.toNat
+func histogram(d fseEncoder, length int) bool { return true }
+
+// normalized says that d and e have the same fields, but for the probabilities, their log, the tables, zeroBits and useRLE.
+//
+//lean:def e = { d with norm := e.norm, actualTableLog := e.actualTableLog, ct := e.ct, zeroBits := e.zeroBits, useRLE := e.useRLE } ∧ e.norm.data.size = 256
+func normalized(d, e fseEncoder) bool { return true }
+
+// shared says that each symbol that is used has a probability, no other has one, and that they add up to the size of the table.
+//
+//lean:def Bridge.Sharing.Done d.count d.symbolLen d.actualTableLog d.norm
+func shared(d fseEncoder) bool { return true }
+
+// describable says that writeCount can write the probabilities: they fill a table of 32 to 512 cells, and the last of them is not 0.
+//
+//lean:def Bridge.Writing.Table d.norm d.symbolLen d.actualTableLog
+func describable(d fseEncoder) bool { return true }
+
+// headed says that out is old and what says which table comes, and nothing more: the one code of the block, nothing if the decoder has the table, or the table as RFC 8878, 4.1.1, writes it.
+//
+//lean:def if d.useRLE = true then out.data.toList = old.data.toList ++ [d.rleVal] else if d.preDefined = true ∨ d.reUsed = true then out = old else Bridge.Writing.Tabled d.norm d.symbolLen d.actualTableLog old out
+func headed(d fseEncoder, old, out []byte) bool { return true }
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.
@@ -62,3 +93,9 @@ func grow(b []byte, n int) []byte {
 //lean:requires len(norm) == 256 && n <= 256
 //lean:ensures len(result) == int(n) && begins(norm, result)
 func head(norm [256]int16, n uint16) []int16 { return slices.Clone(norm[:n]) }
+
+// headCount is count[:n].
+//
+//lean:requires len(count) == 256 && n <= 256
+//lean:ensures len(result) == int(n) && tells(count, n, result)
+func headCount(count [256]uint32, n uint16) []uint32 { return slices.Clone(count[:n]) }

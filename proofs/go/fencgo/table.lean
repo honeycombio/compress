@@ -6,19 +6,7 @@ set_option experimental.vcgen true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace fencgo
-theorem highBits.correct : highBits.spec := by
-  intro v
-  vcgen [highBits, Go2Lean.Bits.Len32]
-  all_goals go_zeta
-  all_goals z_dead
-  all_goals z_ptr
-  all_goals try simp only [logOf_e]
-  all_goals first
-    | (exfalso; c_num)
-    | (show UInt32.toNat _ = _; with_reducible exact Bridge.log_low a! a!)
-    | (show UInt32.toNat _ = _; with_reducible exact Bridge.log_high (UInt32.not_le.1 a!) a!)
-    | (rw [Bridge.conv8_i]; with_reducible exact Int.natCast_nonneg _)
-    | (refine Int.lt_of_lt_of_le (Bridge.byte_lt _) ?_; rw [Go2Lean.Bits.len8tab.size_eq]; decide)
+theorem highBits.correct : highBits.spec := encgo.highBit.correct
 go_spec highBits.correct
 theorem tableStep.correct : tableStep.spec := by
   intro t

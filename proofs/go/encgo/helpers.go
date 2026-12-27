@@ -2,6 +2,8 @@
 //
 //lean:import Bridge.EncFacts
 //lean:import Bridge.CodeFacts
+//lean:import Bridge.ShareNums
+//lean:import Bridge.CountNums
 package encgo
 
 // left is what gets smaller in the loop: a round without room for a sequence makes room for all of them.
@@ -83,12 +85,93 @@ func entries(d fseEncoder, i int, total int16) bool { return true }
 //lean:def ∀ k : Nat, k < r.data.size → r.data[k]! = norm.data[k]!
 func begins(norm [256]int16, r []int16) bool { return true }
 
-// logOf says that n is the number of the highest bit of v.
+// logOf says that n is the number of the highest bit of v, or -1 if v is 0.
 //
-//lean:def n.toNat = Nat.log2 v.toNat
+//lean:def n.toNat = if v = 0 then 4294967295 else Nat.log2 v.toNat
 func logOf(v, n uint32) bool { return true }
 
 // steps says that r is how far the next place is, in a table with t cells.
 //
 //lean:def r.toNat = Zstd.Fse.step t.toNat
 func steps(t, r uint32) bool { return true }
+
+// The rest is for normalizeCountMax. The words that Bridge/ShareNums.lean explains are for fse's normalizeCount too.
+
+// relogged says that d and e have the same fields, but for the log.
+//
+//lean:def e = { d with actualTableLog := e.actualTableLog }
+func relogged(d, e fseEncoder) bool { return true }
+
+// renormed says that d and e have the same fields, but for the probabilities, their log, which is log, and useRLE, which is false.
+//
+//lean:def ∃ ns : Slice Int16, e = { d with norm := ns, actualTableLog := log, useRLE := false } ∧ ns.data.size = d.norm.data.size
+func renormed(d, e fseEncoder, log uint8) bool { return true }
+
+// tells says that r has the first n counts.
+//
+//lean:def Bridge.Sharing.Heads count n r
+func tells(count [256]uint32, n uint16, r []uint32) bool { return true }
+
+// tally says that the log is good for these counts.
+//
+//lean:def Bridge.Sharing.Tally d.count d.symbolLen d.actualTableLog length.toInt.toNat ∧ d.norm.data.size = 256 ∧ 0 ≤ length.toInt
+func tally(d fseEncoder, length int) bool { return true }
+
+// uncounted says that d and e have the same fields, but for the probabilities.
+//
+//lean:def ∃ ns : Slice Int16, e = { d with norm := ns } ∧ ns.data.size = d.norm.data.size
+func uncounted(d, e fseEncoder) bool { return true }
+
+// first1 is FirstAt.
+//
+//lean:def Bridge.Sharing.FirstAt d.count d.actualTableLog d.norm length.toInt.toNat i still largest p
+func first1(d fseEncoder, length, i int, still int16, largest int, p int16) bool { return true }
+
+// rare is RareAt.
+//
+//lean:def Bridge.Sharing.RareAt d.count d.actualTableLog d.norm length.toInt.toNat i dist total one
+func rare(d fseEncoder, length, i int, dist, total, one uint32) bool { return true }
+
+// second is SecondAt.
+//
+//lean:def Bridge.Sharing.SecondAt d.count d.symbolLen d.actualTableLog d.norm length.toInt.toNat i dist total one
+func second(d fseEncoder, length, i int, dist, total, one uint32) bool { return true }
+
+// rest1 is RestAt.
+//
+//lean:def Bridge.Sharing.RestAt d.count d.symbolLen d.actualTableLog d.norm i dist total mid step t
+func rest1(d fseEncoder, i int, dist, total uint32, mid, step, t uint64) bool { return true }
+
+// rounds is RoundAt.
+//
+//lean:def Bridge.Sharing.RoundAt d.count d.symbolLen d.actualTableLog d.norm i left
+func rounds(d fseEncoder, i, left uint32) bool { return true }
+
+// turns is what gets smaller then.
+//
+//lean:def Bridge.Sharing.turns d.symbolLen d.norm i left
+func turns(d fseEncoder, i, left uint32) int { return 0 }
+
+// The rest is for writeCount: the words that Bridge/CountNums.lean explains.
+
+// counting is At.
+//
+//lean:def Bridge.Writing.At d.norm d.symbolLen d.actualTableLog old i most prev false c n out o
+func counting(d fseEncoder, old []byte, i uint16, most int16, prev bool, c uint32, n uint, out []byte, o int) bool {
+	return true
+}
+
+// power is Power.
+//
+//lean:def Bridge.Writing.Power t n
+func power(t int16, n uint) bool { return true }
+
+// zeros is Zeros.
+//
+//lean:def Bridge.Writing.Zeros d.norm d.symbolLen i j
+func zeros(d fseEncoder, i, j uint16) bool { return true }
+
+// owed is Waits.
+//
+//lean:def Bridge.Writing.Waits i j n
+func owed(i, j uint16, n uint) bool { return true }

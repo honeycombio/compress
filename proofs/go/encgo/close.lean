@@ -1,7 +1,9 @@
 import encgo.lemmasd
 import Bridge.Split
 /-! How the conditions of `buildCTable` are closed, zstd's and fse's: what both have in common. -/
-open Go2Lean Bridge
+open Go2Lean Std.WP Bridge
+set_option experimental.vcgen true
+set_option linter.unusedVariables false
 namespace encgo
 /-! A loop that counts to `n`. -/
 theorem up_int {i n : Int64} (hi : i < n) (h0 : 0 ≤ i.toInt) : (i + 1).toInt = i.toInt + 1 ∧ i.toInt < n.toInt := by
@@ -77,4 +79,29 @@ macro "t_nums" : tactic => `(tactic| (
     | (simp only [Bridge.next16] at *; c_num)
     | (refine Int.lt_of_lt_of_le (Bridge.byte_lt _) ?_; c_num)
     | skip))
+/-! `highBit` is the same function in zstd and fse. -/
+theorem nat_ne {v : UInt32} (h : ¬ v = 0) : ¬ (v.toNat : Int) = 0 := fun q => h (UInt32.toNat_inj.1 (Int.ofNat.inj q))
+theorem highBit.correct : highBit.spec := by
+  intro v
+  by_cases z : v = 0
+  · subst z
+    vcgen [highBit, Go2Lean.Bits.Len32]
+    all_goals go_zeta
+    all_goals z_dead
+    all_goals z_ptr
+    all_goals first
+      | (exfalso; c_num)
+      | decide +kernel
+      | (unfold logOf; decide +kernel)
+  vcgen [highBit, Go2Lean.Bits.Len32]
+  all_goals go_zeta
+  all_goals z_dead
+  all_goals z_ptr
+  all_goals first
+    | (exfalso; c_num)
+    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_low (nat_ne z) a!)
+    | (show UInt32.toNat _ = _; rw [ite_eq_right z]; with_reducible exact log_high (UInt32.not_le.1 a!) a!)
+    | (rw [conv8_i]; with_reducible exact Int.natCast_nonneg _)
+    | (refine Int.lt_of_lt_of_le (byte_lt _) ?_; rw [Go2Lean.Bits.len8tab.size_eq]; decide)
+go_spec highBit.correct
 end encgo

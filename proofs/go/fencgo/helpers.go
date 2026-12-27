@@ -3,7 +3,7 @@
 //lean:import TCB.Written
 //lean:import Bridge.WrittenState
 //lean:import Bridge.WrittenCount
-//lean:import Bridge.WrittenShare
+//lean:import Bridge.ShareNums
 package fencgo
 
 // clean says that no bits wait in b but those that nBits counts.
@@ -165,7 +165,7 @@ func begins(norm [256]int16, r []int16) bool { return true }
 
 // logOf says that n is the logarithm of v, rounded down.
 //
-//lean:def n.toNat = Nat.log2 v.toNat
+//lean:def n.toNat = if v = 0 then 4294967295 else Nat.log2 v.toNat
 func logOf(v, n uint32) bool { return true }
 
 // steps says that r is the step from one cell to the next.
@@ -229,50 +229,57 @@ func zeros(d Scratch, i, j uint16) bool { return true }
 
 // The rest is for normalizeCount. Its input is the histogram that huff0 gives for its weights.
 
-// tells says that r is the beginning of count.
-//
-//lean:def ∀ k : Nat, k < r.data.size → r.data[k]! = count.data[k]!
-func tells(count [256]uint32, r []uint32) bool { return true }
+// Bridge/ShareNums.lean explains the words from here to turns, which zstd's normalizeCountMax has too.
 
-// tally says that the counts are those of 2 to 65536 values, of at most 12 symbols, that at least two of the symbols are used, and the last one is. The table gets 32 or 64 cells.
+// tells says that r has the first n counts.
 //
-//lean:def d.norm.data.size = 256 ∧ d.count.data.size = 256 ∧ d.symbolLen.toNat ≤ 12 ∧ (d.actualTableLog.toNat = 5 ∨ d.actualTableLog.toNat = 6) ∧ 0 ≤ d.br.off.toInt ∧ d.br.off.toInt ≤ d.br.b.data.size ∧ (d.br.b.data.size - d.br.off.toInt.toNat) ≤ 65536 ∧ Zstd.Written.upto (fun j => (d.count.data[j]!).toNat) d.symbolLen.toNat = (d.br.b.data.size - d.br.off.toInt.toNat) ∧ (fun j => (d.count.data[j]!).toNat) (d.symbolLen.toNat - 1) ≠ 0 ∧ ∃ i j, i < j ∧ j < d.symbolLen.toNat ∧ (fun j => (d.count.data[j]!).toNat) i ≠ 0 ∧ (fun j => (d.count.data[j]!).toNat) j ≠ 0
+//lean:def Bridge.Sharing.Heads count n r
+func tells(count [256]uint32, n uint16, r []uint32) bool { return true }
+
+// tally says that the log is good for these counts: those of 2 to 65536 values, of at most 12 symbols, of which at least two are used, and the last one is. The table gets 32 or 64 cells.
+//
+//lean:def Bridge.Sharing.Tally d.count d.symbolLen d.actualTableLog (d.br.b.data.size - d.br.off.toInt.toNat) ∧ d.norm.data.size = 256 ∧ (0 ≤ d.br.off.toInt ∧ d.br.off.toInt ≤ d.br.b.data.size) ∧ d.symbolLen.toNat ≤ 12 ∧ (d.actualTableLog.toNat = 5 ∨ d.actualTableLog.toNat = 6) ∧ (d.count.data[d.symbolLen.toNat - 1]!).toNat ≠ 0 ∧ ∃ i j, i < j ∧ j < d.symbolLen.toNat ∧ (d.count.data[i]!).toNat ≠ 0 ∧ (d.count.data[j]!).toNat ≠ 0
 func tally(d Scratch) bool { return true }
 
 // uncounted says that d and e have the same fields, but for the probabilities.
 //
-//lean:def e.symbolLen = d.symbolLen ∧ e.actualTableLog = d.actualTableLog ∧ e.count = d.count ∧ e.br = d.br ∧ e.norm.data.size = d.norm.data.size
+//lean:def ∃ ns : Slice Int16, e = { d with norm := ns } ∧ ns.data.size = d.norm.data.size
 func uncounted(d, e Scratch) bool { return true }
 
 // shared says that each symbol that is used has a probability, no other has one, and that they add up to the size of the table.
 //
-//lean:def Zstd.Written.Shared d.actualTableLog.toNat d.symbolLen.toNat (fun j => (d.count.data[j]!).toNat) (fun j => (d.norm.data[j]!).toInt)
+//lean:def Bridge.Sharing.Done d.count d.symbolLen d.actualTableLog d.norm
 func shared(d Scratch) bool { return true }
 
-// first1 says that the first i symbols have their probabilities. What is left is still, and symbol largest has the most, p.
+// first1 is FirstAt.
 //
-//lean:def Zstd.Written.First d.actualTableLog.toNat (d.br.b.data.size - d.br.off.toInt.toNat) (fun j => (d.count.data[j]!).toNat) (fun j => (d.norm.data[j]!).toInt) i.toInt.toNat still.toInt largest.toInt.toNat p.toInt ∧ 0 ≤ largest.toInt
+//lean:def Bridge.Sharing.FirstAt d.count d.actualTableLog d.norm (d.br.b.data.size - d.br.off.toInt.toNat) i still largest p
 func first1(d Scratch, i int, still int16, largest int, p int16) bool { return true }
 
-// rare says that the first i symbols have one cell if they count at most one, and that the others wait. The first have dist cells, and all others count total.
+// rare is RareAt.
 //
-//lean:def Zstd.Written.Rare (d.br.b.data.size - d.br.off.toInt.toNat) one.toNat (fun j => (d.count.data[j]!).toNat) (fun j => (d.norm.data[j]!).toInt) i.toInt.toNat dist.toNat total.toNat
+//lean:def Bridge.Sharing.RareAt d.count d.actualTableLog d.norm (d.br.b.data.size - d.br.off.toInt.toNat) i dist total one
 func rare(d Scratch, i int, dist, total, one uint32) bool { return true }
 
-// half says that dist cells are given, and that the symbols that wait count total.
+// second is SecondAt.
 //
-//lean:def Zstd.Written.Half d.symbolLen.toNat (fun j => (d.count.data[j]!).toNat) (fun j => (d.norm.data[j]!).toInt) dist.toNat total.toNat
-func half(d Scratch, dist, total uint32) bool { return true }
+//lean:def Bridge.Sharing.SecondAt d.count d.symbolLen d.actualTableLog d.norm (d.br.b.data.size - d.br.off.toInt.toNat) i dist total one
+func second(d Scratch, i int, dist, total, one uint32) bool { return true }
 
-// enough says that the first i symbols take too little to leave nothing for those that wait.
+// rest1 is RestAt.
 //
-//lean:def ∃ t, 0 < t ∧ t ≤ 65536 ∧ one.toNat = t * 3 / (left.toNat * 2) ∧ t ≤ total.toNat + i.toInt.toNat * one.toNat ∧ 20 ≤ left.toNat ∧ left.toNat ≤ 64
-func enough(total, one, left uint32, i int) bool { return true }
-
-// rest1 says that no symbol of the first i waits. Those that waited have cells for t, less mid.
-//
-//lean:def Zstd.Written.Rest d.symbolLen.toNat (62 - d.actualTableLog.toNat) dist.toNat total.toNat mid.toNat step.toNat (fun j => (d.count.data[j]!).toNat) (fun j => (d.norm.data[j]!).toInt) i.toInt.toNat t.toNat
+//lean:def Bridge.Sharing.RestAt d.count d.symbolLen d.actualTableLog d.norm i dist total mid step t
 func rest1(d Scratch, i int, dist, total uint32, mid, step, t uint64) bool { return true }
+
+// rounds is RoundAt.
+//
+//lean:def Bridge.Sharing.RoundAt d.count d.symbolLen d.actualTableLog d.norm i left
+func rounds(d Scratch, i, left uint32) bool { return true }
+
+// turns is what gets smaller then.
+//
+//lean:def Bridge.Sharing.turns d.symbolLen d.norm i left
+func turns(d Scratch, i, left uint32) int { return 0 }
 
 // gathered says that d has the histogram of in, as huff0 makes it for weights, which are 0 to 11: the count of each symbol, how many there are up to the last one used, and the highest count.
 //

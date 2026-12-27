@@ -4,7 +4,7 @@
   check.py              everything but the proofs of the assembly itself: proofs/check/check.py checks those, and runs this too
   check.py STAGE        only that stage: fetch, model, proofs or report
   check.py --mistakes   then plants mistakes in the Go code around the call: Lean must reject each
-  check.py --all-mistakes   also those in readNCount: about half an hour each
+  check.py --all-mistakes   also those in readNCount and one in fse: about 4 minutes each
 
 GO2LEAN=dir uses that checkout of go2lean instead of the pinned commit. LEAN_NUM_THREADS and GOMAXPROCS limit the threads."""
 import concurrent.futures,glob,os,re,shutil,subprocess,sys,tempfile
@@ -23,7 +23,7 @@ def of(p,*xs): return STD+[f'{p}.{t}.trusted' for t in TRUSTED[p] if any(x in t 
 AXIOMS={**{a+'.contract':STD for a in ASM},**{'zstdgo.'+n:STD for n in ('fillDtable_possible','fillDtable_amd64','fillDtable_arm64')},**{'huffgo.'+n:STD for n in ('loop_amd64','loop_arm64','loop4_possible','loop4_amd64','loop4_arm64')},**{'decgo.'+n:STD for n in ('decode_amd64','decode_arm64','execute_amd64','execute_arm64','executes','decodeSync_amd64','decodeSync_arm64')},**{'encgo.'+n:STD for n in ('encode_amd64','encode_arm64')},'huffgo.loop_possible':STD[:2],
  'zstdgo.fseDecoder.readAndBuild.correct':of('zstdgo','fillDtable'),'huffgo.Decoder.Decompress1X.correct':of('huffgo','load','decompress1'),'huffgo.Decoder.Decompress4X.correct':of('huffgo','load','decompress4'),
  'decgo.sequenceDecs.decode.correct':of('decgo','decodeAsm'),'decgo.sequenceDecs.executeSimple.correct':of('decgo','execute'),
- 'decgo.sequenceDecs.decodeSyncSimple.correct':of('decgo','decodeSync'),'encgo.encodeSeqs.correct':of('encgo','encode'),'encgo.fseEncoder.buildCTable.correct':STD,'Zstd.Enc.fits_of':STD[:2],
+ 'decgo.sequenceDecs.decodeSyncSimple.correct':of('decgo','decodeSync'),'encgo.encodeSeqs.correct':of('encgo','encode'),'encgo.fseEncoder.buildCTable.correct':STD,'encgo.fseEncoder.normalizeCountMax.correct':STD,'encgo.fseEncoder.writeCount.correct':STD,'Zstd.Enc.fits_of':STD[:2],
  'zstdgo.meanings.correct':STD,'zstdgo.fseDecoder.rle.correct':STD,'zstdgo.predefined.correct':of('zstdgo','fillDtable'),'huffgo.ReadTable.correct':of('huffgo','fseWeights'),'huffgo.Scratch.fseWeights.contract':of('fsego','load64'),'huffgo.Scratch.fseWeights.possible':STD,'fsego.Decompress.correct':of('fsego','load64'),'decgo.sequenceDecs.initialize.correct':of('decgo','load32'),'decgo.bitReader.init.correct':of('decgo','load'),
  'fencgo.Compress.correct':STD,"fencgo.huffTable.appendHeader'.correct":STD,'Zstd.Written.readBack':STD,'treego.Scratch.buildCTableLog.correct':STD,'streamgo.Scratch.compress1xDo.correct':of('streamgo','store'),'streamgo.Scratch.compress4X.correct':of('streamgo','store'),
  'packgo.Compress1X.correct':of('packgo',''),'packgo.Compress4X.correct':of('packgo',''),'packgo.Scratch.RestorePrevTable.correct':STD,'packgo.Scratch.TransferCTable.correct':STD,'packgo.calls_possible':STD,
@@ -196,6 +196,16 @@ MISTAKES={
  'buildCTable puts all states of a symbol in one place':('encgo/ctable.go','			cumul[v]++\n','','encgo.ctable',r'^placed '),
  'buildCTable is one off for a symbol with one cell':('encgo/ctable.go','deltaFindState = total - 1','deltaFindState = total','encgo.ctable',r'^entries '),
  'buildCTable takes the log of v and not of v-1':('encgo/ctable.go','highBit(uint32(v-1))','highBit(uint32(v))','encgo.ctable',r'^entries '),
+ 'normalizeCountMax does not give out what is left':('encgo/counts.go','	s.norm[largest] += stillToDistribute\n','','encgo.norm',r'^Done '),
+ 'normalizeCountMax takes a block with two codes for one with one':('encgo/counts.go','	if s.maxCount == length {\n','	if s.maxCount >= length-1 {\n','encgo.norm',r'^True ↔ .*maxCount'),
+ 'zstd takes a table log that is one less than what the symbols need':('encgo/counts.go','		tableLog = minBits\n','		tableLog = minBits - 1\n','encgo.norm',r'^tally '),
+ 'normalizeCount2 does not count the cells of rare symbols':('encgo/counts.go','			s.norm[i] = -1\n			distributed++\n','			s.norm[i] = -1\n','encgo.share',r'^RareAt '),
+ 'normalizeCount2 gives cells to rare symbols too, which then have none':('encgo/counts.go','if s.norm[i] > 0 {','if s.norm[i] != 0 {','encgo.share',r'^RoundAt '),
+ 'normalizeCount2 gives each symbol its share from the start':('encgo/counts.go','			tmpTotal = end\n','','encgo.share',r'^RestAt '),
+ 'zstd writes 24 zeros in steps of 3, for which the bits have no room':('encgo/counts.go','for charnum >= start+24 {','for charnum > start+24 {','encgo.count',r'^Waits '),
+ 'zstd reserves one byte too few for the description':('encgo/counts.go',' >> 3) + 3 + 2\n',' >> 3) + 3 + 1\n','encgo.count',r'^At '),
+ 'zstd writes one byte too many behind the description':('encgo/counts.go','(bitCount + 7) / 8','(bitCount + 8) / 8','encgo.count',r'^headed '),
+ 'zstd does not write how many zeros follow a zero':('encgo/counts.go','		previous0 = count == 1\n','		previous0 = false\n','encgo.count',r'^At '),
  'the contract of buildDtable_asm asks for any description':('zstdgo/helpers.go','full(*ext) && asmOk(*s, *ext)\n//lean:ensures s != nil && result == nil','full(*ext) && full(*ext)\n//lean:ensures s != nil && result == nil','Bridge.Contracts',r'asmOk|\.Ok'),
  'the contract of the loop for 4 bits allows codes of 5':('huffgo/helpers.go','d.actualTableLog <= 4 && full(','d.actualTableLog <= 5 && full(','Bridge.Contracts',r'≤ .*Z\.n14\.log|≤ .*4'),
  'the contract of the loop for four streams allows codes of 12 bits':('huffgo/helpers.go','d.actualTableLog <= 11 && asked4(','d.actualTableLog <= 12 && asked4(','Bridge.Contracts',r'≤ .*Z\.n5\.log|≤ .*11'),

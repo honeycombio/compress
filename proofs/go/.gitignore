@@ -21,6 +21,7 @@
 /decgo/decgo_proofs.lean
 /encgo/encode.go
 /encgo/ctable.go
+/encgo/counts.go
 /encgo/encgo_gen.lean
 /encgo/encgo_proofs.lean
 /fencgo/compress.go
