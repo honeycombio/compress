@@ -23,6 +23,7 @@ class Package:
     def __init__(p,name,dir,files,cuts,loops,contracts):
         p.name,p.dir,p.cuts,p.loops,p.contracts=name,dir,cuts,loops,contracts; p.used=set(); Package.written.setdefault(name,set())
         p.src=[(f,open(os.path.join(ROOT,dir,f)).read()) for f in files or sorted(map(os.path.basename,glob.glob(os.path.join(ROOT,dir,'*.go')))) if not f.endswith('_test.go')]
+        p.all=[(os.path.basename(f),open(f).read()) for f in sorted(glob.glob(os.path.join(ROOT,dir,'*.go'))) if not f.endswith('_test.go')]
     def find(p,rx,what):
         m=[(f,s,x) for f,s in p.src for x in re.finditer(rx,s,re.M)]
         if len({x.group(0) for _,_,x in m})!=1: die(p.dir,'has',len(m),'of',what)
@@ -66,6 +67,18 @@ class Package:
         for doc,recv,x in re.findall(r'^((?://.*\n)*)func (\([^)]*\) )?(\w+)\(',h,re.M):
             # If its contract is trusted, check.py asks for a proof of it.
             if '//lean:trusted' not in doc and re.search((r'\.' if recv else r'(?<![\w.])')+x+r'\(',code): die(p.name,f'has "{x}" of helpers.go in the place of code, or in what stands there. Move it to contracts.go: a reader has to compare it with that code.')
+        for m in re.finditer(r'^.*\b(debug[A-Z]\w*).*$',code,re.M):
+            if not re.search(rf'^(?:const |\t){m.group(1)}\s+= ',code,re.M): die(p.dir,'has code for debugging that no cut takes out, so Go may run it:\n'+m.group(0).strip())
+        # The model takes arrays that are variables as constants.
+        for n in dict.fromkeys(re.findall(r'^(?:var |\t)(\w+)\s+= \[',code,re.M)):
+            own=0
+            for f,s in p.all:
+                for l in re.sub(r'/\*[\s\S]*?\*/|//.*','',s).split('\n'):
+                    if re.match(rf'(?:var |\t){n}\s+= \[',l): own+=1; continue
+                    for m in re.finditer(rf'(?<![\w.]){n}\b',l):
+                        a,b=l[:m.start()],l[m.end():]
+                        if re.search(r'(?<![\w)\]])&$',a) or not re.match(r'\[[^\[\]:]*\]',b) or re.search(r'(?<![=!<>:])=(?!=)|<<=|>>=|\+\+|--',b): die(f'{p.dir}/{f} does more with "{n}" than read an entry of it, and the model takes it as a constant:\n'+l.strip())
+            if own>1: die(p.dir,f'sets "{n}" {own} times, and the model takes it as a constant')  # fencgo has code of two packages
         for a in [c[0] for c in p.cuts]+[l[0] for l in p.loops]:
             if a not in p.used: die(p.dir,'no longer has this, or has it twice:\n'+a)
         if '-v' in sys.argv:
@@ -75,6 +88,7 @@ class Package:
 # or is a function that a cut leaves out.
 # A change of it stops here, so that somebody reads it: see "What is trusted" in README.md. The numbers are hashes of the file's //go:build line and the code without its doc comment.
 TRUSTED={
+ 'zstd/fse_encoder.go':{'func (s *fseEncoder) Histogram(':'32494fde6b81e3db'},
  'zstd/fse_decoder_asm.go':{'type buildDtableAsmContext struct':'74be6e6abc9b5160','func (s *fseDecoder) fillDtable(':'760311d975895044'},
  'zstd/seqenc_asm.go':{'type seqEncCtx struct':'30a95fb7fb250f05','func encodeSeqsChunk(':'df2584c8ebb183cf'},
  'zstd/seqenc_amd64.go':{'func encodeSeqsAsm(':'3582b5868bb0f4d5'},
@@ -880,7 +894,7 @@ LEFT='in go2lean, what holds in a loop must also hold where the function returns
 RAN='what Go never runs is left out'
 for f,x in (('fse_encoder.go',CHOSEN[0]),('fse_encoder.go',CHOSEN[1]),('blockenc.go',CHOSEN[-1]),('blockenc.go',GENERATED[-1])):
     t=re.search('^'+re.escape(x)+r'(?:.*\n)*?\}$',open(os.path.join(ROOT,'zstd',f)).read(),re.M).group(0)
-    ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts)(?: && .*)? \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]
+    ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts)(?: && [^|\n]*)? \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]
 ECUTS+=[(' || forcePreDef','',RAN),('hist := cur.count[:cur.symbolLen]\n','hist := headCount(cur.count, cur.symbolLen)\n',COUNTS),
 ('	var cost uint32\n	for i, v := range hist {','	var cost uint32\n	missing := false\n	for i, v := range hist {',LEFT),
 ('		if s.norm[i] == 0 {\n			return math.MaxUint32\n','		if s.norm[i] == 0 {\n			missing = true\n			return math.MaxUint32\n',LEFT),

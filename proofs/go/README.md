@@ -208,7 +208,8 @@ and adds contracts and loop invariants as comments.
   address of the first element, arrays of the length that Go's have, and sizes that fit in memory together.
 - `annotate.py` has a hash of each of these: the functions that fill in a context or choose a function, the
   contexts, the loads of the next item, and the functions that the changes to `ReadTable` and fse's `Decompress` leave out
-  (both `prepare`, `cleanup`, `allocDtable` and `unread`; those to fse's `Compress` leave out two of them), and the loads and the store of `internal/le`, with the `//go:build` line of its file. It stops when one changes, so that somebody reads it again.
+  (both `prepare`, `cleanup`, `allocDtable` and `unread`; those to fse's `Compress` leave out two of them), `Histogram`, which those to `genCodes` leave out, and the loads and the store of `internal/le`, with the `//go:build` line of its file. It stops when one changes, so that somebody reads it again.
+- That the tables that are variables in Go, such as `llCodeTable`, never change. The model takes them as constants. `annotate.py` stops if anything in the package does more with one than read an entry of it.
 - That `Load32` and `Load64` of `internal/le`, which use `unsafe`, and `Uint64` of `encoding/binary` in fse load what
   is at the index, and that `Store64` of `internal/le` writes its 8 bytes there, the lowest first, and nothing else. That the index is inside the slice is proved.
 - That `ReadTable`'s call of `fse.Decompress` is a run of the function that is proved in `fsego/`: `IsCall` in
@@ -239,7 +240,7 @@ and adds contracts and loop invariants as comments.
 - That `cTable`, `prevTable` and `oldTable` share no memory with each other. `compress` can go back to `prevTable` after `buildCTableLog` has written `cTable`. In the model they are copies, so
   the proof does not see it. The code only swaps the three. `annotate.py` stops when a line of `Compress1X`, `Compress4X`, `compress`, `compressReused`, `RestorePrevTable` or `TransferCTable` that
   uses the `Scratch` changes, and when the code of any other function gives one table a second name.
-- That the three encoders that zstd's `chooseComp` gets share no memory: neither the encoders nor the slices in their `ct`. It makes its new table in the memory of `cur`, and can return `prev` or the
+- That the three encoders that zstd's `chooseComp` gets share no memory: neither the encoders nor the slices in their `ct`. That is also so for the three of `genCodes`: for literal lengths, offsets and match lengths. `chooseComp` makes its new table in the memory of `cur`, and can return `prev` or the
   predefined one after that. In the model each has its own, so the proof does not see it. zstd copies a table from one encoder to another, and never the slices.
 - That the input of `compress1xDo` and `compress4X` shares no memory with the output or the room behind it, and that `cTable` has room for 256. A caller that
   compresses a part of the `Scratch`'s last output again breaks the first, and gets wrong data.
@@ -392,7 +393,7 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That the Go code between these functions passes on what each needs: that `prepareSequences` chooses the
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
-- That the tables of a block have each code that it uses: that `encodeBlock` and `estSeqs` give `genCodes` and `chooseComp`
+- That the tables of a block have each code that it uses: that `encodeBlock` and `BuildDict` give `genCodes`, and `encodeBlock` and `estSeqs` give `chooseComp`,
   what they need: numbers that have a code, the counts of the block with the largest of them, the code of one of its sequences for `rle`, encoders that share no memory, and a `seqMargin` below 2^19. That `setBits` adds the right number of extra bits to its tables, that `cState.init`
   finds a first state in them, and the rest of `encode`.
 - The headers of blocks and frames.
@@ -412,8 +413,8 @@ four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader
 loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants thirty-nine in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-four. The other fifteen write to the input of a decoder, or to huff0's
+It also plants forty-two in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-seven. The other fifteen write to the input of a decoder, or to huff0's
 histogram through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.
