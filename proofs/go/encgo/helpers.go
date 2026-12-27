@@ -7,6 +7,7 @@
 //lean:import Bridge.WrittenBits
 //lean:import TCB.Header
 //lean:import Bridge.HeaderFacts
+//lean:import Bridge.PartFacts
 package encgo
 
 // left is what gets smaller in the loop: a round without room for a sequence makes room for all of them.
@@ -374,7 +375,7 @@ func alike(d, e huff0Scratch) bool { return true }
 //lean:def huffReady e ∧ (pk% e).held = if reUsed then (pk% d).held else if highRatio then (pk% d).held.restored else { (pk% d).held with reuse := .none }
 func dropped(d, e huff0Scratch, reUsed, highRatio bool) bool { return true }
 
-// packs, uniform, hard, refuses, able, logs, restored and transferred are the words of packgo's contracts.go. There uniform is single, and able is ready.
+// packs, uniform, hard, refuses, logs, restored and transferred are the words of packgo's contracts.go. There uniform is single.
 //
 //lean:def Zstd.Written.Packs four (pk% d).log (src.data.toList.map (·.toNat)) (pk% d).held (pk% e).held (.packed (out.data.toList.map (·.toNat)) (e.OutTable.data.toList.map (·.toNat)) (e.OutData.data.toList.map (·.toNat)) reused)
 func packs(four bool, d, e huff0Scratch, src, out []byte, reused bool) bool { return true }
@@ -387,9 +388,6 @@ func hard(four bool, d, e huff0Scratch, src []byte) bool { return true }
 
 //lean:def Zstd.Written.Packs four (pk% d).log (src.data.toList.map (·.toNat)) (pk% d).held (pk% e).held .refused
 func refuses(four bool, d, e huff0Scratch, src []byte) bool { return true }
-
-//lean:def (pk% d).Ready
-func able(d huff0Scratch) bool { return true }
 
 //lean:def e.TableLog = d.TableLog ∨ d.TableLog = 0 ∧ e.TableLog = 11
 func logs(d, e huff0Scratch) bool { return true }
@@ -435,3 +433,115 @@ func (s *huff0Scratch) RestorePrevTable() bool { s.canRestore = false; return fa
 //lean:requires s != nil && src != nil && able(*s) && able(*src)
 //lean:ensures s != nil && src != nil && able(*s) && transferred(*old(s), *src, *s) && logs(*old(s), *s) && huffEqual(*old(src), *src)
 func (s *huff0Scratch) TransferCTable(src *huff0Scratch) { s.canRestore = false }
+
+// The next words are for the parts of a block.
+
+// pushed says that new are the repeated offsets behind a sequence with the offset number v, if they were r. Without literals, ll0 is true.
+// It is only so if v means an offset: 0 is one that the encoder doesn't know, and one less than that wraps around.
+//
+//lean:def new.data.size = 3 ∧ ((Zstd.Seq.offset v.toNat (if ll0 then 0 else 1) ⟨(r.data[0]!).toNat, (r.data[1]!).toNat, (r.data[2]!).toNat⟩).1 ≠ 0 → (⟨(new.data[0]!).toNat, (new.data[1]!).toNat, (new.data[2]!).toNat⟩ : Zstd.Seq.Prev) = (Zstd.Seq.offset v.toNat (if ll0 then 0 else 1) ⟨(r.data[0]!).toNat, (r.data[1]!).toNat, (r.data[2]!).toNat⟩).2)
+func pushed(r [3]uint32, v uint32, ll0 bool, new [3]uint32) bool { return true }
+
+// meant says that o is the offset that the number v means with the repeated offsets r.
+//
+//lean:def o.toNat = (Zstd.Seq.offset v.toNat (if ll0 then 0 else 1) ⟨(r.data[0]!).toNat, (r.data[1]!).toNat, (r.data[2]!).toNat⟩).1 ∨ (Zstd.Seq.offset v.toNat (if ll0 then 0 else 1) ⟨(r.data[0]!).toNat, (r.data[1]!).toNat, (r.data[2]!).toNat⟩).1 = 0 ∧ o.toNat = 2 ^ 32 - 1
+func meant(r [3]uint32, v uint32, ll0 bool, o uint32) bool { return true }
+
+// followed says that each sequence has an offset, from r on, and that its number has a code.
+//
+//lean:def (∃ lits x, Zstd.Written.resolve (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) ⟨(r.data[0]!).toNat, (r.data[1]!).toNat, (r.data[2]!).toNat⟩ lits = some x) ∧ Zstd.Written.Small (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩)
+func followed(seqs []seq, r [3]uint32) bool { return true }
+
+// settled says that the first n sequences of new are those of old for a decoder with the repeated offsets d, where the match finder had c. Behind them these are c2 and d2.
+//
+//lean:def new.data.size = old.data.size ∧ (new.data.toList.take n.toInt.toNat).map (fun s => (⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩ : Zstd.Written.Num)) = Zstd.Written.resolved ⟨(c.data[0]!).toNat, (c.data[1]!).toNat, (c.data[2]!).toNat⟩ ⟨(d.data[0]!).toNat, (d.data[1]!).toNat, (d.data[2]!).toNat⟩ ((old.data.toList.take n.toInt.toNat).map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) ∧ (⟨(c2.data[0]!).toNat, (c2.data[1]!).toNat, (c2.data[2]!).toNat⟩ : Zstd.Seq.Prev) = Zstd.Written.moves ⟨(c.data[0]!).toNat, (c.data[1]!).toNat, (c.data[2]!).toNat⟩ ((old.data.toList.take n.toInt.toNat).map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) ∧ (⟨(d2.data[0]!).toNat, (d2.data[1]!).toNat, (d2.data[2]!).toNat⟩ : Zstd.Seq.Prev) = Zstd.Written.moves ⟨(d.data[0]!).toNat, (d.data[1]!).toNat, (d.data[2]!).toNat⟩ ((new.data.toList.take n.toInt.toNat).map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) ∧ Zstd.Written.Small ((new.data.toList.take n.toInt.toNat).map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) ∧ ∀ k : Nat, n.toInt.toNat ≤ k → new.data[k]! = old.data[k]!
+func settled(old, new []seq, n int, c, d, c2, d2 [3]uint32) bool { return true }
+
+// noted says that the offsets of sp2 are those of sp1 and the number and the old offset of each of the first n sequences that new has with another one. The first sequence has the number first.
+//
+//lean:def ∃ t : List (Slice UInt32), sp2.offsets.data.toList = sp1.offsets.data.toList ++ t ∧ sp2 = { sp1 with offsets := sp2.offsets } ∧ (t.length ≤ n.toInt.toNat ∧ t.length ≤ old.data.size) ∧ (∀ x ∈ t, ∃ k : Nat, (k < n.toInt.toNat ∧ k < old.data.size) ∧ x.data.toList = [(UInt32.ofNat (first.toInt.toNat + k)), (old.data[k]!).offset]) ∧ ∀ k : Nat, k < n.toInt.toNat → new.data[k]! = old.data[k]! ∨ new.data[k]! = { old.data[k]! with offset := (new.data[k]!).offset } ∧ ∃ x ∈ t, x.data.toList = [(UInt32.ofNat (first.toInt.toNat + k)), (old.data[k]!).offset]
+func noted(sp1, sp2 blockSplit, old, new []seq, first, n int) bool { return true }
+
+// located says that litAt has the number of the first literal of each sequence, and then that of all literals.
+//
+//lean:def sp.litAt.data.size = seqs.data.size + 1 ∧ (∀ k : Nat, k < seqs.data.size → (sp.litAt.data[k]!).toInt = (((seqs.data.toList.take k).map (·.litLen.toNat)).sum : Nat)) ∧ (sp.litAt.data[seqs.data.size]!).toInt = lits.data.size ∧ (seqs.data.toList.map (·.litLen.toNat)).sum ≤ lits.data.size
+func located(sp blockSplit, lits []byte, seqs []seq) bool { return true }
+
+// locating is located for the first n sequences. All before number n have l literals.
+//
+//lean:def sp.litAt.data.size = n.toInt.toNat ∧ (∀ k : Nat, k < n.toInt.toNat → (sp.litAt.data[k]!).toInt = (((seqs.data.toList.take k).map (·.litLen.toNat)).sum : Nat)) ∧ l.toInt = (((seqs.data.toList.take n.toInt.toNat).map (·.litLen.toNat)).sum : Nat)
+func locating(sp blockSplit, seqs []seq, n, l int) bool { return true }
+
+// rising says that the cuts of sp2 are those of sp1 and numbers between a and e, each larger than the one before.
+//
+//lean:def ∃ t : List Int64, sp2.cuts.data.toList = sp1.cuts.data.toList ++ t ∧ sp2 = { sp1 with cuts := sp2.cuts } ∧ t.Pairwise (· < ·) ∧ ∀ x ∈ t, a < x ∧ x < e
+func rising(sp1, sp2 blockSplit, a, e int) bool { return true }
+
+// measured says that size is what the literals and the matches make, and that the sequences take no more literals than there are.
+//
+//lean:def size.toInt = lits.data.size + ((seqs.data.toList.map (·.matchLen.toNat + 3)).sum : Nat) ∧ (seqs.data.toList.map (·.litLen.toNat)).sum ≤ lits.data.size ∧ size.toInt ≤ 131072
+func measured(seqs []seq, lits []byte, size int) bool { return true }
+
+// parted says that the parts are the sequences, the literals and size bytes.
+//
+//lean:def Zstd.Written.Parted (sp.parts.data.toList.map fun p => (p.lits.toInt.toNat, p.seqs.toInt.toNat, p.size.toInt.toNat)) (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) lits.data.size size.toInt.toNat ∧ ∀ p ∈ sp.parts.data.toList, 0 ≤ p.lits.toInt ∧ 0 ≤ p.seqs.toInt ∧ 0 ≤ p.size.toInt
+func parted(seqs []seq, lits []byte, size int, sp blockSplit) bool { return true }
+
+// parting says that parts are the first a sequences, with their lits literals, and size bytes: whatever parts the other sequences have, all of them are parts together.
+//
+//lean:def (∀ rest L S, Zstd.Written.Parted rest ((seqs.data.toList.drop a.toInt.toNat).map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) L S → Zstd.Written.Parted ((sp.parts.data.toList.map fun p => (p.lits.toInt.toNat, p.seqs.toInt.toNat, p.size.toInt.toNat)) ++ rest) (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (lits.toInt.toNat + L) (size.toInt.toNat + S)) ∧ lits.toInt = (((seqs.data.toList.take a.toInt.toNat).map (·.litLen.toNat)).sum : Nat) ∧ size.toInt = lits.toInt + (((seqs.data.toList.take a.toInt.toNat).map (·.matchLen.toNat + 3)).sum : Nat) ∧ (sp.parts.data.size : Int) ≤ a.toInt ∧ ∀ p ∈ sp.parts.data.toList, 0 ≤ p.lits.toInt ∧ 0 ≤ p.seqs.toInt ∧ 0 ≤ p.size.toInt
+func parting(seqs []seq, a, lits, size int, sp blockSplit) bool { return true }
+
+// behindCut says that the cuts from number i on are behind a and before the end, each larger than the one before.
+//
+//lean:def ∀ k : Nat, i.toInt.toNat ≤ k → k < cuts.data.size → a < cuts.data[k]! ∧ (cuts.data[k]!).toInt < seqs.data.size ∧ ∀ j : Nat, k < j → j < cuts.data.size → cuts.data[k]! < cuts.data[j]!
+func behindCut(cuts []int, i, a int, seqs []seq) bool { return true }
+
+// adding says that q has the literals and the number of the sequences from a to c, and their size with the matches of the first k.
+//
+//lean:def q.lits = sp.litAt.data[c.toInt.toNat]! - sp.litAt.data[a.toInt.toNat]! ∧ q.seqs = c - a ∧ q.size.toInt = q.lits.toInt + 3 * (c.toInt - a.toInt) + ((((seqs.data.toList.drop a.toInt.toNat).take k.toInt.toNat).map (·.matchLen.toNat)).sum : Nat)
+func adding(seqs []seq, a, c, k int, sp blockSplit, q blockPart) bool { return true }
+
+// ongoing says that new is old and the first parts, which have s sequences, m literals and n bytes. The repeated offsets were p, and are c for the match finder and q for the decoder.
+//
+//lean:def ∃ out, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ out ∧ Zstd.Written.Going ⟨(pk% d).held, dict.map fun s => (pk% s).held, (fun | .ll => if ll0.useRLE = true ∨ ll0.symbolLen = 0 then none else some (.fse ll0.actualTableLog.toNat ((ll0.norm.data.toList.map (·.toInt)).take ll0.symbolLen.toNat)) | .off => if of0.useRLE = true ∨ of0.symbolLen = 0 then none else some (.fse of0.actualTableLog.toNat ((of0.norm.data.toList.map (·.toInt)).take of0.symbolLen.toNat)) | .ml => if ml0.useRLE = true ∨ ml0.symbolLen = 0 then none else some (.fse ml0.actualTableLog.toNat ((ml0.norm.data.toList.map (·.toInt)).take ml0.symbolLen.toNat)))⟩ ⟨(pk% e).held, if used then none else dict.map fun s => (pk% s).held, (fun | .ll => if ll1.useRLE = true ∨ ll1.symbolLen = 0 then none else some (.fse ll1.actualTableLog.toNat ((ll1.norm.data.toList.map (·.toInt)).take ll1.symbolLen.toNat)) | .off => if of1.useRLE = true ∨ of1.symbolLen = 0 then none else some (.fse of1.actualTableLog.toNat ((of1.norm.data.toList.map (·.toInt)).take of1.symbolLen.toNat)) | .ml => if ml1.useRLE = true ∨ ml1.symbolLen = 0 then none else some (.fse ml1.actualTableLog.toNat ((ml1.norm.data.toList.map (·.toInt)).take ml1.symbolLen.toNat)))⟩ ⟨(p.data[0]!).toNat, (p.data[1]!).toNat, (p.data[2]!).toNat⟩ ⟨(c.data[0]!).toNat, (c.data[1]!).toNat, (c.data[2]!).toNat⟩ ⟨(q.data[0]!).toNat, (q.data[1]!).toNat, (q.data[2]!).toNat⟩ (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (literals.data.toList.map (·.toNat)) (org.data.toList.map (·.toNat)) s.toInt.toNat m.toInt.toNat n.toInt.toNat out
+func ongoing(d huff0Scratch, dict *huff0Scratch, e huff0Scratch, used bool, ll0, of0, ml0, ll1, of1, ml1 fseEncoder, p, c, q [3]uint32, org, literals []byte, seqs []seq, s, m, n int, old, new []byte) bool {
+	return true
+}
+
+// completed says that new is old and all parts.
+//
+//lean:def ∃ out, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ out ∧ Zstd.Written.Finished last ⟨(pk% d).held, dict.map fun s => (pk% s).held, (fun | .ll => if ll0.useRLE = true ∨ ll0.symbolLen = 0 then none else some (.fse ll0.actualTableLog.toNat ((ll0.norm.data.toList.map (·.toInt)).take ll0.symbolLen.toNat)) | .off => if of0.useRLE = true ∨ of0.symbolLen = 0 then none else some (.fse of0.actualTableLog.toNat ((of0.norm.data.toList.map (·.toInt)).take of0.symbolLen.toNat)) | .ml => if ml0.useRLE = true ∨ ml0.symbolLen = 0 then none else some (.fse ml0.actualTableLog.toNat ((ml0.norm.data.toList.map (·.toInt)).take ml0.symbolLen.toNat)))⟩ ⟨(pk% e).held, if used then none else dict.map fun s => (pk% s).held, (fun | .ll => if ll1.useRLE = true ∨ ll1.symbolLen = 0 then none else some (.fse ll1.actualTableLog.toNat ((ll1.norm.data.toList.map (·.toInt)).take ll1.symbolLen.toNat)) | .off => if of1.useRLE = true ∨ of1.symbolLen = 0 then none else some (.fse of1.actualTableLog.toNat ((of1.norm.data.toList.map (·.toInt)).take of1.symbolLen.toNat)) | .ml => if ml1.useRLE = true ∨ ml1.symbolLen = 0 then none else some (.fse ml1.actualTableLog.toNat ((ml1.norm.data.toList.map (·.toInt)).take ml1.symbolLen.toNat)))⟩ ⟨(p.data[0]!).toNat, (p.data[1]!).toNat, (p.data[2]!).toNat⟩ (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (literals.data.toList.map (·.toNat)) (org.data.toList.map (·.toNat)) out
+func completed(last bool, d huff0Scratch, dict *huff0Scratch, e huff0Scratch, used bool, ll0, of0, ml0, ll1, of1, ml1 fseEncoder, p [3]uint32, org, literals []byte, seqs []seq, old, new []byte) bool {
+	return true
+}
+
+// leftover says that the parts from number i on are what is behind s sequences, m literals and n bytes.
+//
+//lean:def Zstd.Written.Parted ((sp.parts.data.toList.drop i.toInt.toNat).map fun p => (p.lits.toInt.toNat, p.seqs.toInt.toNat, p.size.toInt.toNat)) ((seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩).drop s.toInt.toNat) (literals.data.size - m.toInt.toNat) (org.data.size - n.toInt.toNat) ∧ (∀ p ∈ sp.parts.data.toList, 0 ≤ p.lits.toInt ∧ 0 ≤ p.seqs.toInt ∧ 0 ≤ p.size.toInt) ∧ 0 ≤ s.toInt ∧ s.toInt ≤ seqs.data.size ∧ 0 ≤ m.toInt ∧ m.toInt ≤ literals.data.size ∧ 0 ≤ n.toInt ∧ n.toInt ≤ org.data.size
+func leftover(sp blockSplit, i int, org, literals []byte, seqs []seq, s, m, n int) bool { return true }
+
+// rewritten says that the first n sequences of new can have other offsets than those of old, and that sp has the old ones. The codes can be others too.
+//
+//lean:def sp = { sp0 with offsets := sp.offsets } ∧ new.data.size = old.data.size ∧ (sp.offsets.data.size ≤ n.toInt.toNat ∧ sp.offsets.data.size ≤ old.data.size) ∧ (∀ x ∈ sp.offsets.data.toList, ∃ k : Nat, k < n.toInt.toNat ∧ k < old.data.size ∧ x.data.toList = [(UInt32.ofNat k), (old.data[k]!).offset]) ∧ ∀ k : Nat, k < old.data.size → new.data[k]! = { old.data[k]! with offset := (new.data[k]!).offset, llCode := (new.data[k]!).llCode, mlCode := (new.data[k]!).mlCode, ofCode := (new.data[k]!).ofCode } ∧ ((new.data[k]!).offset = (old.data[k]!).offset ∨ k < n.toInt.toNat ∧ ∃ x ∈ sp.offsets.data.toList, x.data.toList = [(UInt32.ofNat k), (old.data[k]!).offset])
+func rewritten(sp0, sp blockSplit, old, new []seq, n int) bool { return true }
+
+// emptied says that sp is sp0 without its offsets.
+//
+//lean:def sp = { sp0 with offsets := sp.offsets } ∧ sp.offsets.data.size = 0
+func emptied(sp0, sp blockSplit) bool { return true }
+
+// within says that sp has only offsets of these sequences.
+//
+//lean:def ∀ k : Nat, k < sp.offsets.data.size → (sp.offsets.data[k]!).data.size = 2 ∧ ((sp.offsets.data[k]!).data[0]!).toNat < seqs.data.size
+func within(sp blockSplit, seqs []seq) bool { return true }
+
+// putBack says that new is old, with the first i of the offsets of sp.
+//
+//lean:def new.data.size = old.data.size ∧ ∀ k : Nat, k < old.data.size → (∃ j : Nat, j < i.toInt.toNat ∧ j < sp.offsets.data.size ∧ ((sp.offsets.data[j]!).data[0]!).toNat = k ∧ new.data[k]! = { old.data[k]! with offset := (sp.offsets.data[j]!).data[1]! }) ∨ (∀ j : Nat, j < i.toInt.toNat → j < sp.offsets.data.size → ((sp.offsets.data[j]!).data[0]!).toNat ≠ k) ∧ new.data[k]! = old.data[k]!
+func putBack(sp blockSplit, old, new []seq, i int) bool { return true }
+
+// saved says that the encoders have the tables that k has.
+//
+//lean:def (pk% k.litPrev).held.prev = (pk% s).held.prev ∧ k.reuse = s.Reuse ∧ k.llPrev = ll ∧ k.ofPrev = of ∧ k.mlPrev = ml
+func saved(k splitSaved, s huff0Scratch, ll, of, ml fseEncoder) bool { return true }

@@ -48,7 +48,7 @@ class Package:
         for a,c,*each in p.loops:
             if t.count('\n'+a+'\n')==1 or each and a in t: t=t.replace('\n'+a+'\n','\n'+lean(c,re.match(r'\t*',a).group(0))+a+'\n'); p.used.add(a)
         if x in p.contracts:
-            i=t.index(x); t=t[:i]+('//\n' if i else '')+lean(p.contracts[x])+t[i:]
+            i=t.index(p.cut(x)); t=t[:i]+('//\n' if i else '')+lean(p.contracts[x])+t[i:]
         return t
     def piece(p,a,b):
         """The lines from a, with the comments of the loops, to the line before b."""
@@ -93,7 +93,8 @@ class Package:
 # or is a function that a cut leaves out.
 # A change of it stops here, so that somebody reads it: see "What is trusted" in README.md. The numbers are hashes of the file's //go:build line and the code without its doc comment.
 TRUSTED={
- 'zstd/fse_encoder.go':{'func (s *fseEncoder) Histogram(':'32494fde6b81e3db'},
+ 'zstd/blockenc.go':{'func newBlockSplit(':'54da20e8f109fd84','func (b *blockEnc) estLits(':'aec2578eb2545f19','func (b *blockEnc) estSeqs(':'f4d648ea2e19bd43'},
+ 'zstd/fse_encoder.go':{'func (s *fseEncoder) copyFrom(':'5d509d07248c9edc','func (s *fseEncoder) Histogram(':'32494fde6b81e3db'},
  'zstd/fse_decoder_asm.go':{'type buildDtableAsmContext struct':'74be6e6abc9b5160','func (s *fseDecoder) fillDtable(':'760311d975895044'},
  'zstd/seqenc_asm.go':{'type seqEncCtx struct':'30a95fb7fb250f05','func encodeSeqsChunk(':'df2584c8ebb183cf'},
  'zstd/seqenc_amd64.go':{'func encodeSeqsAsm(':'3582b5868bb0f4d5'},
@@ -137,7 +138,9 @@ SHARED={
  'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('org|buf|wr|[lm]l|of|(?:ll|of|ml)(?:Enc|Prev|TT|Tab)|fsePredefEnc|seqs|sequences|output|out|literals|litEnc|dictLitEnc','b0cc793c0babec94'),
   'func (b *blockEnc) encodeLits(':('output|out|lits|litEnc|dictLitEnc','9eb56bccb87c223d'),'func (b *blockEnc) encodeRLE(':('output','52af70af4d3c52ac'),
   'func (b *blockEnc) genCodes(':('llEnc|ofEnc|mlEnc|llH|ofH|mlH|seqs|seq','897f2137c0c65d67'),
-  'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7')},
+  'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7'),
+  'func (b *blockEnc) encode(':('b|sp|parts|lits|seqs|pushed|parsed|q|org','3ab46d4c272018cd'),
+  'func (b *blockEnc) splitParts(':('b|sp|seqs|cuts|src|q','5f4e1c34f72d09c6')},
  'huff0/decompress_asm.go':{'func (d *Decoder) Decompress4X(':('dst|out','f2f5305d2368287e')},
  'huff0/decompress.go':{'func ReadTable(':('huffWeight|hw|w|b|fse','1ce6eaf777bf6f64')},
  'huff0/huff0.go':{'func (c cTable) appendHeader(':('dst|op|hist|huffWeight|b|fse','1d0651c6fad5f00e'),
@@ -1155,6 +1158,131 @@ ensures current != nil && prev != nil && swapped(mode, *old(current), *old(prev)
 	own(mlMode, mlCur, mlEnc)
 
 """+returned(E.piece('	// Literals only would code','}\n\nconst seqMaxBytes'))+'}\n')
+# encode, which writes a block as one or in parts.
+WRITTEN='the sequence is written by its index, where Go has a pointer to it'
+COPY='go2lean has no two names for the same memory'
+KEEP='go2lean writes no struct that holds pointers: what save keeps is a struct of its own, and what is of blockEnc is a parameter'
+GUESS='the estimates only choose where a block is cut: estLits and estSeqs stand for them, and can be any number'
+LOOPED='go2lean has no range over what the loop writes to, or over a part of an array: the loop goes by the index'
+HAND=lambda tail: f'b.encodeBlock({tail}, raw, rawAllLits, litEnc, dictLitEnc, {ENCODERS})'
+ONE=lambda out: f'result, used, _, failed = {HAND(f"{out}, org, literals, sequences, size")}\n'
+SCUTS=[('huff0.','huff0','what zstd has from the package huff0 is here in this package, with huff0 in front of its name'),
+('func (b *blockEnc) estPart(','func (sp *blockSplit) estPart(literals []byte, ',WHOLE),('	sp := b.split\n','',WHOLE),('b.estLits(b.literals[','estLits(literals[',GUESS),('b.estSeqs(','estSeqs(',GUESS),
+('func (b *blockEnc) splitRange(','func (sp *blockSplit) splitRange(literals []byte, ',WHOLE),
+('func (b *blockEnc) splitParts(','func (sp *blockSplit) splitParts(literals []byte, seqs []seq, whole int, ',WHOLE),('raw bool) []blockPart {\n','raw bool) {\n',WHOLE),
+('	seqs := b.sequences\n','',WHOLE),('size: b.size}','size: whole}',WHOLE),('lits: len(b.literals)','lits: len(literals)',WHOLE),
+('	sp.parts = append(sp.parts[:0], p)\n','	sp.parts = []blockPart{p}\n','the parts are new, where zstd uses old memory again'),
+(' && b.testCuts == nil {\n',' {\n','only tests set testCuts'),
+('	return sp.parts\n}\n','}\n',WHOLE),('return sp.parts\n','return\n',WHOLE),
+('		q := &seqs[i]\n','',WRITTEN),('int(q.litLen)','int(seqs[i].litLen)',WRITTEN),
+('		q.llCode, q.mlCode, q.ofCode = llCode(q.litLen), mlCode(q.matchLen), ofCode(q.offset)\n','		seqs[i].llCode, seqs[i].mlCode, seqs[i].ofCode = llCode(seqs[i].litLen), mlCode(seqs[i].matchLen), ofCode(seqs[i].offset)\n',WRITTEN),
+('''	cuts := b.testCuts
+	if cuts == nil {
+		src := b.dictLitEnc
+		sp.litReuse = src != nil || b.litEnc.Reuse != huff0ReusePolicyNone
+		if src == nil {
+			src = b.litEnc
+		}
+		if sp.litReuse {
+			sp.lit.TransferCTable(src)
+		}
+		sp.lit.OptimalDepth = b.ultra
+		sp.cuts = sp.cuts[:0]
+		b.splitRange(seqs, 0, len(seqs), b.estPart(seqs, 0, len(seqs), raw), raw)
+		cuts = sp.cuts
+	}
+''','''	sp.cuts = sp.cuts[:0]
+	b.splitRange(seqs, 0, len(seqs), b.estPart(seqs, 0, len(seqs), raw), raw)
+	cuts := slices.Clone(sp.cuts)
+''',GUESS+'. What is left out here is their memory, and testCuts, which only tests set'),
+('b.splitRange(','sp.splitRange(literals, ',WHOLE),('b.estPart(','sp.estPart(literals, ',WHOLE),
+('	for _, c := range cuts {\n','	for i := range cuts {\n		c := cuts[i]\n',LOOPED),
+('		for _, x := range seqs[a:c] {\n			q.size += int(x.matchLen)\n','		for k := range c - a {\n			q.size += int(seqs[a+k].matchLen)\n',LOOPED),
+('save(b *blockEnc) {\n','save(kept *splitSaved, litEnc *huff0Scratch, llPrev, ofPrev, mlPrev *fseEncoder) {\n',KEEP),
+('sp.litPrev.TransferCTable(b.litEnc)','kept.litPrev.TransferCTable(litEnc)',KEEP),('	sp.reuse, sp.dictLit = b.litEnc.Reuse, b.dictLitEnc\n','	kept.reuse = litEnc.Reuse\n',KEEP),
+*((f'sp.{x}Prev.copyFrom(b.coders.{x}Prev)',f'put(&kept.{x}Prev, {x}Prev)',KEEP) for x in PARTS),
+('restore(b *blockEnc) {\n','restore(kept *splitSaved, sequences []seq, litEnc *huff0Scratch, llPrev, ofPrev, mlPrev *fseEncoder) {\n',KEEP),
+('b.litEnc.TransferCTable(&sp.litPrev)','litEnc.TransferCTable(&kept.litPrev)',KEEP),('	b.litEnc.Reuse, b.dictLitEnc = sp.reuse, sp.dictLit\n','	litEnc.Reuse = kept.reuse\n',KEEP),
+*((f'b.coders.{x}Prev.copyFrom(&sp.{x}Prev)',f'put({x}Prev, &kept.{x}Prev)',KEEP) for x in PARTS),
+('	for _, o := range sp.offsets {\n','	for i := range sp.offsets {\n		o := sp.offsets[i]\n',LOOPED),('b.sequences[o[0]]','sequences[o[0]]',WHOLE),
+('cRep, dRep [3]uint32) ([3]uint32, [3]uint32) {\n','cRep, dRep [3]uint32) (c2, d2 [3]uint32) {\n','the contract needs names for the results'),
+# encode
+('encode(org []byte, raw, rawAllLits bool) error {\n	if !b.postSplit {\n		return b.encodeBlock(org, raw, rawAllLits)\n	}\n	if b.split == nil {\n		b.split = newBlockSplit()\n	}\n',
+ f'encode(postSplit bool, sp *blockSplit, kept *splitSaved, output, org, literals []byte, sequences []seq, size int, startReps [3]uint32, raw, rawAllLits bool, litEnc, dictLitEnc *huff0Scratch, {ENCODERS} *fseEncoder) (result []byte, used bool, failed error) {{\n	if !postSplit {{\n		{ONE("output")}		return result, used, failed\n	}}\n',WHOLE+'. SP is there already'),
+('	parts := b.splitParts(raw)\n	if len(parts) == 1 {\n		return b.encodeBlock(org, raw, rawAllLits)\n	}\n',f'	sp.splitParts(literals, sequences, size, raw)\n	if len(sp.parts) == 1 {{\n		{ONE("output")}		return result, used, failed\n	}}\n',WHOLE),
+('	sp.save(b)\n	lits, seqs, size, last := b.literals, b.sequences, b.size, b.last\n	pushed, parsed := b.prevRecentOffsets, b.recentOffsets\n	start := len(b.output)\n','	sp.save(kept, litEnc, llPrev, ofPrev, mlPrev)\n	start := len(output)\n',WHOLE),
+('b.startReps, b.startReps','startReps, startReps',WHOLE),('	for i, q := range parts {\n','	for i := range sp.parts {\n		q := sp.parts[i]\n',LOOPED),('len(parts)-1','len(sp.parts)-1',LOOPED),
+('		b.literals, b.sequences, b.size = lits[l:l+q.lits], seqs[s:s+q.seqs], q.size\n','		part := slices.Clone(sequences[s : s+q.seqs])\n',COPY+': the sequences of a part are a copy, and go back behind encodeBlock'),
+('		b.prevRecentOffsets = dRep\n		cRep, b.recentOffsets = sp.resolveReps(b.sequences, s, cRep, dRep)\n		hdr := len(b.output)\n','		prevRecentOffsets := dRep\n		var recentOffsets [3]uint32\n		cRep, recentOffsets = sp.resolveReps(part, s, cRep, dRep)\n		hdr := len(result)\n',WHOLE),
+('		if err := b.encodeBlock(org[o:o+q.size], raw, rawAllLits); err != nil {\n			b.literals, b.sequences = lits, seqs\n			return err\n		}\n',
+ f'		var gone, popped bool\n		result, gone, popped, failed = b.encodeBlock(result, org[o:o+q.size], literals[l:l+q.lits], part, q.size, raw, rawAllLits, litEnc, unused(dictLitEnc, used), {ENCODERS})\n		copy(sequences[s:], part)\n		if failed != nil {{\n			return result, used, failed\n		}}\n		if gone {{\n			used = true\n		}}\n		if popped {{\n			recentOffsets = prevRecentOffsets\n		}}\n',WHOLE+'. Unused is dictLitEnc after the parts so far'),
+('b.output[hdr]','result[hdr]',WHOLE),('dRep = b.recentOffsets','dRep = recentOffsets',WHOLE),
+('	b.literals, b.sequences, b.size, b.last = lits, seqs, size, last\n	b.prevRecentOffsets, b.recentOffsets = pushed, dRep\n','	b.last = last\n',WHOLE+'. The repeated offsets behind the block are not in the contract'),
+('	if len(b.output)-start <= len(org)+3 {\n		return nil\n	}\n','	if len(result)-start <= len(org)+3 {\n		return result, used, nil\n	}\n',WHOLE),
+('	b.output = b.output[:start]\n	sp.restore(b)\n	b.recentOffsets = parsed\n	return b.encodeBlock(org, raw, rawAllLits)\n',f'	result = slices.Clone(result[:start])\n	sp.restore(kept, sequences, litEnc, llPrev, ofPrev, mlPrev)\n	{ONE("result")}	return result, used, failed\n',WHOLE)]
+DLIT='(dictLitEnc != nil ==> huffEqual(*old(dictLitEnc), *dictLitEnc))'
+STAY='b.highRatio == old(b).highRatio && b.ultra == old(b).ultra && b.dictMargin == old(b).dictMargin'
+THREE=lambda k,std: part(k+' $Cur != nil && $Prev != nil && $Std != nil && blank(*$Cur) && previous(@, *$Prev) && '+std)
+SAME='equal(*old($Std), *$Std)'
+ENC3='llPrev != nil && ofPrev != nil && mlPrev != nil'
+FROM=f'*old(litEnc), old(dictLitEnc), *litEnc, used, {ALL9("*old($Prev)")}, {ALL9("*$Prev")}, startReps'
+FRONT='b != nil && 0 <= b.dictMargin && b.dictMargin < 1<<16 && len(output) < 1<<34 && len(org) <= 1<<17'
+TABLES='litEnc != nil && huffReady(*litEnc) && (dictLitEnc != nil ==> huffReady(*dictLitEnc)) && waits(*litEnc, dictLitEnc, false)\n'+THREE('requires','standard(@, *$Std)')
+SCONTRACTS={
+'func ultraNewRep(':'requires len(r) == 3 && 1 <= offBase\nensures pushed(old(r), offBase, ll0, result)',
+'func repOffset(':'requires len(r) == 3 && 1 <= offBase && offBase <= 3\nensures meant(r, offBase, ll0, result)',
+'func (sp *blockSplit) resolveReps(':'''requires sp != nil && len(cRep) == 3 && len(dRep) == 3 && near(cRep) && near(dRep) && followed(seqs, cRep) && 0 <= first && first < 1<<20 && len(seqs) < 1<<20 && len(sp.offsets) < 1<<20
+ensures sp != nil && len(c2) == 3 && len(d2) == 3 && near(c2) && near(d2) && settled(old(seqs), seqs, 1<<40, old(cRep), old(dRep), c2, d2)
+ensures noted(*old(sp), *sp, old(seqs), seqs, first, 1<<40)''',
+'func (b *blockEnc) estPart(':'requires sp != nil && 0 <= a && a < e && e <= len(seqs) && len(seqs) < 1<<20 && located(*sp, literals, seqs)',
+'func (b *blockEnc) splitRange(':'''requires sp != nil && 0 <= a && a <= e && e <= len(seqs) && len(seqs) < 1<<20 && located(*sp, literals, seqs)
+ensures sp != nil && rising(*old(sp), *sp, a, e)
+decreases e - a''',
+'func (b *blockEnc) splitParts(':'''requires sp != nil && len(seqs) < 1<<20 && small(seqs) && measured(seqs, literals, whole)
+ensures sp != nil && numbered(old(seqs), seqs) && parted(seqs, literals, whole, *sp)''',
+'func (sp *blockSplit) save(':f'''requires sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && able(*litEnc) && {ENC3}
+ensures sp != nil && kept != nil && able(kept.litPrev) && saved(*kept, *old(litEnc), {ALL9("*old($Prev)")}) && emptied(*old(sp), *sp)
+ensures litEnc != nil && {ENC3} && huffEqual(*old(litEnc), *litEnc) && equal(*old(llPrev), *llPrev) && equal(*old(ofPrev), *ofPrev) && equal(*old(mlPrev), *mlPrev)''',
+'func (sp *blockSplit) restore(':f'''requires sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && {ENC3} && within(*sp, sequences) && len(sp.offsets) < 1<<20
+ensures sp != nil && kept != nil && able(kept.litPrev) && litEnc != nil && huffReady(*litEnc) && {ENC3} && saved(*old(kept), *litEnc, {ALL9("*$Prev")}) && putBack(*old(sp), old(sequences), sequences, 1<<40)''',
+'func (b *blockEnc) encode(':f'''requires {FRONT} && size == len(org) && made(org, literals, sequences)
+requires postSplit ==> len(startReps) == 3 && near(startReps) && parsed(startReps, org, literals, sequences) && sp != nil && kept != nil && able(kept.litPrev)
+requires {TABLES}
+ensures failed == nil && b != nil && {STAY} && b.last == old(b).last && len(result) <= len(old(output))+len(org)+3
+ensures postSplit ==> sp != nil && kept != nil && able(kept.litPrev)
+ensures litEnc != nil && huffReady(*litEnc) && {DLIT} && eq(old(org), org) && eq(old(literals), literals) && waits(*litEnc, old(dictLitEnc), used)
+{THREE("ensures",SAME)}
+ensures splits(b.last, postSplit, {FROM}, org, literals, old(sequences), old(output), result)'''}
+PARTED=f'''requires {FRONT} && len(sequences) < 1<<17 && len(startReps) == 3 && near(startReps) && parsed(startReps, org, literals, sequences) && small(sequences)
+requires sp != nil && len(sp.offsets) == 0 && leftover(*sp, 0, org, literals, sequences, 0, 0, 0)
+requires {TABLES}
+ensures failed == nil && b != nil && {STAY} && b.last == old(b).last && len(result) < 1<<35
+ensures sp != nil && rewritten(*old(sp), *sp, old(sequences), sequences, 1<<40)
+ensures litEnc != nil && huffReady(*litEnc) && {DLIT} && eq(old(org), org) && eq(old(literals), literals) && waits(*litEnc, old(dictLitEnc), used)
+{THREE("ensures",SAME)}
+ensures completed(b.last, {FROM}, org, literals, old(sequences), old(output), result)'''
+SLOOPS=[('	for i := range sp.parts {',f'''invariant b != nil && {STAY} && sp != nil && rewritten(*old(sp), *sp, old(sequences), sequences, s) && len(cRep) == 3 && len(dRep) == 3 && near(cRep) && near(dRep)
+invariant litEnc != nil && huffReady(*litEnc) && {DLIT} && waits(*litEnc, old(dictLitEnc), used)
+{THREE("invariant",SAME)}
+invariant 0 <= s && s <= len(old(sequences)) && 0 <= o && o <= len(org) && i <= s+1 && len(result) <= len(old(output))+o+3*i
+invariant i < len(sp.parts) ==> i <= s && leftover(*sp, i, org, literals, old(sequences), s, l, o) && ongoing({FROM}, cRep, dRep, org, literals, old(sequences), s, l, o, old(output), result)
+invariant i == len(sp.parts) ==> completed(last, {FROM}, org, literals, old(sequences), old(output), result)'''),
+('	for i := range cuts {','invariant sp != nil && 0 <= a && a <= len(seqs) && parting(seqs, a, lits, size, *sp) && behindCut(cuts, i, a, seqs) && located(*sp, literals, seqs)'),
+('		for k := range c - a {','invariant adding(seqs, a, c, k, *sp, q)'),
+('	for i := range sp.offsets {','invariant sp != nil && len(sequences) == len(old(sequences)) && putBack(*sp, old(sequences), sequences, i)')]
+RESOLVE='''invariant sp != nil && len(cRep) == 3 && len(dRep) == 3 && near(cRep) && near(dRep) && settled(old(seqs), seqs, i, old(cRep), old(dRep), cRep, dRep)
+invariant noted(*old(sp), *sp, old(seqs), seqs, first, i)'''
+LOCATE='invariant sp != nil && numbered(old(seqs), seqs) && locating(*sp, seqs, i, l) && parted(seqs, literals, whole, *sp)'
+SLOOPS+=[('	for i := range seqs {\n		s := &seqs[i]',RESOLVE),('	for i := range seqs {\n		sp.litAt = append(sp.litAt, l)',LOCATE)]
+SP=Package('encgo','zstd',['blockenc.go','enc_ultra.go'],SCUTS,SLOOPS,SCONTRACTS)
+whole=SP.fn('func (b *blockEnc) encode('); a,z=whole.index('	// The parse continues cRep'),whole.index('	b.last = last\n')
+SP.write('split.go','import "slices"\n','const (\n'+SP.const('splitMinSeqs')+'\n'+SP.const('splitMaxCuts')+'\n)\n',SP.decl('type blockPart struct'),
+ '// blockSplit has the fields of zstd\'s blockSplit that choose the parts. The estimates have the others, and save.\ntype blockSplit struct {\n'+SP.fields('blockSplit',['parts','cuts','litAt','offsets'])+'\n}\n',
+ '// splitSaved has the fields of zstd\'s blockSplit that keep the state before the block, to write it as one block after all.\ntype splitSaved struct {\n'+SP.cut(SP.fields('blockSplit',['litPrev','reuse','llPrev, ofPrev, mlPrev']))+'\n}\n',
+ *map(SP.fn,[x for x in SCONTRACTS if x!='func (b *blockEnc) encode(']),
+ '// encodeParts is the loop of encode, as a function of its own.\n//\n'+lean(PARTED)+f'func (b *blockEnc) encodeParts(sp *blockSplit, output, org, literals []byte, sequences []seq, startReps [3]uint32, raw, rawAllLits bool, litEnc, dictLitEnc *huff0Scratch, {ENCODERS} *fseEncoder) (result []byte, used bool, failed error) {{\n	result = slices.Clone(output)\n	last := b.last\n'+whole[a:z]+'	b.last = last\n	return result, used, nil\n}\n',
+ whole[:a]+f'	result, used, failed = b.encodeParts(sp, output, org, literals, sequences, startReps, raw, rawAllLits, litEnc, dictLitEnc, {ENCODERS})\n	if failed != nil {{\n		return result, used, failed\n	}}\n'+whole[z+len('	b.last = last\n'):])
+SP.done()
 E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED+WRITES+HEADERS+HUFFED+BLOCKS]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
 E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio, ultra bool\n'+E.fields('blockEnc',['last','dictMargin','seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',

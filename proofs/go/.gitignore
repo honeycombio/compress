@@ -29,6 +29,7 @@
 /encgo/encode.go
 /encgo/header.go
 /encgo/lits.go
+/encgo/split.go
 /encgo/stream.go
 /encgo/tables.go
 /encgo/encgo_gen.lean

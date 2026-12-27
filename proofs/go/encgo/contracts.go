@@ -377,3 +377,43 @@ func put(dst, src *fseEncoder) {
 	dst.count = src.count
 	dst.norm = src.norm
 }
+
+// near says that a sequence can have each of these offsets.
+//
+//lean:def ∀ k : Nat, k < 3 → (r.data[k]!).toNat + 3 < 2 ^ 31
+func near(r [3]uint32) bool { return true }
+
+// parsed says that the sequences and the literals make org for some decoder with the repeated offsets p.
+//
+//lean:def ∃ window hist r, Zstd.Written.Makes window hist ⟨(p.data[0]!).toNat, (p.data[1]!).toNat, (p.data[2]!).toNat⟩ (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (literals.data.toList.map (·.toNat)) (org.data.toList.map (·.toNat)) r
+func parsed(p [3]uint32, org, literals []byte, seqs []seq) bool { return true }
+
+// able says that huff0 may get d in a call.
+//
+//lean:def (pk% d).Ready
+func able(d huff0Scratch) bool { return true }
+
+// estLits stands for the estimate of the literals section of a part. It can be any number.
+func estLits(lits []byte, raw bool) int { return 0 }
+
+// estSeqs stands for the estimate of the sequences section of a part. It can be any number.
+//
+//lean:requires len(seqs) > 0
+func estSeqs(seqs []seq) int { return 0 }
+
+// splits says that new is old and one block or more that make org, whatever repeated offsets the match finder had. If the block is split, it says so only of reps.
+//
+//lean:def ∃ out, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ out ∧ ∀ window start p, (split = true → p = ⟨(reps.data[0]!).toNat, (reps.data[1]!).toNat, (reps.data[2]!).toNat⟩) → Zstd.Written.Splits window start last ⟨(pk% d).held, dict.map fun s => (pk% s).held, (fun | .ll => if ll0.useRLE = true ∨ ll0.symbolLen = 0 then none else some (.fse ll0.actualTableLog.toNat ((ll0.norm.data.toList.map (·.toInt)).take ll0.symbolLen.toNat)) | .off => if of0.useRLE = true ∨ of0.symbolLen = 0 then none else some (.fse of0.actualTableLog.toNat ((of0.norm.data.toList.map (·.toInt)).take of0.symbolLen.toNat)) | .ml => if ml0.useRLE = true ∨ ml0.symbolLen = 0 then none else some (.fse ml0.actualTableLog.toNat ((ml0.norm.data.toList.map (·.toInt)).take ml0.symbolLen.toNat)))⟩ ⟨(pk% e).held, if used then none else dict.map fun s => (pk% s).held, (fun | .ll => if ll1.useRLE = true ∨ ll1.symbolLen = 0 then none else some (.fse ll1.actualTableLog.toNat ((ll1.norm.data.toList.map (·.toInt)).take ll1.symbolLen.toNat)) | .off => if of1.useRLE = true ∨ of1.symbolLen = 0 then none else some (.fse of1.actualTableLog.toNat ((of1.norm.data.toList.map (·.toInt)).take of1.symbolLen.toNat)) | .ml => if ml1.useRLE = true ∨ ml1.symbolLen = 0 then none else some (.fse ml1.actualTableLog.toNat ((ml1.norm.data.toList.map (·.toInt)).take ml1.symbolLen.toNat)))⟩ p (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (literals.data.toList.map (·.toNat)) (org.data.toList.map (·.toNat)) out
+func splits(last, split bool, d huff0Scratch, dict *huff0Scratch, e huff0Scratch, used bool, ll0, of0, ml0, ll1, of1, ml1 fseEncoder, reps [3]uint32, org, literals []byte, seqs []seq, old, new []byte) bool {
+	return true
+}
+
+// unused is b.dictLitEnc: nil if there is none, or if a block has used it. It is a copy, with its tables in new memory.
+//
+//lean:ensures (d == nil || used ==> result == nil) && (d != nil && !used ==> result != nil && huffEqual(*old(d), *result)) && (old(d) != nil ==> d != nil && huffEqual(*old(d), *d))
+func unused(d *huff0Scratch, used bool) *huff0Scratch {
+	if d == nil || used {
+		return nil
+	}
+	return &huff0Scratch{count: d.count, Out: slices.Clone(d.Out), OutTable: slices.Clone(d.OutTable), OutData: slices.Clone(d.OutData), srcLen: d.srcLen, TableLog: d.TableLog, Reuse: d.Reuse, WantLogLess: d.WantLogLess, OptimalDepth: d.OptimalDepth, ReuseMargin: d.ReuseMargin, symbolLen: d.symbolLen, maxCount: d.maxCount, clearCount: d.clearCount, actualTableLog: d.actualTableLog, prevTableLog: d.prevTableLog, prevTable: slices.Clone(d.prevTable), cTable: slices.Clone(d.cTable), oldTable: slices.Clone(d.oldTable), oldTableLog: d.oldTableLog, canRestore: d.canRestore}
+}
