@@ -4,6 +4,8 @@
 //lean:import Bridge.CodeFacts
 //lean:import Bridge.ShareNums
 //lean:import Bridge.CountNums
+//lean:import Bridge.WrittenBits
+//lean:import TCB.Header
 package encgo
 
 // left is what gets smaller in the loop: a round without room for a sequence makes room for all of them.
@@ -236,3 +238,113 @@ func topmost(h []uint32, maxSym uint8, maxCount int) bool { return true }
 //
 //lean:def e = { d with symbolLen := e.symbolLen, maxCount := maxCount, clearCount := e.clearCount } ∧ e.symbolLen.toNat = maxSym.toNat + 1
 func finished(d, e fseEncoder, maxSym uint8, maxCount int) bool { return true }
+
+// The next words are for the bit writer, the states and setBits.
+
+// clean says that no bits wait in b but those that nBits counts.
+//
+//lean:def b.nBits.toNat ≤ 64 ∧ b.bitContainer.toNat < 2 ^ b.nBits.toNat
+func clean(b bitWriter) bool { return true }
+
+// added says that c is b with n more bits, those of v.
+//
+//lean:def (⟨b.bitContainer.toNat, b.nBits.toNat, b.out.data.toList.map (·.toNat)⟩ : Zstd.Written.Bits).Added ⟨c.bitContainer.toNat, c.nBits.toNat, c.out.data.toList.map (·.toNat)⟩ v.toNat n.toNat
+func added(b, c bitWriter, v uint16, n uint8) bool { return true }
+
+// moved says that c is b with some of the bits that waited written.
+//
+//lean:def (⟨b.bitContainer.toNat, b.nBits.toNat, b.out.data.toList.map (·.toNat)⟩ : Zstd.Written.Bits).Moved ⟨c.bitContainer.toNat, c.nBits.toNat, c.out.data.toList.map (·.toNat)⟩
+func moved(b, c bitWriter) bool { return true }
+
+// all says that out has all bits of b, and those that waited are in as few bytes as they need.
+//
+//lean:def out.data.toList.map (·.toNat) = b.out.data.toList.map (·.toNat) ++ Zstd.Written.bytes b.bitContainer.toNat ((b.nBits.toNat + 7) / 8)
+func all(b bitWriter, out []byte) bool { return true }
+
+// closed says that out has all bits of b, and a one bit behind them.
+//
+//lean:def out.data.toList.map (·.toNat) = b.out.data.toList.map (·.toNat) ++ Zstd.Written.bytes (Zstd.Written.put b.bitContainer.toNat b.nBits.toNat 1 1) ((b.nBits.toNat + 8) / 8)
+func closed(b bitWriter, out []byte) bool { return true }
+
+// aligning says that out has the first i of these bytes.
+//
+//lean:def out.data.toList.map (·.toNat) = b.out.data.toList.map (·.toNat) ++ Zstd.Written.bytes b.bitContainer.toNat i.toNat
+func aligning(b bitWriter, out []byte, i uint8) bool { return true }
+
+// eq says that a and b have the same bytes.
+//
+//lean:def a = b
+func eq(a, b []byte) bool { return true }
+
+// flushed says that c is b with n more bits, those of v, and some of the bits that waited written.
+//
+//lean:def ∃ w, (⟨b.bitContainer.toNat, b.nBits.toNat, b.out.data.toList.map (·.toNat)⟩ : Zstd.Written.Bits).Then v.toNat n.toNat w ∧ w = ⟨c.bitContainer.toNat, c.nBits.toNat, c.out.data.toList.map (·.toNat)⟩
+func flushed(b, c bitWriter, v uint16, n uint8) bool { return true }
+
+// added32 is added for 32 bits.
+//
+//lean:def (⟨b.bitContainer.toNat, b.nBits.toNat, b.out.data.toList.map (·.toNat)⟩ : Zstd.Written.Bits).Added ⟨c.bitContainer.toNat, c.nBits.toNat, c.out.data.toList.map (·.toNat)⟩ v.toNat n.toNat
+func added32(b, c bitWriter, v uint32, n uint8) bool { return true }
+
+// lands says that a state can start with this symbol, if the table has more than one state.
+//
+//lean:def table.data.size = 1 ∨ (let o := (t.deltaNbBits.toNat + 32768) / 65536; let lu := (((65536 * o - t.deltaNbBits.toNat) / 2 ^ o : Nat) : Int) + t.deltaFindState.toInt; t.deltaNbBits.toNat ≤ 65536 * o ∧ o ≤ 9 ∧ 0 ≤ lu ∧ lu.toNat < table.data.size ∧ table.data.size ≤ 512)
+func lands(table []uint16, t symbolTransform) bool { return true }
+
+// landed says that this is the state then, and what the table is: the only state of a table for one code is 0.
+//
+//lean:def if old.data.size = 1 then state = 0 ∧ table.data.size = 1 ∧ table.data[0]! = 0 else table = old ∧ (let o := (t.deltaNbBits.toNat + 32768) / 65536; let lu := (((65536 * o - t.deltaNbBits.toNat) / 2 ^ o : Nat) : Int) + t.deltaFindState.toInt; state.toNat = (table.data.toList.map (·.toNat)).getD lu.toNat 0)
+func landed(old, table []uint16, t symbolTransform, state uint16) bool { return true }
+
+// extra says that the first n symbols have their outBits from bits, or their own number if it is empty, and that the others are as in d.
+//
+//lean:def ∀ k : Nat, k < 256 → (e.ct.symbolTT.data[k]!).outBits.toNat = if k < n.toInt.toNat then (if bits.data.size = 0 then k else (bits.data[k]!).toNat) else (d.ct.symbolTT.data[k]!).outBits.toNat
+func extra(d, e fseEncoder, bits []byte, n int) bool { return true }
+
+// The rest is for the headers of blocks and of literals.
+
+// lastSet says that the header has a new last bit, and that its type and its size stay. The next two say it of the type and of the size.
+//
+//lean:def ∀ l t s : Nat, l < 2 → t < 4 → s < 2 ^ 21 → h.toNat = l + 2 * t + 8 * s → new.toNat = b.toNat + 2 * t + 8 * s
+func lastSet(h, new blockHeader, b bool) bool { return true }
+
+//lean:def ∀ l t s : Nat, l < 2 → t < 4 → s < 2 ^ 21 → h.toNat = l + 2 * t + 8 * s → new.toNat = l + 2 * v.toNat + 8 * s
+func typeSet(h, new blockHeader, v blockType) bool { return true }
+
+//lean:def ∀ l t s : Nat, l < 2 → t < 4 → s < 2 ^ 21 → h.toNat = l + 2 * t + 8 * s → new.toNat = l + 2 * t + 8 * v.toNat
+func sizeSet(h, new blockHeader, v uint32) bool { return true }
+
+// behind says that new is old and the lowest bytes of h.
+//
+//lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ Zstd.Written.le 3 h.toNat
+func behind(old, new []byte, h blockHeader) bool { return true }
+
+// long says how many bytes the header has.
+//
+//lean:def n.toInt = ((h.toNat / 2 ^ 60 : Nat) : Int)
+func long(h literalsHeader, n int) bool { return true }
+
+// kind says that the type is t, and nothing else is there.
+//
+//lean:def new.toNat = h.toNat / 4 * 4 + t.toNat
+func kind(h, new literalsHeader, t literalsBlockType) bool { return true }
+
+// rawSized says that new is the header for n literals that are not compressed, with the type of h.
+//
+//lean:def Zstd.Written.Sized (h.toNat % 4) n.toInt.toNat (Zstd.Written.le (new.toNat / 2 ^ 60) new.toNat) ∧ 1 ≤ new.toNat / 2 ^ 60 ∧ new.toNat / 2 ^ 60 ≤ 3 ∧ new.toNat % 4 = h.toNat % 4
+func rawSized(h, new literalsHeader, n int) bool { return true }
+
+// packSized says it of n literals that are compressed to size bytes.
+//
+//lean:def Zstd.Written.Sizes (h.toNat % 4) (!single) n.toInt.toNat size.toInt.toNat (Zstd.Written.le (new.toNat / 2 ^ 60) new.toNat) ∧ 3 ≤ new.toNat / 2 ^ 60 ∧ new.toNat / 2 ^ 60 ≤ 5 ∧ new.toNat % 4 = h.toNat % 4
+func packSized(h, new literalsHeader, size, n int, single bool) bool { return true }
+
+// counted says that the header has 1 to 5 bytes.
+//
+//lean:def 1 ≤ h.toNat / 2 ^ 60 ∧ h.toNat / 2 ^ 60 ≤ 5
+func counted(h literalsHeader) bool { return true }
+
+// follows says that new is old and the header.
+//
+//lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ Zstd.Written.le (h.toNat / 2 ^ 60) h.toNat
+func follows(old, new []byte, h literalsHeader) bool { return true }

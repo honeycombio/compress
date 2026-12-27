@@ -125,7 +125,9 @@ SHARED={
  'zstd/seqdec_asm.go':{'func (s *sequenceDecs) decode(':('br|in|dt','deab54fd113561b4'),
   'func (s *sequenceDecs) executeSimple(':('out|hist|literals','382b11eb0ae524d6'),
   'func (s *sequenceDecs) decodeSyncSimple(':('br|in|dt|out|hist|dict|literals','fb4d86775cf8d8b8')},
- 'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8')},
+ 'zstd/fse_encoder.go':{'func (s *fseEncoder) buildCTable(':('ct|norm','0699dffb8ca07faf'),'func (s *fseEncoder) writeCount(':('out','87c1bdb612dc4eb8'),
+  'func (c *cState) init(':('bw|stateTable','b0cd5b8d564951a2')},
+ 'zstd/bitwriter.go':{'func (b *bitWriter) reset(':('out','00a77efff46da3da')},
  'zstd/blockenc.go':{'func (b *blockEnc) encodeBlock(':('buf|wr\\.out','17f7a7efb562d8e1'),
   'func (b *blockEnc) genCodes(':('llEnc|ofEnc|mlEnc|llH|ofH|mlH|seqs|seq','897f2137c0c65d67'),
   'func (b *blockEnc) chooseComp(':('cur|hist|prev|preDef|hdr','ca0bb2eff8a560b7')},
@@ -886,15 +888,55 @@ ensures len(sequences) == len(old(sequences)) && allCoded(old(sequences), sequen
 ensures recounted(*old(llEnc), *llEnc) && histogramLL(*llEnc, sequences)
 ensures recounted(*old(ofEnc), *ofEnc) && histogramOF(*ofEnc, sequences)
 ensures recounted(*old(mlEnc), *mlEnc) && histogramML(*mlEnc, sequences)''',
+'func (b *bitWriter) addBits16NC(':'''requires b != nil && clean(*b) && bits <= 16 && b.nBits+bits <= 64
+ensures b != nil && clean(*b) && added(*old(b), *b, value, bits)''',
+'func (b *bitWriter) addBits32NC(':'''requires b != nil && clean(*b) && bits <= 31 && b.nBits+bits <= 64
+ensures b != nil && clean(*b) && added32(*old(b), *b, value, bits)''',
+'func (b *bitWriter) addBits16Clean(':'''requires b != nil && clean(*b) && bits == 1 && value == 1 && b.nBits <= 63
+ensures b != nil && clean(*b) && added(*old(b), *b, value, bits)''',
+'func (b *bitWriter) flush32(':'''requires b != nil && clean(*b) && b.nBits <= 63 && len(b.out) < 1<<40
+ensures b != nil && clean(*b) && b.nBits <= 31 && moved(*old(b), *b)''',
+'func (b *bitWriter) flushAlign(':'''requires b != nil && clean(*b) && len(b.out) < 1<<40
+ensures b != nil && all(*old(b), b.out)''',
+'func (b *bitWriter) close(':'''requires b != nil && clean(*b) && b.nBits <= 63 && len(b.out) < 1<<40
+ensures b != nil && closed(*old(b), b.out)''',
+'func (b *bitWriter) reset(':'''requires b != nil
+ensures b != nil && b.bitContainer == 0 && b.nBits == 0 && eq(b.out, out)''',
+'func (c *cState) init(':'''requires c != nil && ct != nil && lands(ct.stateTable, first)
+ensures c != nil && ct != nil && landed(old(ct).stateTable, ct.stateTable, first, c.state)''',
+'func (c *cState) flush(':'''requires c != nil && bw != nil && clean(*bw) && bw.nBits <= 63 && tableLog <= 9 && len(bw.out) < 1<<39
+ensures c != nil && bw != nil && clean(*bw) && bw.nBits <= 40 && flushed(*old(bw), *bw, old(c).state, tableLog)''',
+'func (s *fseEncoder) setBits(':'''requires s != nil && len(s.ct.symbolTT) == 256 && 1 <= s.symbolLen && s.symbolLen <= 256 && (len(transform) == 0 || int(s.symbolLen) <= len(transform) && int(s.rleVal) < len(transform))
+ensures s != nil && (old(s).reUsed || old(s).preDefined ==> equal(*old(s), *s)) && (!old(s).reUsed && !old(s).preDefined ==> otherwise(*old(s), *s) && extras(*old(s), *s, transform))''',
+'func (h *blockHeader) setLast(':'''requires h != nil
+ensures h != nil && lastSet(*old(h), *h, b)''',
+'func (h *blockHeader) setSize(':'''requires h != nil && v < 1<<21
+ensures h != nil && sizeSet(*old(h), *h, v)''',
+'func (h *blockHeader) setType(':'''requires h != nil && t < 4
+ensures h != nil && typeSet(*old(h), *h, t)''',
+'func (h blockHeader) appendTo(':'''requires len(b) < 1<<45
+ensures behind(b, result, h)''',
+'func (h *literalsHeader) setType(':'''requires h != nil && t < 4
+ensures h != nil && kind(*old(h), *h, t)''',
+'func (h *literalsHeader) setSize(':'''requires h != nil && 0 <= regenLen && regenLen < 1<<19
+ensures h != nil && rawSized(*old(h), *h, regenLen)''',
+'func (h *literalsHeader) setSizes(':'''requires h != nil && 0 <= compLen && compLen < 1<<18 && 0 <= inLen && inLen < 1<<18 && (single ==> compLen < 1024 && inLen < 1024)
+ensures h != nil && packSized(*old(h), *h, compLen, inLen, single)''',
+'func (h literalsHeader) appendTo(':'''requires counted(h) && len(b) < 1<<45
+ensures follows(b, result, h)''',
+'func (h literalsHeader) size(':'''requires true
+ensures long(h, result)''',
 }
 COUNTED=['func (s *fseEncoder) '+x+'(' for x in ('optimalTableLog','normalizeCountMax','normalizeCount2','writeCount')]
 CHOSEN=['func (s *fseEncoder) setRLE(','func (s *fseEncoder) bitCost(','func (s *fseEncoder) approxSize(','func log2Fix8(','func minNewSize(','func (s *fseEncoder) maxHeaderSize(','func (b *blockEnc) chooseComp(']
 GENERATED=['func llCode(','func mlCode(','func ofCode(','func histMax(','func (s *fseEncoder) HistogramFinished(','func (b *blockEnc) genCodes(']
+WRITES=['func (b *bitWriter) '+x+'(' for x in ('addBits16NC','addBits32NC','addBits16Clean','flush32','flushAlign','close','reset')]+['func (c *cState) init(','func (c *cState) flush(','func (s *fseEncoder) setBits(']
+HEADERS=['func (h *blockHeader) '+x+'(' for x in ('setLast','setSize','setType')]+['func (h blockHeader) appendTo(']+['func (h *literalsHeader) '+x+'(' for x in ('setType','setSize','setSizes')]+['func (h literalsHeader) appendTo(','func (h literalsHeader) size(']
 LEFT='in go2lean, what holds in a loop must also hold where the function returns from it: missing says that it did'
 RAN='what Go never runs is left out'
-for f,x in (('fse_encoder.go',CHOSEN[0]),('fse_encoder.go',CHOSEN[1]),('blockenc.go',CHOSEN[-1]),('blockenc.go',GENERATED[-1])):
+for f,x in (('fse_encoder.go',CHOSEN[0]),('fse_encoder.go',CHOSEN[1]),('blockenc.go',CHOSEN[-1]),('blockenc.go',GENERATED[-1]),*(('blockenc.go',x) for x in HEADERS)):
     t=re.search('^'+re.escape(x)+r'(?:.*\n)*?\}$',open(os.path.join(ROOT,'zstd',f)).read(),re.M).group(0)
-    ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts)(?: && [^|\n]*)? \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]
+    ECUTS+=[(m.group(0),'',RAN) for m in re.finditer(r'^(\t+)if debug(?:Encoder|Asserts)(?: && [^|\n]*)? \{\n(?:(?!\1\}).*\n)*\1\}\n',t,re.M)]+[(m.group(0),f'panic("{m.group(1)}")','the text of a panic has no number') for m in re.finditer(r'panic\(fmt\.Errorf\("([^"%]*?)(?: \(%d\))?", \w+\)\)',t)]
 ECUTS+=[(' || forcePreDef','',RAN),('hist := cur.count[:cur.symbolLen]\n','hist := headCount(cur.count, cur.symbolLen)\n',COUNTS),
 ('	var cost uint32\n	for i, v := range hist {','	var cost uint32\n	missing := false\n	for i, v := range hist {',LEFT),
 ('		if s.norm[i] == 0 {\n			return math.MaxUint32\n','		if s.norm[i] == 0 {\n			missing = true\n			return math.MaxUint32\n',LEFT),
@@ -911,6 +953,16 @@ for p,m in (('ll','maxLiteralLengthSymbol'),('of','maxOffsetBits'),('ml','maxMat
 ECUTS+=[('b.sequences','sequences','go2lean writes no struct that holds pointers: what genCodes changes are its parameters')]
 ELOOPS+=[('	for i, v := range h {','invariant 0 <= ms && ms < len(h) && seen(h, i, ms, mc)'),('	for i := range sequences {','''invariant len(sequences) == len(old(sequences)) && llEnc != nil && ofEnc != nil && mlEnc != nil && coded(old(sequences), sequences, i)
 invariant talliedLL(*old(llEnc), *llEnc, sequences, i) && talliedOF(*old(ofEnc), *ofEnc, sequences, i) && talliedML(*old(mlEnc), *mlEnc, sequences, i)''')]
+ONE='go2lean has no two names for the same memory: a state gets the bit writer and the table as parameters'
+NIL='go2lean does not tell a slice that is nil from an empty one'
+ECUTS+=[('	bw         *bitWriter\n','',ONE),('init(bw *bitWriter, ct *cTable, first symbolTransform) {\n	c.bw = bw\n	c.stateTable = ct.stateTable\n	if len(c.stateTable) == 1 {\n		// RLE\n		c.stateTable[0] =','init(ct *cTable, first symbolTransform) {\n	if len(ct.stateTable) == 1 {\n		// RLE\n		ct.stateTable[0] =',ONE),
+('	c.state = c.stateTable[lu]\n','	c.state = ct.stateTable[lu]\n',ONE),('func (c *cState) flush(tableLog','func (c *cState) flush(bw *bitWriter, tableLog',ONE),('	c.bw.','	bw.',ONE),
+('	b.out = out\n','	b.out = slices.Clone(out)\n','go2lean has no two names for the same memory: the bit writer gets a copy of the output'),('	for i := range nbBytes {\n','	for i := uint8(0); i < nbBytes; i++ {\n','the loop is written as in fse, whose proof it shares'),
+('transform == nil','len(transform) == 0',NIL),('for i := range s.ct.symbolTT[:s.symbolLen] {\n','for i := range int(s.symbolLen) {\n',FIRST),('	for i, v := range transform[:s.symbolLen] {\n','	for i := range int(s.symbolLen) {\n		v := transform[i]\n',FIRST)]
+ALIGN="""invariant b != nil && b.bitContainer == old(b).bitContainer && aligning(*old(b), b.out, i) && i <= nbBytes
+decreases int(nbBytes) - int(i)"""
+ELOOPS+=[('	for i := uint8(0); i < nbBytes; i++ {',ALIGN),('		for i := range int(s.symbolLen) {','invariant s != nil && otherwise(*old(s), *s) && s.maxBits == old(s).maxBits && extra(*old(s), *s, transform, i)'),
+('	for i := range int(s.symbolLen) {\n		v := transform[i]','invariant s != nil && otherwise(*old(s), *s) && extra(*old(s), *s, transform, i)')]
 E=Package('encgo','zstd',['blockenc.go','bitwriter.go','fse_encoder.go','seqdec.go','fse_decoder.go','seqenc.go','fse_predefined.go','blockdec.go'],ECUTS,ELOOPS,ECONTRACTS)
 E.write('encode.go','import "slices"\n',E.find('^const seqMaxBytes = .*$','seqMaxBytes').group(0)+'\n',*(E.decl(f'type {t} struct') for t in ('symbolTransform','seq','bitState')),
 '''// encodeSeqs is the loop of encode that writes the sequences, as a function of its own: its parameters are the variables that encode has there,
@@ -927,11 +979,13 @@ f'''func encodeSeqs(seqs []seq, seq int, wrOut []byte, w bitState, {TT}, ofState
 '''+E.piece('	for seq >= 0 {\n		n := (len(buf)','	wr.bitContainer, wr.nBits, wr.out =')+'''	return buf, w, ofState, mlState, llState
 }
 ''')
-E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED]))
+E.write('ctable.go','import (\n\t"errors"\n\t"fmt"\n\t"math/bits"\n)\n',*(E.decl(f'type {t} struct') for t in ('fseEncoder','cTable')),*map(E.fn,[x for x in ECONTRACTS if x not in COUNTED+CHOSEN+GENERATED+WRITES+HEADERS]))
 E.write('counts.go','import (\n\t"errors"\n\t"slices"\n)\n','const (\n'+E.const('minEncTablelog')+'\n)\n',E.find(r'^var rtbTable = .*$','rtbTable').group(0)+'\n',*map(E.fn,COUNTED))
 E.write('choose.go','import (\n\t"math"\n\t"math/bits"\n\t"slices"\n)\n','type blockEnc struct {\n	highRatio bool\n'+E.fields('blockEnc',['seqMargin'])+'\n}\n',E.line('type seqCompMode')+'\n',
  E.find(r'^const \(\n\tcompModePredefined seqCompMode(?:.*\n)*?\)$','compModePredefined').group(0)+'\n','const (\n'+E.const('maxEncTableLog')+'\n)\n',*map(E.fn,CHOSEN))
 E.write('codes.go','import (\n\t"math"\n\t"math/bits"\n)\n','const (\n'+'\n'.join(map(E.const,('maxLiteralLengthSymbol','maxOffsetBits','maxMatchLengthSymbol')))+'\n)\n',*(E.find(rf'^var {v} = (?:.*\n)*?.*\}}$',v).group(0)+'\n' for v in ('llCodeTable','mlCodeTable')),*map(E.fn,GENERATED))
+E.write('bits.go','import "slices"\n',E.decl('type bitWriter struct'),E.decl('type cState struct'),*(E.find(rf'^var {v} = (?:.*\n)*?.*\}}.*$',v).group(0)+'\n' for v in ('bitMask16','bitMask32')),*map(E.fn,WRITES))
+E.write('header.go','import (\n\t"math"\n\t"math/bits"\n)\n',*(E.line(f'type {t} ')+'\n' for t in ('blockType','literalsBlockType','blockHeader','literalsHeader')),*map(E.fn,HEADERS))
 E.done()
 
 # fse's Decompress, which decodes the weights of a Huffman table for huff0.
@@ -1122,8 +1176,7 @@ WCUTS+=[('	for i, v := range s.count[:] {\n','	for i, v := range s.count {\n','g
 # What holds while the zeros behind a zero are written: those before start are, those up to charnum are not.
 OWED='''invariant counting(*s, start, remaining, true, bitStream, bitCount, out, outP) && space(*s, start, remaining, true, bitCount, outP)
 invariant 1 <= bitCount && bitCount+uint(charnum) <= uint(start)+28 && roomy(*s, out) && zeros(*s, start, charnum)'''
-WLOOPS=counts('')+[('	for i := uint8(0); i < nbBytes; i++ {',"""invariant b != nil && b.bitContainer == old(b).bitContainer && aligning(*old(b), b.out, i) && i <= nbBytes
-decreases int(nbBytes) - int(i)"""),
+WLOOPS=counts('')+[('	for i := uint8(0); i < nbBytes; i++ {',ALIGN),
 ('		for ; len(src) >= 4; src = src[:len(src)-4] {','''invariant s != nil && bw != nil && clean(*bw) && bw.nBits <= 63 && pre(src, old(src)) && int(len(src))%4 == 0 && held(*s, old(src), src, c1.state, c2.state, *bw)
 decreases len(src)''',True),
 ('	for remaining > 1 {','''invariant counting(*s, charnum, remaining, previous0, bitStream, bitCount, out, outP) && space(*s, charnum, remaining, previous0, bitCount, outP)
@@ -1142,23 +1195,11 @@ decreases threshold'''),
 WCUTS+=[('	return s.count[:]\n','	return slices.Clone(s.count[:])\n','the memory of the histogram, as in appendHeader')]
 WLOOPS+=table(KEEP+' && eq(s.Out, old(s).Out) && counted(*old(s), *s)','gone1')
 FB='func (b *bitWriter) '; FC='func (c *cState) '
-WCONTRACTS={
-FB+'addBits16NC(':'''requires b != nil && clean(*b) && bits <= 16 && b.nBits+bits <= 64
-ensures b != nil && clean(*b) && added(*old(b), *b, value, bits)''',
+WCONTRACTS={**{FB+x:ECONTRACTS[FB+x] for x in ('addBits16NC(','addBits16Clean(','flush32(','flushAlign(','close(','reset(')},
 FB+'addBits16ZeroNC(':'''requires b != nil && clean(*b) && bits <= 16 && b.nBits+bits <= 64
-ensures b != nil && clean(*b) && added(*old(b), *b, value, bits)''',
-FB+'addBits16Clean(':'''requires b != nil && clean(*b) && bits == 1 && value == 1 && b.nBits <= 63
 ensures b != nil && clean(*b) && added(*old(b), *b, value, bits)''',
 FB+'flush(':'''requires b != nil && clean(*b) && len(b.out) < 1<<40
 ensures b != nil && clean(*b) && b.nBits <= 7 && moved(*old(b), *b)''',
-FB+'flush32(':'''requires b != nil && clean(*b) && b.nBits <= 63 && len(b.out) < 1<<40
-ensures b != nil && clean(*b) && b.nBits <= 31 && moved(*old(b), *b)''',
-FB+'flushAlign(':'''requires b != nil && clean(*b) && len(b.out) < 1<<40
-ensures b != nil && all(*old(b), b.out)''',
-FB+'close(':'''requires b != nil && clean(*b) && b.nBits <= 63 && len(b.out) < 1<<40
-ensures b != nil && closed(*old(b), b.out)''',
-FB+'reset(':'''requires b != nil
-ensures b != nil && b.bitContainer == 0 && b.nBits == 0 && eq(b.out, out)''',
 FC+'init(':'''requires c != nil && lands(stateTable, first)
 ensures c != nil && landed(stateTable, first, c.state)''',
 FC+'encode(':'''requires c != nil && bw != nil && clean(*bw) && bw.nBits <= 55 && goes(stateTable, symbolTT, c.state)

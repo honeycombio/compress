@@ -21,6 +21,8 @@ import encgo.norm
 import encgo.count
 import encgo.choose
 import encgo.codes
+import encgo.bits
+import encgo.header
 import fencgo.main
 import fencgo.header
 import treego.tree
@@ -77,6 +79,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms encgo.fseEncoder.normalizeCountMax.correct
 #print axioms encgo.blockEnc.genCodes.correct
 #print axioms encgo.blockEnc.chooseComp.correct
+#print axioms encgo.fseEncoder.setBits.correct
 #print axioms encgo.fseEncoder.writeCount.correct
 #print axioms Zstd.Enc.fits_of
 #print axioms fencgo.Compress.correct

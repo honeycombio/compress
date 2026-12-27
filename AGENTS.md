@@ -16,9 +16,10 @@ README describes the packages themselves.
 - zstd or huff0 assembly changes, and changes to zstd's `readNCount`,
   `buildDtable`, `buildCTable`, `normalizeCountMax`, `normalizeCount2`,
   `optimalTableLog`, `writeCount`, `genCodes`, `histMax`, `chooseComp`,
-  `approxSize`, `minNewSize`, `setRLE`, `byteReader`, `bitReader`,
-  `initialize`, `decode`, `executeSimple`, `decodeSyncSimple`, predefined
-  tables or the loop in `encode` that writes the sequences, or huff0's `ReadTable`,
+  `approxSize`, `minNewSize`, `setRLE`, `setBits`, `bitWriter`, `cState`,
+  `blockHeader`, `literalsHeader`, `byteReader`, `bitReader`, `initialize`,
+  `decode`, `executeSimple`, `decodeSyncSimple`, predefined tables or the loop
+  in `encode` that writes the sequences, or huff0's `ReadTable`,
   `Decompress1X`, `Decompress4X` or `bitReaderShifted`: also
   `proofs/check/check.py`, which fails if a proof no longer holds or a new
   assembly function has none (see `proofs/README.md`).

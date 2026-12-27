@@ -160,6 +160,18 @@ func histogramOF(d fseEncoder, seqs []seq) bool { return true }
 //lean:def Zstd.Written.Histogram .ml (fun k => (seqs.data[k]!).mlCode.toNat) seqs.data.size d.count d.symbolLen d.maxCount
 func histogramML(d fseEncoder, seqs []seq) bool { return true }
 
+// The next words are for setBits.
+
+// otherwise says that d and e have the same fields but for symbolTT and maxBits, and that symbolTT has the same transforms, but for outBits.
+//
+//lean:def e = { d with ct := { d.ct with symbolTT := e.ct.symbolTT }, maxBits := e.maxBits } ∧ e.ct.symbolTT.data.size = d.ct.symbolTT.data.size ∧ ∀ k : Nat, e.ct.symbolTT.data[k]! = { d.ct.symbolTT.data[k]! with outBits := (e.ct.symbolTT.data[k]!).outBits }
+func otherwise(d, e fseEncoder) bool { return true }
+
+// extras says it of all symbols of the encoder, or of the one code of a table for one code.
+//
+//lean:def ∀ k : Nat, k < 256 → (e.ct.symbolTT.data[k]!).outBits.toNat = if d.useRLE = true ∧ k = d.rleVal.toNat ∨ d.useRLE = false ∧ k < d.symbolLen.toNat then (if bits.data.size = 0 then k else (bits.data[k]!).toNat) else (d.ct.symbolTT.data[k]!).outBits.toNat
+func extras(d, e fseEncoder, bits []byte) bool { return true }
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.
