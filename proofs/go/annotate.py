@@ -185,7 +185,7 @@ decreases bitStream'''),
 invariant filled(s.norm, charnum, gotTotal)
 invariant follows(old(b).b, old(b.off), *s, charnum, n0, gotTotal, remaining, false, b.off, bitCount)
 decreases int(n0) - int(charnum)'''),
-('		for remaining < threshold {','''invariant width(threshold, nbBits) && remaining < 2*threshold
+('		for remaining < threshold {','''invariant s != nil && b != nil && taken(t, old(b).b, old(b.off), *s, *b, threshold, nbBits, charnum, gotTotal, remaining, previous0, bitCount)
 decreases threshold'''),
 ('		for i := 1; i <= r; i++ {','''invariant 1 <= i && i <= r+1
 decreases r + 1 - i'''),
@@ -858,7 +858,7 @@ decreases bitStream'''),
 ('			for charnum < n0 {',f'''invariant s != nil && 5 <= s.actualTableLog && s.actualTableLog <= 6 && charnum <= n0 && len(s.norm) == 256 && apart(*old(s), *s)
 invariant {held('n0','false')}
 decreases int(n0) - int(charnum)'''),
-('		for remaining < threshold {','''invariant width(threshold, nbBits) && remaining < 2*threshold
+('		for remaining < threshold {','''invariant s != nil && b != nil && taken(old(b).b, old(b.off), *old(s), *s, *b, threshold, nbBits, charnum, gotTotal, remaining, previous0, bitCount)
 decreases threshold'''),
 ('		for i, v := range norm {','invariant s != nil && kept(*old(s), *s) && len(symbolNext) == 256 && lows(*s, i, highThreshold) && counts(*s, symbolNext, i) && small(*s, i)'),
 ('		for ss, v := range norm {','invariant s != nil && kept(*old(s), *s) && going(*s, ss, 0, highThreshold, position) && smalls(*s)'),

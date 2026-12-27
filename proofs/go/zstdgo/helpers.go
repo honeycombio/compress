@@ -99,6 +99,13 @@ func follows(buf []byte, off0 int, s fseDecoder, charnum, n uint16, total, remai
 	return true
 }
 
+// taken says all that holds when one more probability is read, for the code after that: its proofs then need not look back at the paths to here.
+//
+//lean:def (0 ≤ b.off.toInt ∧ 4 ≤ (b.b.data.size : Int) - b.off.toInt ∧ (b.b.data.size : Int) < 4611686018427387904) ∧ ((5 ≤ (s.actualTableLog.toNat : Int) ∧ (s.actualTableLog.toNat : Int) ≤ 9) ∧ (s.norm.data.size : Int) = 256 ∧ (s.dt.data.size : Int) = 512 ∧ allowed t s.actualTableLog) ∧ filled s.norm charnum total ∧ width threshold nbBits ∧ (1 ≤ remaining.toInt ∧ remaining.toInt < 2 * threshold.toInt ∧ 0 ≤ total.toInt ∧ total.toInt + remaining.toInt ≤ 513) ∧ ((count.toNat : Int) ≤ 17 ∨ (b.b.data.size : Int) - b.off.toInt ≤ 6) ∧ (count.toNat : Int) ≤ 7 + 64 * (charnum.toNat : Int) ∧ same buf b.b ∧ follows buf off0 s charnum charnum total remaining previous0 b.off count
+func taken(t tableIndex, buf []byte, off0 int, s fseDecoder, b byteReader, threshold int32, nbBits uint, charnum uint16, total, remaining int32, previous0 bool, count uint) bool {
+	return true
+}
+
 // packed says that r has the four parts.
 //
 //lean:def r.toNat = n.toNat + 256 * a.toNat + 65536 * s.toNat + 4294967296 * b.toNat

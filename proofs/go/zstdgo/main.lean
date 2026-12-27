@@ -74,13 +74,17 @@ theorem fseDecoder.readNCount.correct_below (bound : Nat) : fseDecoder.readNCoun
       z_dead
       all_goals go_zeta
       all_goals z_dead
+      all_goals z_past taken
       all_goals z_ptr
+      all_goals (try unfold taken at *)
+      all_goals z_ands
       all_goals z_join
       all_goals z_one
         try subst_vars
         all_goals z_ptr
         all_goals z_ret
         all_goals first
+          | z_easy
           | (z_copy
              z_num
              z_use use_moved; z_use Bridge.conv_i64; z_ands

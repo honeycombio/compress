@@ -214,7 +214,7 @@ jobs:
 
   # The proofs of zstd's assembly and of some of the Go code around it in
   # proofs/, and that they are about the code that Go links. See
-  # proofs/README.md. Most of the time is for readNCount, if it is not cached.
+  # proofs/README.md. Most of the time is for the Go code, if it is not cached.
   proofs:
     runs-on: ubuntu-latest
     timeout-minutes: 120

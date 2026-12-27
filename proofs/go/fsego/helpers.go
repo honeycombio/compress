@@ -210,6 +210,13 @@ func spins(charnum, n uint16, buf []byte, off int, bits uint32) bool { return tr
 //lean:def e.Out = d.Out ∧ e.DecompressLimit = d.DecompressLimit
 func apart(d, e Scratch) bool { return true }
 
+// taken says all that holds when one more probability is read, as in zstd's readNCount.
+//
+//lean:def (0 ≤ b.off.toInt ∧ 4 ≤ (b.b.data.size : Int) - b.off.toInt ∧ (b.b.data.size : Int) ≤ 127) ∧ ((5 ≤ (s.actualTableLog.toNat : Int) ∧ (s.actualTableLog.toNat : Int) ≤ 6) ∧ (s.norm.data.size : Int) = 256 ∧ apart d s) ∧ width threshold nbBits ∧ (1 ≤ remaining.toInt ∧ remaining.toInt < 2 * threshold.toInt ∧ 0 ≤ total.toInt ∧ total.toInt + remaining.toInt ≤ 65) ∧ ((charnum.toNat : Int) + remaining.toInt ≤ 320 ∨ previous0 = true ∧ (charnum.toNat : Int) + remaining.toInt ≤ 321) ∧ ((count.toNat : Int) ≤ 17 ∨ (b.b.data.size : Int) - b.off.toInt ≤ 6) ∧ (count.toNat : Int) ≤ 7 + 64 * (charnum.toNat : Int) ∧ eq buf b.b ∧ held buf off0 s charnum charnum total remaining previous0 b.off count
+func taken(buf []byte, off0 int, d, s Scratch, b byteReader, threshold int32, nbBits uint, charnum uint16, total, remaining int32, previous0 bool, count uint) bool {
+	return true
+}
+
 // behind says that r is what comes from b.off on.
 //
 //lean:def r.data.toList = b.b.data.toList.drop b.off.toInt.toNat

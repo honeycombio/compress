@@ -19,6 +19,30 @@ partial def joined (vars : Bool) (g : MVarId) : MetaM (List MVarId) := do
   return (← (← g.cases h).toList.mapM fun s => joined vars s.mvarId).flatten
 open Lean Elab Tactic in
 elab "z_join" : tactic => liftMetaTactic (joined false)
+open Lean Elab Tactic Meta in
+/-- Where `taken` holds, given by its name, it says all that is needed: forget which way each path before it went. A path is before it if it has no
+variable that is newer, because the order of the hypotheses changes. That the loop gets on, and has not returned, comes from the first place where paths
+meet, or from what is said of the variables that get smaller, so there keep that. -/
+elab "z_past " f:ident : tactic => do
+  let n ← realizeGlobalConstNoOverloadWithInfo f
+  liftMetaTactic fun g => g.withContext do
+    let c ← getLCtx
+    let newest (e : Expr) : Nat := (collectFVars {} e).fvarIds.foldl (fun n v => max n ((c.find? v).elim 0 (·.index))) 0
+    let mut ors := #[]; let mut last := none
+    for d in c do
+      if d.isImplementationDetail then continue
+      let ty ← instantiateMVars d.type
+      let has := (ty.find? (·.isConstOf n)).isSome
+      if has then last := some (max (newest ty) (last.getD 0))
+      if ty.isAppOfArity ``Or 2 && (ty.find? (·.isConstOf ``Exists)).isSome then ors := ors.push (newest ty, has, d.fvarId)
+    let some m := last | return [g]
+    let ty ← instantiateMVars (← g.getType)
+    let keep := (ty.find? fun e => e.isConst && e.constName!.getPrefix == ``Std.WP.Variant).isSome || ty.isAppOfArity ``Eq 3 && ty.appArg!.isAppOf ``Option.none
+    let vars := if ty.isAppOfArity ``LT.lt 4 && ty.getAppArgs[0]!.isConstOf ``Nat then (collectFVars {} ty).fvarIds else #[]
+    let first := ors.foldl (fun n o => min n o.1) m
+    return [← ors.foldrM (init := g) fun (k, has, h) g => do
+      let ty ← instantiateMVars (← h.getType)
+      if k > m || k == m && has || keep && k == first || ty.hasAnyFVar vars.contains then pure g else g.tryClear h]
 open Lean Elab Tactic in
 /-- Comes after `z_facts`, which costs the most and so runs once for both sides. -/
 elab "z_vars" : tactic => liftMetaTactic (joined true)
@@ -77,4 +101,9 @@ open Lean Elab Tactic in
 elab "z_win" : tactic => do
   try withEach ``window fun h => do evalTactic (← `(tactic| with_reducible first | exact win_of $h | exact win_shift2 (win_of $h) | exact win_shift16 (win_of $h)))
   catch _ => withEach ``word fun h => do evalTactic (← `(tactic| (with_reducible refine win_load $h ?_ ?_ <;> z_side)))
+theorem index_low (c : UInt16) : 0 ≤ (conv (c &&& 255) : Int64).toInt := by rw [index_ff]; omega
+theorem index_lt {a : Slice Int16} {n : UInt16} {tot : Int32} (h : filled a n tot) (c : UInt16) : (conv (c &&& 255) : Int64).toInt < a.data.size := by rw [index_ff, h.1]; omega
+theorem some_ne {α : Type _} (x : α) : ¬ some x = none := nofun
+/-- What needs no facts about the numbers, before `z_facts` looks for them. -/
+macro "z_easy" : tactic => `(tactic| first | with_reducible assumption | with_reducible exact some_ne _ | with_reducible exact index_low _ | with_reducible exact index_lt (by assumption) _)
 end zstdgo

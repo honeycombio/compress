@@ -31,6 +31,7 @@ theorem byteReader.Uint32.correct : byteReader.Uint32.spec := by
     obtain ⟨⟨h1, h2⟩, h3⟩ := ‹(_ ∧ _ ≤ _) ∧ _ ≤ _›
     exact word_bytes h1 h3 (by assumption) (by assumption)
 go_spec byteReader.Uint32.correct
+theorem index_in {a : Slice Int16} (h : (a.data.size : Int) = 256) (c : UInt16) : (conv (c &&& 255) : Int64).toInt < a.data.size := by rw [zstdgo.index_ff]; omega
 macro "n_facts" : tactic => `(tactic| (
   z_ands; z_same; z_use use_same
   z_init; z_use run_succ; z_ands; z_use use_run; z_ands; z_use use_left; z_ands; z_use use_left; z_ands
@@ -100,23 +101,29 @@ theorem Scratch.readNCount.correct : Scratch.readNCount.spec := by
     all_goals go_zeta
     all_goals z_dead
     all_goals z_ptr
+    all_goals z_past taken
+    all_goals (try unfold taken at *)
+    all_goals z_ands
     all_goals z_join
     all_goals z_one
       try subst_vars
       all_goals z_ptr
       all_goals z_ret
-      all_goals z_bits
-      all_goals (try simp only [eq_same, moved_is, width_is, word_is, window_is, run_is] at *)
-      all_goals z_use use_moved
-      all_goals z_use use_low6
-      all_goals z_num
-      all_goals (try simp only [true_dec, false_dec] at *)
-      all_goals (try simp (disch := omega) only [off_add] at *)
-      all_goals (try simp only [UInt64.toNat_add, UInt64.reduceToNat, Nat.reducePow, Int.not_le] at *)
-      all_goals n_facts
-      all_goals z_vars
-      all_goals try subst_vars
-      all_goals (z_use use_word; z_got; z_use use_low; z_use use_high; z_use use_high'; z_use use_room; z_use use_step; z_ands; z_use use_halve; z_ands)
-      all_goals first | exact absurd True.intro (by with_reducible assumption) | (exfalso; z_noors; omega) | n_close
+      all_goals first
+        | z_easy
+        | (with_reducible exact index_in (by assumption) _)
+        | (all_goals z_bits
+           all_goals (try simp only [eq_same, moved_is, width_is, word_is, window_is, run_is] at *)
+           all_goals z_use use_moved
+           all_goals z_use use_low6
+           all_goals z_num
+           all_goals (try simp only [true_dec, false_dec] at *)
+           all_goals (try simp (disch := omega) only [off_add] at *)
+           all_goals (try simp only [UInt64.toNat_add, UInt64.reduceToNat, Nat.reducePow, Int.not_le] at *)
+           all_goals n_facts
+           all_goals z_vars
+           all_goals try subst_vars
+           all_goals (z_use use_word; z_got; z_use use_low; z_use use_high; z_use use_high'; z_use use_room; z_use use_step; z_ands; z_use use_halve; z_ands)
+           all_goals first | exact absurd True.intro (by with_reducible assumption) | (exfalso; z_noors; omega) | n_close)
 go_spec Scratch.readNCount.correct
 end fsego

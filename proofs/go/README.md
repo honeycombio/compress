@@ -16,7 +16,7 @@ the format wants it: `buildCTableLog` makes the code, `appendHeader`, with fse's
 `compress4X` write the streams. `Compress1X` and `Compress4X` call these, and choose between a new table and the one that the decoder has.
 
 `proofs/check/check.py`, which CI runs, checks this too. `./check.py` checks only this, once the
-other has run. The first run takes about half an hour, much of it for `readNCount`.
+other has run. The first run takes about half an hour.
 Lean then runs a process for each thread, and one can need 7 GB of memory: `LEAN_NUM_THREADS` limits
 them. After that, only a change to what is proved here takes long.
 
