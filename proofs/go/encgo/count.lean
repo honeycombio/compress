@@ -36,7 +36,7 @@ theorem less_past (h : k.toNat < 53) (z : Zeros nm len i j) (e : k = j) : (300 -
 theorem less_one (h : k.toNat < 53) (e : k = i) : (300 - ((k + 1).toNat : Int)).toNat < (300 - (i.toNat : Int)).toNat := by
   subst e; rw [Writing.next (by omega)]; omega
 theorem low_of (h : ¬ 16 < n) : (n.toNat : Int) ≤ 16 := by have := mt UInt64.lt_iff_toNat_lt.2 h; change ¬ 16 < _ at this; omega
-theorem flushed (e : (n - 16).toNat = n.toNat - 16) (h : 16 < n) (h32 : n.toNat ≤ 32) : 1 ≤ ((n - 16).toNat : Int) ∧ ((n - 16).toNat : Int) ≤ 16 := by
+theorem flush_left (e : (n - 16).toNat = n.toNat - 16) (h : 16 < n) (h32 : n.toNat ≤ 32) : 1 ≤ ((n - 16).toNat : Int) ∧ ((n - 16).toNat : Int) ≤ 16 := by
   have := UInt64.lt_iff_toNat_lt.1 h; change 16 < _ at this; omega
 theorem half_power (h : r < t) (h1 : 1 ≤ r.toInt) (pw : Power t m) : Power (t >>> 1) (m - 1) := (pw.half h h1).1
 theorem half_most (h : r < t) (h1 : 1 ≤ r.toInt) (pw : Power t m) : r.toInt < 2 * (t >>> 1).toInt := (pw.half h h1).2.1
@@ -75,7 +75,7 @@ theorem fseEncoder.writeCount.correct : fseEncoder.writeCount.spec := by
     all_goals (try have R := zeros_two a! a! a! a! a! T)
     all_goals (try have R := At.far_two a! a! a! a! T)
     all_goals (try have R := At.two (by with_reducible assumption : At _ _ _ _ (_ + 1) _ _ _ _ _ _ _) T a!)
-    all_goals (try (have F := At.flush (by with_reducible assumption : At _ _ _ _ (_ + 1) _ _ _ _ _ _ _) a! a! a! a! T a!; z_ands; have F := flushed a! a! a!; z_ands))
+    all_goals (try (have F := At.flush (by with_reducible assumption : At _ _ _ _ (_ + 1) _ _ _ _ _ _ _) a! a! a! a! T a!; z_ands; have F := flush_left a! a! a!; z_ands))
     all_goals (try (have E := At.done a! T a!; have E' := At.stop a! T a! a! a!; z_ands))
     all_goals (try (have I := At.places a! a!; z_ands))
     all_goals (try (have H := Power.half (by with_reducible assumption) (by with_reducible assumption : _ < _) a!; z_ands))
