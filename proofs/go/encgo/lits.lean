@@ -61,7 +61,7 @@ local notation "INC" => "github.com/klauspost/compress/proofs/go/encgo.huff0ErrI
 local notation "RLE" => "github.com/klauspost/compress/proofs/go/encgo.huff0ErrUseRLE"
 /-- What huff0 is given: the `Scratch` with the table that the decoder has. -/
 structure Lent (s : huff0Scratch) (t : Option huff0Scratch) (v : blockEnc) (xb : Option blockEnc) (xs : Option huff0Scratch) : Prop where
-  b : ∃ b, xb = some b ∧ b.highRatio = v.highRatio ∧ b.ultra = v.ultra ∧ b.dictMargin = v.dictMargin ∧ b.seqMargin.toNat < 524288
+  b : ∃ b, xb = some b ∧ b.highRatio = v.highRatio ∧ b.ultra = v.ultra ∧ b.last = v.last ∧ b.dictMargin = v.dictMargin ∧ b.seqMargin.toNat < 524288
   s : ∃ w, xs = some w ∧ huffReady w ∧ (hd s).standing (t.map fun s => (pk% s).held) = (hd w).standing none
 section
 variable {s w : huff0Scratch} {t r xs xs1 xs2 xs3 : Option huff0Scratch} {v : blockEnc} {xb : Option blockEnc} {l o out res : Slice UInt8} {raw again single : Bool} {err err1 err2 : Option Err} {huff : Int64}
@@ -79,7 +79,7 @@ theorem lent (rn : ¬r = none) (a : alike s (r.getD default)) (hs : huffReady s)
     · cases c
     have h2 : (pk% v1).held = (pk% r).held.transferred (pk% t).held := h2
     have p := congrArg Held.prev h2
-    refine ⟨⟨_, rfl, rfl, rfl, rfl, ?_⟩, _, rfl, ready_margin (m := v.dictMargin) (ready_reuse (p := 0) (m := 0) (ready_logs hr h1 h3)), ?_⟩
+    refine ⟨⟨_, rfl, rfl, rfl, rfl, rfl, ?_⟩, _, rfl, ready_margin (m := v.dictMargin) (ready_reuse (p := 0) (m := 0) (ready_logs hr h1 h3)), ?_⟩
     rotate_left
     · refine standing_moved (s := (pk% t).held) ?_ ?_
       · exact p
@@ -87,7 +87,7 @@ theorem lent (rn : ¬r = none) (a : alike s (r.getD default)) (hs : huffReady s)
     show (conv v.dictMargin * 8 : UInt32).toNat < _
     rw [UInt32.toNat_mul, conv_count m0 (by omega)]; show _ * 8 % 2 ^ 32 < _; omega
   · rcases t with _ | t
-    · exact ⟨⟨_, rfl, rfl, rfl, rfl, (by decide : 0 < 524288)⟩, _, rfl, hr, congrArg (fun x : Pk => x.held.standing none) a.symm⟩
+    · exact ⟨⟨_, rfl, rfl, rfl, rfl, rfl, (by decide : 0 < 524288)⟩, _, rfl, hr, congrArg (fun x : Pk => x.held.standing none) a.symm⟩
     · exact absurd rfl c
 /-- What a call says. -/
 abbrev Calls (four : Bool) (w : huff0Scratch) (l : Slice UInt8) (a : Slice UInt8) (a_1 : Bool) (a_2 : Option Err) (b : Option huff0Scratch) : Prop :=
@@ -296,10 +296,10 @@ theorem pack_counted {h h' : literalsHeader} {c n : Int64} {b : Bool} (r : packS
   exact ⟨by omega, by omega⟩
 section
 variable {s w : huff0Scratch} {t xs xs1 xs2 : Option huff0Scratch} {v : blockEnc} {xb : Option blockEnc} {l out : Slice UInt8} {raw again single fresh : Bool} {err : Option Err}
-theorem Lent.facts (g : Lent s t v xb xs) : (¬xb = none ∧ (xb.getD default).highRatio = v.highRatio ∧ (xb.getD default).ultra = v.ultra ∧ (xb.getD default).dictMargin = v.dictMargin ∧ ((xb.getD default).seqMargin.toNat : Int) < 524288) ∧
+theorem Lent.facts (g : Lent s t v xb xs) : (¬xb = none ∧ (xb.getD default).highRatio = v.highRatio ∧ (xb.getD default).ultra = v.ultra ∧ (xb.getD default).last = v.last ∧ (xb.getD default).dictMargin = v.dictMargin ∧ ((xb.getD default).seqMargin.toNat : Int) < 524288) ∧
     ¬xs = none ∧ huffReady (xs.getD default) := by
-  obtain ⟨⟨b, rfl, h1, h2, h3, h4⟩, w, rfl, h5, -⟩ := g
-  exact ⟨⟨nofun, h1, h2, h3, Int.ofNat_lt.2 h4⟩, nofun, h5⟩
+  obtain ⟨⟨b, rfl, h1, h2, h0, h3, h4⟩, w, rfl, h5, -⟩ := g
+  exact ⟨⟨nofun, h1, h2, h0, h3, Int.ofNat_lt.2 h4⟩, nofun, h5⟩
 theorem Called.facts (c : Called w l xs err out again single) : ¬xs = none ∧ huffReady (xs.getD default) ∧ (err.isNone = true → (0 : Int) < l.data.size ∧ (out.data.size : Int) < l.data.size ∧ (single = true → (l.data.size : Int) < 1024)) := by
   cases c with
   | packed r p a b => exact ⟨nofun, r, fun _ => ⟨by omega, by have := packs_less p; omega, fun x => by have := b x; omega⟩⟩
@@ -353,7 +353,7 @@ theorem blockEnc.encodeLiterals.correct : blockEnc.encodeLiterals.spec := by
     all_goals (try (z_fact c := called g))
     all_goals (try (z_fact e := ended g c))
     all_goals (try (z_fact f := sectioned g e))
-    all_goals (try (obtain ⟨⟨g1, g2, g3, g4, g5⟩, g6, g7⟩ := g.facts))
+    all_goals (try (obtain ⟨⟨g1, g2, g3, g0, g4, g5⟩, g6, g7⟩ := g.facts))
     all_goals (try (obtain ⟨c1, c2, c3⟩ := c.facts))
     all_goals (try (obtain ⟨e1, e2, e3⟩ := e.facts))
     all_goals (try (obtain ⟨f0, rfl, f1, f2, f3, f4, f5, f6⟩ := f))
@@ -374,7 +374,7 @@ theorem blockEnc.encodeLiterals.correct : blockEnc.encodeLiterals.spec := by
       | with_reducible assumption
       | exact rfl
       | omega
-      | (rw [g2]; done) | (rw [g3]; done) | (rw [g4]; done)
+      | (rw [g2]; done) | (rw [g3]; done) | (rw [g0]; done) | (rw [g4]; done)
       | (rw [len_int]; omega)
       | exact short_of c4.2.1 c4.2.2
       | exact short_of e5.2.1 e5.2.2

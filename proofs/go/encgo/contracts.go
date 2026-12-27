@@ -279,6 +279,30 @@ func copied(last bool, src, old, new []byte) bool { return true }
 //lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ (Zstd.Written.top last 1 n.toNat ++ [v.toNat])
 func repeated(last bool, v byte, n uint32, old, new []byte) bool { return true }
 
+// The next words are for encodeBlock.
+
+// made says that the sequences and the literals make org for some decoder, and that no offset is too large for a code.
+//
+//lean:def (∃ window hist prev r, Zstd.Written.Makes window hist prev (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (literals.data.toList.map (·.toNat)) (org.data.toList.map (·.toNat)) r) ∧ ∀ k : Nat, k < seqs.data.size → 1 ≤ (seqs.data[k]!).offset.toNat ∧ (seqs.data[k]!).offset.toNat < 2 ^ 31
+func made(org, literals []byte, seqs []seq) bool { return true }
+
+// previous says that d is an encoder that setPrev has left as the one of the block before, or a new one: the next block can have it for its own table.
+//
+//lean:def standing t d ∧ d.preDefined = false ∧ d.count.data.size = 256 ∧ d.actualTableLog.toNat ≤ 9
+func previous(t int, d fseEncoder) bool { return true }
+
+// numbered says that only the codes of the sequences can be new.
+//
+//lean:def new.data.size = old.data.size ∧ ∀ k : Nat, k < old.data.size → new.data[k]! = { old.data[k]! with llCode := (new.data[k]!).llCode, mlCode := (new.data[k]!).mlCode, ofCode := (new.data[k]!).ofCode }
+func numbered(old, new []seq) bool { return true }
+
+// blocked says that new is old and a block for each decoder that has the tables that d or dict and the first three encoders have for it, and that e and the last three then have the tables of that decoder.
+//
+//lean:def ∃ blk, (new.data.toList.map (·.toNat)) = (old.data.toList.map (·.toNat)) ++ blk ∧ Zstd.Written.Encoded last ⟨(pk% d).held, dict.map fun s => (pk% s).held, (fun | .ll => if ll0.useRLE = true ∨ ll0.symbolLen = 0 then none else some (.fse ll0.actualTableLog.toNat ((ll0.norm.data.toList.map (·.toInt)).take ll0.symbolLen.toNat)) | .off => if of0.useRLE = true ∨ of0.symbolLen = 0 then none else some (.fse of0.actualTableLog.toNat ((of0.norm.data.toList.map (·.toInt)).take of0.symbolLen.toNat)) | .ml => if ml0.useRLE = true ∨ ml0.symbolLen = 0 then none else some (.fse ml0.actualTableLog.toNat ((ml0.norm.data.toList.map (·.toInt)).take ml0.symbolLen.toNat)))⟩ ⟨(pk% e).held, if used then none else dict.map fun s => (pk% s).held, (fun | .ll => if ll1.useRLE = true ∨ ll1.symbolLen = 0 then none else some (.fse ll1.actualTableLog.toNat ((ll1.norm.data.toList.map (·.toInt)).take ll1.symbolLen.toNat)) | .off => if of1.useRLE = true ∨ of1.symbolLen = 0 then none else some (.fse of1.actualTableLog.toNat ((of1.norm.data.toList.map (·.toInt)).take of1.symbolLen.toNat)) | .ml => if ml1.useRLE = true ∨ ml1.symbolLen = 0 then none else some (.fse ml1.actualTableLog.toNat ((ml1.norm.data.toList.map (·.toInt)).take ml1.symbolLen.toNat)))⟩ popped blk (seqs.data.toList.map fun s => ⟨s.litLen.toNat, s.matchLen.toNat + 3, s.offset.toNat⟩) (literals.data.toList.map (·.toNat)) (org.data.toList.map (·.toNat))
+func blocked(last bool, d huff0Scratch, dict *huff0Scratch, e huff0Scratch, used, popped bool, ll0, of0, ml0, ll1, of1, ml1 fseEncoder, org, literals []byte, seqs []seq, old, new []byte) bool {
+	return true
+}
+
 // What follows stands in for code of the package: a cut in annotate.py puts it there. It must do what that code does.
 
 // grow is slices.Grow, and then the slice up to its capacity, which is the least that Go guarantees.
@@ -308,3 +332,43 @@ func headCount(count [256]uint32, n uint16) []uint32 { return slices.Clone(count
 //lean:requires len(out) < 1<<45
 //lean:ensures len(out) <= len(result) && len(result) < 1<<45 && start(out, result)
 func full(out []byte) []byte { return slices.Clone(out) }
+
+// own is what the two names of one encoder mean: with these modes, zstd's used is cur itself.
+//
+//lean:requires cur != nil && used != nil
+//lean:ensures cur != nil && used != nil && equal(*old(used), *used) && (mode == compModeRLE || mode == compModeFSE ==> equal(*cur, *used)) && (mode != compModeRLE && mode != compModeFSE ==> equal(*cur, *old(cur)))
+func own(mode seqCompMode, cur, used *fseEncoder) {
+	if mode == compModeRLE || mode == compModeFSE {
+		put(cur, used)
+	}
+}
+
+// apart is d, with its tables in new memory.
+//
+//lean:requires d != nil
+//lean:ensures d != nil && result != nil && equal(*d, *result)
+func apart(d *fseEncoder) *fseEncoder {
+	return &fseEncoder{symbolLen: d.symbolLen, actualTableLog: d.actualTableLog, ct: cTable{tableSymbol: slices.Clone(d.ct.tableSymbol), stateTable: slices.Clone(d.ct.stateTable), symbolTT: slices.Clone(d.ct.symbolTT)}, maxCount: d.maxCount, zeroBits: d.zeroBits, clearCount: d.clearCount, useRLE: d.useRLE, preDefined: d.preDefined, reUsed: d.reUsed, rleVal: d.rleVal, maxBits: d.maxBits, count: d.count, norm: d.norm}
+}
+
+// put is *dst = *src, with the tables in new memory.
+//
+//lean:requires dst != nil && src != nil
+//lean:ensures dst != nil && src != nil && equal(*old(src), *src) && equal(*dst, *src)
+func put(dst, src *fseEncoder) {
+	dst.symbolLen = src.symbolLen
+	dst.actualTableLog = src.actualTableLog
+	dst.ct.tableSymbol = slices.Clone(src.ct.tableSymbol)
+	dst.ct.stateTable = slices.Clone(src.ct.stateTable)
+	dst.ct.symbolTT = slices.Clone(src.ct.symbolTT)
+	dst.maxCount = src.maxCount
+	dst.zeroBits = src.zeroBits
+	dst.clearCount = src.clearCount
+	dst.useRLE = src.useRLE
+	dst.preDefined = src.preDefined
+	dst.reUsed = src.reUsed
+	dst.rleVal = src.rleVal
+	dst.maxBits = src.maxBits
+	dst.count = src.count
+	dst.norm = src.norm
+}

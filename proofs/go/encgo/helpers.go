@@ -355,6 +355,13 @@ func counted(h literalsHeader) bool { return true }
 //lean:def new.data.toList.map (·.toNat) = old.data.toList.map (·.toNat) ++ Zstd.Written.le (h.toNat / 2 ^ 60) h.toNat
 func follows(old, new []byte, h literalsHeader) bool { return true }
 
+// The rest is for setPrev.
+
+// swapped says what compareSwap does to the encoders c and p, which are c1 and p1 then.
+//
+//lean:def if mode = 1 ∨ mode = 2 then c1 = { p with reUsed := false } ∧ p1 = { c with reUsed := true } else c1 = c ∧ p1 = if mode = 3 then p else { p with symbolLen := 0 }
+func swapped(mode seqCompMode, c, p, c1, p1 fseEncoder) bool { return true }
+
 // The rest is for the literals.
 
 // alike says that all that the contracts of huff0 speak of is the same in d and e.

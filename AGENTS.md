@@ -13,16 +13,11 @@ README describes the packages themselves.
   build tags; use a fresh `GOCACHE` to confirm a stale-looking error.
 - `go test ./...` with and without `-tags=noasm` (and `nounsafe` if you
   touched `unsafe` code), on every architecture whose assembly changed.
-- zstd or huff0 assembly changes, and changes to zstd's `readNCount`,
-  `buildDtable`, `buildCTable`, `normalizeCountMax`, `normalizeCount2`,
-  `optimalTableLog`, `writeCount`, `genCodes`, `histMax`, `chooseComp`,
-  `approxSize`, `minNewSize`, `setRLE`, `setBits`, `bitWriter`, `cState`,
-  `blockHeader`, `literalsHeader`, `byteReader`, `bitReader`, `initialize`,
-  `decode`, `executeSimple`, `decodeSyncSimple`, predefined tables or the part
-  of `encodeBlock` that writes the bitstream of the sequences, or huff0's
-  `ReadTable`, `Decompress1X`, `Decompress4X` or `bitReaderShifted`: also
-  `proofs/check/check.py`, which fails if a proof no longer holds or a new
-  assembly function has none (see `proofs/README.md`).
+- zstd or huff0 assembly changes, and changes to a Go function or table of
+  `zstd`, `huff0` or `fse` that `proofs/go/annotate.py` or
+  `proofs/go/README.md` names: also `proofs/check/check.py`, which fails if a
+  proof no longer holds or a new assembly function has none (see
+  `proofs/README.md`).
 - What the proofs claim is in `proofs/Zstd/TCB`, `proofs/go/TCB`, the files
   `proofs/go/*/contracts.go` and the contracts in `proofs/go/annotate.py`.
   Never weaken one of these to make a proof pass: say in the pull request

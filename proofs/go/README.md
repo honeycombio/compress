@@ -14,6 +14,7 @@ It also shows that the functions that make the tables for these make the right o
 code for the predefined tables and those of one symbol. And it shows that huff0 writes Huffman coded data as
 the format wants it: `buildCTableLog` makes the code, `appendHeader`, with fse's `Compress`, writes its table, and `compress1xDo` and
 `compress4X` write the streams. `Compress1X` and `Compress4X` call these, and choose between a new table and the one that the decoder has.
+Zstd's `encodeBlock` puts all of this together: the block that it writes gives a decoder the same bytes back, if the sequences that it gets are right.
 
 `proofs/check/check.py`, which CI runs, checks this too. `./check.py` checks only this, once the
 other has run. The first run takes about half an hour.
@@ -115,6 +116,18 @@ What it adds is a block of RFC 8878, 3.1.1.2, for each decoder that has the tabl
 again has the table that the encoder could use again. If the block doesn't use the table of the dictionary, the next one still can. `encodeRawTo` adds a raw block, and `encodeRLE` one for a byte
 that is repeated, both for less than 2^21 bytes. `TCB/Block.lean` says this, and `encgo/blocks.lean` proves it.
 
+**A whole block.** `encodeBlock` gets a block of at most 2^17 bytes, the literals and sequences that make these bytes, an output below 2^35 bytes, the `Scratch`es as `encodeLiterals` does,
+and the encoders as `encodeTables` does. It returns no error, and adds one block of at most 3 bytes more than it got. Take any decoder that has the tables that the encoder takes it to have, and
+for which the sequences make these bytes:
+
+- It can read the block, in only one way, whatever comes behind it, and gets these bytes. `Returned` and `OneBlock` in `TCB/Block.lean` say this.
+- Afterwards it again has the tables that the encoder takes it to have, for the literals and for the sequences. `setPrev` keeps the ones that the block has used.
+- Its repeated offsets are then those of the sequences. If zstd has written the bytes in the place of the sequences, they are those from before the block, and zstd goes back to them, but not after a
+  block of one repeated byte.
+- If the bytes are no longer than the largest block of the frame, the block is within that limit, before and after it is decoded: `Limits`.
+
+`encgo/block.lean` proves this from the parts above, and `Bridge/OneBlock.lean` what a decoder gets.
+
 **Encoding tables.** Given probabilities that `readNCount` would accept, for at most 255 symbols,
 `buildCTable` returns no error, and its tables fit the decoding table that RFC 8878 defines for the
 same probabilities: from the state and bits that they give for a symbol, a decoder gets that symbol
@@ -152,7 +165,7 @@ sums overflow. Which of the possible tables is the smallest is not claimed. `enc
 **Extra bits.** `setBits` gives each symbol of a new table the number of extra bits from a list, or its own number without a list. It leaves a table
 that is used again, and the predefined ones, as they are, never changes the list, and changes nothing else but `maxBits`. `encgo/bits.lean` proves this.
 
-**Steps for the rest of a block.** These are proved, but nothing is claimed of them until `encodeBlock` is, which puts them together:
+**Smaller steps.** `encodeBlock` rests on these too:
 
 - `encgo/bits.lean`: the bit writer adds, flushes and closes the bits that it is told to, and `cState.init` and `cState.flush` begin and end the stream with the states of the tables
 - `encgo/header.lean`: the headers of a block and of its literals have the bytes of RFC 8878, 3.1.1.2 and 3.1.1.3.1.1, which `TCB/Header.lean` writes down
@@ -386,6 +399,14 @@ The lines in front of those, from `b.setLitOptions()` on, are the method `encode
 - `out` is a copy of what huff0 returns, which is a part of the `Scratch`.
 - `switch err` compares in each case, and what only runs with `debugEncoder` is left out.
 
+The rest is `encodeBlock` itself, which calls these three:
+
+- What it uses of `blockEnc` are its parameters. It returns the output, whether zstd sets `dictLitEnc` to nil, and `popped`, which stands for the calls of `popOffsets`.
+- An encoder that is chosen is a copy, and so are the two that `setPrev` exchanges. `own` puts the copy back, and the mode says which encoder it is, where zstd compares pointers.
+- The header with the size is written on its own and then put in its place.
+- `org` is not nil. Only `SnappyConverter` gives nil, and nothing is claimed for that.
+- `compareSwap`, a function inside `setPrev`, is a function of its own.
+
 `encodeLits` and `encodeRLE` are changed in the same way. `encodeLits` also returns whether zstd sets `dictLitEnc` to nil.
 
 In `buildCTable`:
@@ -464,12 +485,11 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 - That the Go code between these functions passes on what each needs: that `prepareSequences` chooses the
   table that the block asks for, or the one of the block before (`Repeat_Mode`), and that the repeated
   offsets are never 0. A dictionary can bring its own, which `loadDict` checks.
-- That `encodeBlock` gives `encodeTables` what it needs: sequences whose numbers have codes, encoders that share no memory, a `seqMargin` below 2^19,
-  and as the encoder of the block before one with the table that the decoder has from that block, or one marked as not to use. That `encodeStream` gets what `encodeTables` returns.
+- That `encode` gives `encodeBlock` what it needs: sequences and literals that make the block, for a decoder with the repeated offsets that it has then, a `Scratch` and encoders that are new or that
+  such calls have left, and encoders that share no memory. That it goes from one block to the next with what `encodeBlock` leaves.
+- After a block of one repeated byte, zstd has other repeated offsets than a decoder. That does no harm if no block uses an offset from before it, except between the parts of a block that `encode` splits. The match finders see to that, and it is not proved.
 - That the predefined tables and those of a dictionary are right, with the extra bits of their codes. `initPredefined` and `newDictSeqEncoder` make them.
-- That `encodeBlock` gives `encodeLiterals` and `encodeLits` what they need: a `Scratch` that is new or that such calls have left, whose table is one that the decoder has, or none. That it calls
-  `RestorePrevTable` when it does not use the section, and passes on what is left. That the section has only one meaning for a decoder.
-- That `BuildDict` and `estSeqs`, which call `genCodes` and `chooseComp` too, give them what they need, and the rest of `encode` and `encodeBlock`.
+- That `BuildDict` and `estSeqs`, which call `genCodes` and `chooseComp` too, give them what they need, and the rest of `encode`, such as how it splits a block.
 - The headers of frames.
 - The match finders: `enc_fast.go`, `enc_dfast.go`, `enc_better.go`, `enc_best.go` and `enc_ultra.go`, about 5,000 lines,
   and what they use from `enc_base.go` and `matchlen.go`. They describe a block as literals and copies of earlier bytes.
@@ -484,11 +504,11 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encodeBlock`, six in the bitstream around it, eight in the literals section, seven in blocks without sequences, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
+loop of `encodeBlock`, six in the bitstream around it, eight in the literals section, seven in blocks without sequences, eight in the rest of `encodeBlock` and `setPrev`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants forty-six in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-nine. The other seventeen write to the input of a decoder, or to huff0's
+It also plants forty-seven in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at thirty. The other seventeen write to the input of a decoder, or to huff0's
 histogram, zstd's state table or its lists of extra bits through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.

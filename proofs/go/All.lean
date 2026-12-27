@@ -27,6 +27,7 @@ import encgo.stream
 import encgo.tables
 import encgo.lits
 import encgo.blocks
+import encgo.block
 import encgo.huff0
 import fencgo.main
 import fencgo.header
@@ -37,6 +38,7 @@ import packgo.call
 import packgo.calls
 import Bridge.WrittenFacts
 import Bridge.FrontFacts
+import Bridge.OneBlock
 import Bridge.FitFacts
 import Bridge.Enc
 import Bridge.Contracts
@@ -93,6 +95,7 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms encgo.blockEnc.encodeLits.correct
 #print axioms encgo.blockEnc.encodeRawTo.correct
 #print axioms encgo.blockEnc.encodeRLE.correct
+#print axioms encgo.blockEnc.encodeBlock.correct
 #print axioms encgo.huff0_possible
 #print axioms Zstd.Enc.fits_of
 #print axioms fencgo.Compress.correct
@@ -111,6 +114,9 @@ theorem fencgo.huffTable.appendHeader'.correct : fencgo.huffTable.appendHeader'.
 #print axioms packgo.Scratch.compressor.contract
 #print axioms Zstd.Written.packedBack
 #print axioms Zstd.Written.oneFront
+#print axioms Zstd.Written.limits
+#print axioms Zstd.Written.oneBlock
+#print axioms Zstd.Written.returned
 #print axioms Zstd.Written.chain
 #print axioms zstdgo.fseDecoder.fillDtable.contract
 #print axioms huffgo.Decoder.decompress1x_4b_main_loop_asm.contract
