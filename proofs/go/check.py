@@ -293,6 +293,7 @@ SOURCE={
  'fse.Compress changes its input while it writes the stream, and changes it back':('fse/compress.go','\terr = s.compress(in)\n','\tx := s.br.b[0]\n\ts.br.b[0] = s.br.b[1]\n\terr = s.compress(in)\n\ts.br.b[0] = x\n'),
  'executeSimple changes its output through another name':('zstd/seqdec_asm.go','\ts.out = out\n','\tif t > 0 {\n\t\ts.out[0]++\n\t}\n\ts.out = out\n'),
  'the buildDtable of fse changes a probability while it reads them':('fse/decompress.go','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n','\t\tfor ss, v := range s.norm[:s.symbolLen] {\n\t\t\tif ss > 0 {\n\t\t\t\ts.norm[ss]--\n\t\t\t}\n\t\t\tif ss+1 < int(s.symbolLen) {\n\t\t\t\ts.norm[ss+1]++\n\t\t\t}\n'),
+ 'the loop for small blocks of four streams changes its input':('huff0/decompress.go','\t\treturn d.decompress4X8bitExactly(dst, src)\n\t}\n','\t\treturn d.decompress4X8bitExactly(dst, src)\n\t}\n\tsrc[0]++\n'),
  'fse.Decompress skips the first byte of its input':('fse/fse.go','\ts.br.init(in)\n','\ts.br.init(in[1:])\n'),
  # Not in the source, but in what is written by hand for go2lean: things that a contract could use without a reader seeing that.
  'a definition for contracts is in a file of its own':('proofs/go/decgo/aux.go','','package decgo\n\n//lean:def True\nfunc weak(s sequenceDecs) bool { return true }\n'),

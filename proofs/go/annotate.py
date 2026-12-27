@@ -85,6 +85,7 @@ TRUSTED={
  'huff0/decompress_asm.go':{'type decompress1xContext struct':'d5ad5cbe692f396b','type decompress4xContext struct':'9548e852c555dce0'},
  'huff0/decompress_amd64.go':{'func decompress1x_4b_main_loop_asm(':'4883e2519019d2db','func decompress1x_8b_main_loop_asm(':'e15325bd334b9c14','func decompress1x_main_loop_asm(':'0e717b356be04af6','func decompress4x_4b_main_loop_asm(':'44489a1eb7bfb094','func decompress4x_8b_main_loop_asm(':'bf47945fe3a39b59','func decompress4x_main_loop_asm(':'813e7c458a84bea7'},
  'huff0/decompress_arm64.go':{'func decompress1x_4b_main_loop_asm(':'d34b973032c10040','func decompress1x_8b_main_loop_asm(':'0c9099fc2d69c3c9','func decompress1x_main_loop_asm(':'7d2f41d96b03eee3','func decompress4x_4b_main_loop_asm(':'1669ac812cb8f4ec','func decompress4x_8b_main_loop_asm(':'6326755fcef4c705','func decompress4x_main_loop_asm(':'173b395acc034cee'},
+ 'huff0/decompress.go':{'func (d *Decoder) decompress4X8bit(':'2d77c4080d81a85b','func (d *Decoder) decompress4X8bitExactly(':'dc0c4a57ef056c8d'},
  'fse/fse.go':{'func (s *Scratch) prepare(':'b598a9f3fa319f67','func (s *Scratch) cleanup(':'a5a5758e0ecf1768'},
  'fse/bytereader.go':{'func (b byteReader) unread(':'826707e66cd8d195'},
  'fse/decompress.go':{'func (s *Scratch) allocDtable(':'9c83e58d74b89f4b'},

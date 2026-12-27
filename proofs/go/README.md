@@ -202,6 +202,7 @@ and adds contracts and loop invariants as comments.
   (`fencgo/`), and of `compress1X` or `compress4X` (`streamgo/`). `TCB/Call/Pack.lean` has an `IsCall` for each. It says which fields of the `Scratch` the function gets, and that the call
   leaves the others: the `Scratch` of its package has only the fields that it uses, so its code could not be translated if it used another. `calls_possible` proves that some functions are
   such calls, and `X.contract` the rest.
+- That `decompress4X8bit`, which decodes the small blocks of `Decompress4X`, leaves the input and the table of the `Decoder` as they are.
 - That huff0's `estTableSize` and `minNewSize` return, and change nothing but the parts of the `Scratch` that `appendHeader` works in. They estimate sizes, to choose a table. Whatever they
   say, what is proved of the output holds. `annotate.py` has hashes of both and of what they call, and of `cTable.write` and `compress1X`.
 - That a function leaves its input as it was, where that is all a contract says: such a line is always true in Lean. It rests on go2lean, which
@@ -380,8 +381,8 @@ four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader
 loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants thirty-seven in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-two. The other fifteen write to the input of a decoder, or to huff0's
+It also plants thirty-eight in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-three. The other fifteen write to the input of a decoder, or to huff0's
 histogram through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.
