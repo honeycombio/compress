@@ -192,12 +192,12 @@ theorem from_list_one (h : ¬ x.len = 0) : (x.data[(conv s.rleVal : Int64).toInt
   rw [ite_eq_right (size_pos h), show (conv s.rleVal : Int64).toInt.toNat = s.rleVal.toNat by rw [conv8_i]; omega]
 theorem set_idx {n : UInt16} (O : otherwise s v) (z : (s.ct.symbolTT.data.size : Int) = 256) (hi : i < conv n) (l : (n.toNat : Int) ≤ 256) : i.toInt < (v.ct.symbolTT.data.size : Int) := by
   rw [O.2.1, z]; rw [Int64.lt_iff_toInt_lt, conv16_i] at hi; omega
-theorem bits_idx {n : UInt16} {r : UInt8} (h : ¬ x.len = 0) (o : (x.data.size : Int) = 0 ∨ (n.toNat : Int) ≤ (x.data.size : Int) ∧ (r.toNat : Int) < (x.data.size : Int)) :
-    (∀ i : Int64, i < conv n → i.toInt < (x.data.size : Int)) ∧ (conv r : Int64).toInt < (x.data.size : Int) := by
+theorem bits_idx {n : UInt16} {r : UInt8} (h : ¬ x.len = 0) {q : Bool} (o : (x.data.size : Int) = 0 ∨ (n.toNat : Int) ≤ (x.data.size : Int) ∧ (¬ q = true ∨ (r.toNat : Int) < (x.data.size : Int))) :
+    (∀ i : Int64, i < conv n → i.toInt < (x.data.size : Int)) ∧ (q = true → (conv r : Int64).toInt < (x.data.size : Int)) := by
   have := size_pos h
   rcases o with o | ⟨o, p⟩
   · omega
-  · exact ⟨fun i hi => by rw [Int64.lt_iff_toInt_lt, conv16_i] at hi; omega, by rw [conv8_i]; exact p⟩
+  · exact ⟨fun i hi => by rw [Int64.lt_iff_toInt_lt, conv16_i] at hi; omega, fun h => by rw [conv8_i]; exact p.resolve_left fun n => n h⟩
 theorem step_nums {n : UInt16} (hi : i < conv n) (h0 : 0 ≤ i.toInt) : ((conv n : Int64).toInt - (i + 1).toInt).toNat < ((conv n : Int64).toInt - i.toInt).toNat ∧ 0 ≤ (i + 1).toInt ∧ ((i + 1).toInt ≤ (conv n : Int64).toInt ∨ (i + 1).toInt = 0) := by
   have := next_lt hi; rw [Int64.lt_iff_toInt_lt] at hi; omega
 theorem not_set {P : Prop} (o : s.reUsed = true ∨ s.preDefined = true) (a : ¬ s.preDefined = true) (b : ¬ s.reUsed = true) : P := (o.elim b a).elim
@@ -225,7 +225,7 @@ theorem fseEncoder.setBits.correct : fseEncoder.setBits.spec := by
     | with_reducible exact extras_one a! a! (from_list_one a!)
     | with_reducible exact set_idx a! a! a! a!
     | with_reducible exact (bits_idx a! a!).1 _ a!
-    | with_reducible exact (bits_idx a! a!).2
+    | with_reducible exact (bits_idx a! a!).2 a!
     | with_reducible exact (step_nums a! a!).1
     | with_reducible exact (step_nums a! a!).2.1
     | with_reducible exact (step_nums a! a!).2.2

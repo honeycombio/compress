@@ -229,6 +229,7 @@ MISTAKES={
  "zstd's close writes no end mark":('encgo/bits.go','	b.addBits16Clean(1, 1)\n','','encgo.bits',r'^fencgo\.added '),
  'cState.init rounds the number of bits down':('encgo/bits.go','(first.deltaNbBits + (1 << 15)) >> 16','first.deltaNbBits >> 16','encgo.bits',r'^landed '),
  'cState.init leaves the state of a table for one code':('encgo/bits.go','		ct.stateTable[0] = uint16(0)\n','','encgo.bits',r'^landed '),
+ 'cState.init clears the first transform':('encgo/bits.go','	c.state = ct.stateTable[lu]\n','	c.state = ct.stateTable[lu]\n	if len(ct.symbolTT) > 0 {\n		ct.symbolTT[0] = symbolTransform{}\n	}\n','encgo.bits',r'^besides '),
  'setBits changes the predefined tables':('encgo/bits.go','	if s.reUsed || s.preDefined {\n','	if s.reUsed {\n','encgo.bits',r'^equal '),
  'setBits gives each literal length its number for its extra bits':('encgo/bits.go','		s.ct.symbolTT[i].outBits = v\n','		s.ct.symbolTT[i].outBits = uint8(i)\n','encgo.bits',r'^extra '),
  'the type of a block is added to the one before':('encgo/header.go','	const mask = 1 | (((1 << 24) - 1) ^ 7)\n','	const mask = 1 | (((1 << 24) - 1) ^ 1)\n','encgo.header',r'^typeSet '),
@@ -351,6 +352,7 @@ WIPES={
  'the bit reader of zstd changes its input when it starts':('zstd/bitreader.go','\tb.cursor = len(in)\n','\tb.cursor = len(in)\n\tin[0] = 0\n','decgo'),
  'buildCTable forgets a symbol through a second name for the histogram':('huff0/compress.go','	return s.buildCTableLog()\n}','	h := s.count[:s.symbolLen]\n	h[0] = 0\n	return s.buildCTableLog()\n}','packgo'),
  'estimateSize changes the histogram that it gets':('huff0/huff0.go','func (c cTable) estimateSize(hist []uint32) int {\n','func (c cTable) estimateSize(hist []uint32) int {\n	h := hist\n	h[0] = 0\n','packgo'),
+ 'cState.flush clears the state table, which is that of the encoder':('zstd/fse_encoder.go','	c.bw.addBits16NC(c.state, tableLog)\n','	c.bw.addBits16NC(c.state, tableLog)\n	clear(c.stateTable)\n','encgo'),
  'decode wipes the literals, which can be the input':('zstd/seqdec_asm.go','\tif ctx.litRemain < 0 {\n','\tclear(s.literals)\n\tif ctx.litRemain < 0 {\n','decgo'),
 }
 def planted(f,a,b,pkg=None):
@@ -377,7 +379,7 @@ if '--mistakes' in sys.argv or '--all-mistakes' in sys.argv:
         c,o=planted('zstd/seqdec_amd64.go','package zstd\n','package zstd\n',p)
         if c: die('go2lean stops without a mistake:',o)
     for n,x in {**SOURCE,**WIPES}.items():
-        c,o=planted(*x); ok=c==1 and re.match(r'go2lean gen: \S+\.go:\d+:\d+: unsupported: ' if x[3:] else 'FAIL: annotate.py:',o); print('mistake in the source','caught:' if ok else 'MISSED:',n,'\n   ',o.split('\n')[0][:190]); bad+=not ok
+        c,o=planted(*x); ok=c==1 and re.match(r'go2lean gen: (?:go list: # \S+\n)?\S+\.go:\d+:\d+: (?:unsupported: |\S+ undefined )' if x[3:] else 'FAIL: annotate.py:',o); print('mistake in the source','caught:' if ok else 'MISSED:',n,'\n   ',o.split('\n')[0][:190]); bad+=not ok
     # What a claim must not be made of: a definition or a trusted contract of helpers.go, a definition of Bridge or of the proofs of the assembly.
     for x,w in {'zstdgo.fseDecoder.fillDtable.trusted':'not in contracts.go','huffgo.looped':'not in contracts.go','Zstd.Dec.In.Few':'in Bridge.DecSpec','Zstd.Fse.Post':'in Zstd.Fse.Contract'}.items():
         k,o=trusted(x); ok=not k and re.search(re.escape(w)+'.*'+re.escape(x),o); print('mistake in what is trusted','caught:' if ok else 'MISSED:',x); bad+=not ok

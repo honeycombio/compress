@@ -291,6 +291,11 @@ func added32(b, c bitWriter, v uint32, n uint8) bool { return true }
 //lean:def table.data.size = 1 ∨ (let o := (t.deltaNbBits.toNat + 32768) / 65536; let lu := (((65536 * o - t.deltaNbBits.toNat) / 2 ^ o : Nat) : Int) + t.deltaFindState.toInt; t.deltaNbBits.toNat ≤ 65536 * o ∧ o ≤ 9 ∧ 0 ≤ lu ∧ lu.toNat < table.data.size ∧ table.data.size ≤ 512)
 func lands(table []uint16, t symbolTransform) bool { return true }
 
+// besides says that only the state table of ct can have changed.
+//
+//lean:def new = { old with stateTable := new.stateTable }
+func besides(old, new cTable) bool { return true }
+
 // landed says that this is the state then, and what the table is: the only state of a table for one code is 0.
 //
 //lean:def if old.data.size = 1 then state = 0 ∧ table.data.size = 1 ∧ table.data[0]! = 0 else table = old ∧ (let o := (t.deltaNbBits.toNat + 32768) / 65536; let lu := (((65536 * o - t.deltaNbBits.toNat) / 2 ^ o : Nat) : Int) + t.deltaFindState.toInt; state.toNat = (table.data.toList.map (·.toNat)).getD lu.toNat 0)

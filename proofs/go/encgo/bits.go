@@ -14,8 +14,7 @@ type bitWriter struct {
 
 // cState contains the compression state of a stream.
 type cState struct {
-	stateTable []uint16
-	state      uint16
+	state uint16
 }
 
 var bitMask16 = [32]uint16{
@@ -121,7 +120,7 @@ func (b *bitWriter) reset(out []byte) {
 // init will initialize the compression state to the first symbol of the stream.
 //
 //lean:requires c != nil && ct != nil && lands(ct.stateTable, first)
-//lean:ensures c != nil && ct != nil && landed(old(ct).stateTable, ct.stateTable, first, c.state)
+//lean:ensures c != nil && ct != nil && landed(old(ct).stateTable, ct.stateTable, first, c.state) && besides(*old(ct), *ct)
 func (c *cState) init(ct *cTable, first symbolTransform) {
 	if len(ct.stateTable) == 1 {
 		// RLE
@@ -147,8 +146,8 @@ func (c *cState) flush(bw *bitWriter, tableLog uint8) {
 // setBits will set output bits for the transform.
 // if nil is provided, the number of bits is equal to the index.
 //
-//lean:requires s != nil && len(s.ct.symbolTT) == 256 && 1 <= s.symbolLen && s.symbolLen <= 256 && (len(transform) == 0 || int(s.symbolLen) <= len(transform) && int(s.rleVal) < len(transform))
-//lean:ensures s != nil && (old(s).reUsed || old(s).preDefined ==> equal(*old(s), *s)) && (!old(s).reUsed && !old(s).preDefined ==> otherwise(*old(s), *s) && extras(*old(s), *s, transform))
+//lean:requires s != nil && len(s.ct.symbolTT) == 256 && 1 <= s.symbolLen && s.symbolLen <= 256 && (len(transform) == 0 || int(s.symbolLen) <= len(transform) && (!s.useRLE || int(s.rleVal) < len(transform)))
+//lean:ensures s != nil && (old(s).reUsed || old(s).preDefined ==> equal(*old(s), *s)) && (!old(s).reUsed && !old(s).preDefined ==> otherwise(*old(s), *s) && extras(*old(s), *s, old(transform))) && eq(old(transform), transform)
 func (s *fseEncoder) setBits(transform []byte) {
 	if s.reUsed || s.preDefined {
 		return

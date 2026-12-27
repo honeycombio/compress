@@ -903,11 +903,11 @@ ensures b != nil && closed(*old(b), b.out)''',
 'func (b *bitWriter) reset(':'''requires b != nil
 ensures b != nil && b.bitContainer == 0 && b.nBits == 0 && eq(b.out, out)''',
 'func (c *cState) init(':'''requires c != nil && ct != nil && lands(ct.stateTable, first)
-ensures c != nil && ct != nil && landed(old(ct).stateTable, ct.stateTable, first, c.state)''',
+ensures c != nil && ct != nil && landed(old(ct).stateTable, ct.stateTable, first, c.state) && besides(*old(ct), *ct)''',
 'func (c *cState) flush(':'''requires c != nil && bw != nil && clean(*bw) && bw.nBits <= 63 && tableLog <= 9 && len(bw.out) < 1<<39
 ensures c != nil && bw != nil && clean(*bw) && bw.nBits <= 40 && flushed(*old(bw), *bw, old(c).state, tableLog)''',
-'func (s *fseEncoder) setBits(':'''requires s != nil && len(s.ct.symbolTT) == 256 && 1 <= s.symbolLen && s.symbolLen <= 256 && (len(transform) == 0 || int(s.symbolLen) <= len(transform) && int(s.rleVal) < len(transform))
-ensures s != nil && (old(s).reUsed || old(s).preDefined ==> equal(*old(s), *s)) && (!old(s).reUsed && !old(s).preDefined ==> otherwise(*old(s), *s) && extras(*old(s), *s, transform))''',
+'func (s *fseEncoder) setBits(':'''requires s != nil && len(s.ct.symbolTT) == 256 && 1 <= s.symbolLen && s.symbolLen <= 256 && (len(transform) == 0 || int(s.symbolLen) <= len(transform) && (!s.useRLE || int(s.rleVal) < len(transform)))
+ensures s != nil && (old(s).reUsed || old(s).preDefined ==> equal(*old(s), *s)) && (!old(s).reUsed && !old(s).preDefined ==> otherwise(*old(s), *s) && extras(*old(s), *s, old(transform))) && eq(old(transform), transform)''',
 'func (h *blockHeader) setLast(':'''requires h != nil
 ensures h != nil && lastSet(*old(h), *h, b)''',
 'func (h *blockHeader) setSize(':'''requires h != nil && v < 1<<21
@@ -955,7 +955,7 @@ ELOOPS+=[('	for i, v := range h {','invariant 0 <= ms && ms < len(h) && seen(h, 
 invariant talliedLL(*old(llEnc), *llEnc, sequences, i) && talliedOF(*old(ofEnc), *ofEnc, sequences, i) && talliedML(*old(mlEnc), *mlEnc, sequences, i)''')]
 ONE='go2lean has no two names for the same memory: a state gets the bit writer and the table as parameters'
 NIL='go2lean does not tell a slice that is nil from an empty one'
-ECUTS+=[('	bw         *bitWriter\n','',ONE),('init(bw *bitWriter, ct *cTable, first symbolTransform) {\n	c.bw = bw\n	c.stateTable = ct.stateTable\n	if len(c.stateTable) == 1 {\n		// RLE\n		c.stateTable[0] =','init(ct *cTable, first symbolTransform) {\n	if len(ct.stateTable) == 1 {\n		// RLE\n		ct.stateTable[0] =',ONE),
+ECUTS+=[('	bw         *bitWriter\n	stateTable []uint16\n','',ONE),('init(bw *bitWriter, ct *cTable, first symbolTransform) {\n	c.bw = bw\n	c.stateTable = ct.stateTable\n	if len(c.stateTable) == 1 {\n		// RLE\n		c.stateTable[0] =','init(ct *cTable, first symbolTransform) {\n	if len(ct.stateTable) == 1 {\n		// RLE\n		ct.stateTable[0] =',ONE),
 ('	c.state = c.stateTable[lu]\n','	c.state = ct.stateTable[lu]\n',ONE),('func (c *cState) flush(tableLog','func (c *cState) flush(bw *bitWriter, tableLog',ONE),('	c.bw.','	bw.',ONE),
 ('	b.out = out\n','	b.out = slices.Clone(out)\n','go2lean has no two names for the same memory: the bit writer gets a copy of the output'),('	for i := range nbBytes {\n','	for i := uint8(0); i < nbBytes; i++ {\n','the loop is written as in fse, whose proof it shares'),
 ('transform == nil','len(transform) == 0',NIL),('for i := range s.ct.symbolTT[:s.symbolLen] {\n','for i := range int(s.symbolLen) {\n',FIRST),('	for i, v := range transform[:s.symbolLen] {\n','	for i := range int(s.symbolLen) {\n		v := transform[i]\n',FIRST)]

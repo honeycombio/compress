@@ -121,7 +121,7 @@ predefined one, which it leaves as they are. It returns no error, and one of the
 sums overflow. Which of the possible tables is the smallest is not claimed. `encgo/pick.lean` and `choose.lean` prove this.
 
 **Extra bits.** `setBits` gives each symbol of a new table the number of extra bits from a list, or its own number without a list. It leaves a table
-that is used again, and the predefined ones, as they are, and changes nothing else but `maxBits`. `encgo/bits.lean` proves this.
+that is used again, and the predefined ones, as they are, never changes the list, and changes nothing else but `maxBits`. `encgo/bits.lean` proves this.
 
 **Steps for the rest of a block.** These are proved, but nothing is claimed of them until `encodeBlock` is, which puts them together:
 
@@ -370,7 +370,7 @@ In `genCodes`:
 In the bit writer, `cState` and `setBits`:
 
 - `cState` does not hold the bit writer and the table: `init` and `flush` get them as parameters. `reset` keeps a copy of the output.
-- A slice that is nil counts as an empty one. Loops over a part of a slice count to its length, and get the element there.
+- A slice that is nil counts as an empty one. Go tells them apart in `setBits`, which panics for an empty list, so its callers must give it nil or a list for all codes. Loops over a part of a slice count to its length, and get the element there.
 
 In the headers of blocks and of literals:
 
@@ -427,12 +427,12 @@ In `Compress1X`, `Compress4X` and what they call, which are in `packgo/`:
 CI does not run these. `./check.py --mistakes` plants mistakes in the Go code or its contracts:
 four around the call in `buildDtable`, nine in `Decompress1X` and its bit reader, nine in
 `Decompress4X` and `restoreFromAsm`, thirteen in `decode` and `executeSimple`, fourteen in `decodeSyncSimple`, seven in the
-loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, six in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
+loop of `encode`, seven in the contracts of the assembly, seven in `buildCTable`, eleven in `normalizeCountMax` and `writeCount`, nine in `chooseComp` and what it calls, eight in `genCodes` and what it calls, seven in the bit writer, `cState.init` and `setBits`, six in the headers of blocks and literals, five in the predefined tables and those of one symbol, ten in
 `ReadTable`, seven in compressed weights, twelve in `appendHeader` and fse's `Compress`, six in `buildCTableLog`, six in `compress1xDo` and `compress4X`, eleven in `Compress1X` and `Compress4X`, and six in `initialize` and the reader. Lean must reject each
 one, and the condition that it cannot prove must be the one that the mistake breaks.
-It also plants forty-two in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
-them, `annotate.py` must stop: at twenty-seven. The other fifteen write to the input of a decoder, or to huff0's
-histogram through a second name, and go2lean must refuse to translate them.
+It also plants forty-three in the code of zstd, huff0 and fse itself, in a copy. Where the translation does not see
+them, `annotate.py` must stop: at twenty-seven. The other sixteen write to the input of a decoder, or to huff0's
+histogram or zstd's state table through a second name, and go2lean must refuse to translate them.
 Four definitions that are not in the trusted files are put among the claims, seven things that could change what a trusted text means are put in another file, and
 three are written into `helpers.go` or a new file beside it. The check must name each.
 `--all-mistakes` adds nine in `readNCount` and one in fse's `Decompress`, which take a few minutes each.
